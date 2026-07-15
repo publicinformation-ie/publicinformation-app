@@ -1,0 +1,72 @@
+import json
+import os
+from datetime import timedelta
+
+from django.db.models import signals
+from django.test import Client, override_settings
+from django.urls import reverse
+from django.utils import timezone
+
+import pytest
+from factory.django import mute_signals
+
+from froide.foirequest.models import FoiMessage
+from froide.foirequest.tests import factories
+
+FIXTURES = os.path.join(os.path.dirname(__file__), "fixtures")
+
+
+def _load(name):
+    with open(os.path.join(FIXTURES, name)) as f:
+        return json.load(f)
+
+
+@pytest.fixture
+def foirequest(world):
+    with mute_signals(signals.pre_save, signals.post_save):
+        # Matches the sender address in the reply_with_attachment.json fixture
+        # so Froide's own check_delivery_conditions() can match the reply to
+        # this request's public body (per the "test bodies use
+        # dave+testbodyN@..." convention in docs/DEV_SETUP.md).
+        public_body = factories.PublicBodyFactory.create(
+            email="dave+testbody1@gingertechie.com"
+        )
+        req = factories.FoiRequestFactory.create(
+            site=world,
+            public_body=public_body,
+            secret_address="request-42@in.publicinformation.ie",
+            created_at=timezone.now() - timedelta(days=1),
+            last_message=timezone.now() - timedelta(days=1),
+        )
+        factories.FoiMessageFactory.create(
+            request=req, timestamp=timezone.now() - timedelta(days=1)
+        )
+    return req
+
+
+@pytest.mark.django_db(transaction=True)
+@override_settings(
+    EMAILCONNECT_WEBHOOK_TOKEN="test-token-abc123",
+    CELERY_TASK_ALWAYS_EAGER=True,
+    FOI_EMAIL_DOMAIN="in.publicinformation.ie",
+)
+def test_reply_with_attachment_is_threaded_and_stored(foirequest):
+    client = Client()
+    url = reverse("emailconnect-webhook", kwargs={"token": "test-token-abc123"})
+    payload = _load("reply_with_attachment.json")
+
+    response = client.post(
+        url, data=json.dumps(payload), content_type="application/json"
+    )
+    assert response.status_code == 200
+
+    foirequest.refresh_from_db()
+    messages = list(FoiMessage.objects.filter(request=foirequest).order_by("timestamp"))
+    # index 0 is the factory-created initial request message; index 1 is our reply
+    assert len(messages) == 2
+    reply = messages[1]
+    assert reply.subject == "Re: FOI request - decision attached"
+    assert len(reply.attachments) == 1
+    assert reply.attachments[0].name == "decision.pdf"
+    with reply.attachments[0].file.open("rb") as f:
+        assert f.read() == b"%PDF-1.4 test"
