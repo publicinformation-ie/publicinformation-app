@@ -1,6 +1,7 @@
 # Planning artefacts — superpowers specs & plans. Local-only, never committed.
 # (Matches the house convention in publicinformation-web.)
 docs/superpowers/
+.superpowers/
 
 # OS / editor cruft
 .DS_Store
