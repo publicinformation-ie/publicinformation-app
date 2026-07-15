@@ -43,11 +43,11 @@ Site: http://localhost:8000/  •  Admin: http://localhost:8000/admin/
 
 ## Superuser
 
-A superuser was created in Phase 0 via `manage.py createsuperuser --noinput`:
+A superuser (`dave@gingertechie.com` / username `dave`) was created in Phase 0. Password is not recorded here — if you need to reset it locally:
 
-- Email: `dave@gingertechie.com`
-- Username: `dave`
-- Password: `PhaseZeroDev!2026` (local dev only — rotate before this ever touches anything beyond localhost)
+```bash
+python manage.py changepassword dave
+```
 
 ## Known Phase 0 decisions (revisit later)
 
