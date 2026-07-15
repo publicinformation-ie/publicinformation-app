@@ -34,5 +34,9 @@ docs/superpowers/
 .superpowers/
 
 # OS / editor cruft (publicinformation-app addition, not upstream Froide)
-.DS_Store
 *.swp
+
+# Env / secrets (publicinformation-app addition, not upstream Froide)
+.env
+.env.*
+!.env.example
