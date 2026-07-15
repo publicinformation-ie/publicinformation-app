@@ -1,16 +1,7 @@
-import json
-import os
-
 from froide.helper.email_parsing import parse_email
 
 from ..transform import build_mail_bytes_from_payload
-
-FIXTURES = os.path.join(os.path.dirname(__file__), "fixtures")
-
-
-def _load(name):
-    with open(os.path.join(FIXTURES, name)) as f:
-        return json.load(f)
+from .conftest import _load
 
 
 def test_reply_no_attachment_round_trips_through_froide_parser():

@@ -1,16 +1,10 @@
 import json
-import os
 from unittest import mock
 
 from django.test import Client, override_settings
 from django.urls import reverse
 
-FIXTURES = os.path.join(os.path.dirname(__file__), "fixtures")
-
-
-def _load(name):
-    with open(os.path.join(FIXTURES, name)) as f:
-        return json.load(f)
+from .conftest import _load
 
 
 @override_settings(EMAILCONNECT_WEBHOOK_TOKEN="test-token-abc123")
@@ -53,6 +47,20 @@ def test_message_payload_dispatches_to_process_mail(mock_process_mail):
     assert mock_process_mail.delay.called
     (mail_bytes,), _kwargs = mock_process_mail.delay.call_args
     assert b"Re: FOI request" in mail_bytes
+
+
+@override_settings(EMAILCONNECT_WEBHOOK_TOKEN="test-token-abc123")
+def test_payload_without_message_is_ignored():
+    client = Client()
+    url = reverse("emailconnect-webhook", kwargs={"token": "test-token-abc123"})
+    payload = {"type": "some_other_event"}
+
+    response = client.post(
+        url, data=json.dumps(payload), content_type="application/json"
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {"status": "ignored"}
 
 
 @override_settings(EMAILCONNECT_WEBHOOK_TOKEN="test-token-abc123")

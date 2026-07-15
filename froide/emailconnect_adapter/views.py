@@ -24,6 +24,8 @@ def emailconnect_webhook(request, token):
         return HttpResponse(status=401)
 
     try:
+        # No explicit size cap here — Django's DATA_UPLOAD_MAX_MEMORY_SIZE
+        # already rejects oversized bodies before this view runs.
         payload = json.loads(request.body)
     except json.JSONDecodeError:
         logger.warning("emailconnect webhook: rejected request with invalid JSON body")
