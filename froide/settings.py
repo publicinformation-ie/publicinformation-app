@@ -70,6 +70,7 @@ class Base(Configuration):
             "froide.organization",
             "froide.searchalert",
             "froide.upload",
+            "froide.emailconnect_adapter",
             # Semi-external
             "filingcabinet",  # Later in template chain than froide.document
             # API
@@ -694,6 +695,12 @@ class Base(Configuration):
     # Is the message you can send from fixed
     # or can you send from any address you like?
     FOI_EMAIL_FIXED_FROM_ADDRESS = values.BooleanValue(True)
+
+    # Secret path token for the emailconnect.eu inbound webhook.
+    # emailconnect's current plan does not sign webhook requests, so this
+    # token (embedded in the URL, e.g. /api/emailconnect-webhook/<token>/)
+    # is the only inbound authenticity check. See Phase 1 plan for context.
+    EMAILCONNECT_WEBHOOK_TOKEN = values.Value("")
 
     BOUNCE_EMAIL_HOST_IMAP = values.Value("")
     BOUNCE_EMAIL_PORT_IMAP = values.Value(143)

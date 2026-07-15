@@ -1,0 +1,45 @@
+import json
+import logging
+
+from django.conf import settings
+from django.http import HttpResponse, JsonResponse
+from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.http import require_POST
+
+from froide.foirequest.tasks import process_mail
+
+from .transform import build_mail_bytes_from_payload
+
+logger = logging.getLogger(__name__)
+
+
+@csrf_exempt
+@require_POST
+def emailconnect_webhook(request, token):
+    if (
+        not settings.EMAILCONNECT_WEBHOOK_TOKEN
+        or token != settings.EMAILCONNECT_WEBHOOK_TOKEN
+    ):
+        logger.warning("emailconnect webhook: rejected request with invalid token")
+        return HttpResponse(status=401)
+
+    try:
+        payload = json.loads(request.body)
+    except json.JSONDecodeError:
+        logger.warning("emailconnect webhook: rejected request with invalid JSON body")
+        return HttpResponse(status=401)
+
+    if payload.get("type") == "webhook_verification":
+        return JsonResponse({"verification_token": payload.get("verification_token")})
+
+    if "message" not in payload:
+        logger.info(
+            "emailconnect webhook: ignoring payload with no message: %r",
+            payload.get("type"),
+        )
+        return JsonResponse({"status": "ignored"})
+
+    mail_bytes = build_mail_bytes_from_payload(payload)
+    process_mail.delay(mail_bytes)
+
+    return JsonResponse({"status": "ok"})
