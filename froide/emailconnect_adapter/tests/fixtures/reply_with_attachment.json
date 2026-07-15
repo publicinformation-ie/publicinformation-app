@@ -1,0 +1,27 @@
+{
+  "message": {
+    "sender": {"name": "dave anderson", "email": "dave+testbody1@gingertechie.com"},
+    "recipient": {"name": null, "email": "request-42@in.publicinformation.ie", "tag": null},
+    "subject": "Re: FOI request - decision attached",
+    "content": {
+      "text": "Please find the decision attached.\n",
+      "html": "<div dir=\"ltr\">Please find the decision attached.</div>",
+      "links": []
+    },
+    "date": "2026-07-15T19:08:09.000Z",
+    "attachments": [
+      {
+        "filename": "decision.pdf",
+        "contentType": "application/pdf",
+        "size": 13,
+        "content": "JVBERi0xLjQgdGVzdA==",
+        "excluded": false
+      }
+    ]
+  },
+  "spam": {"available": false, "message": "Spam analysis is available on Maker plan and above"},
+  "classification": {"type": "normal", "confidence": "definite", "signals": []},
+  "envelope": {"messageId": "<decision-reply-001@mail.gmail.com>"},
+  "domainId": "cmrmfxiag005p2amx2538vgtm",
+  "aliasId": "cmrmfxiam005q2amxy172f1dg"
+}

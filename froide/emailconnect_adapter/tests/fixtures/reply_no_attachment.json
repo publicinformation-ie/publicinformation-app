@@ -1,0 +1,19 @@
+{
+  "message": {
+    "sender": {"name": "dave anderson", "email": "dave+testbody1@gingertechie.com"},
+    "recipient": {"name": null, "email": "request-42@in.publicinformation.ie", "tag": null},
+    "subject": "Re: FOI request",
+    "content": {
+      "text": "Here's a reply\n\nOn Wed, Jul 15, 2026 at 8:02 PM dave anderson wrote:\n\n> Hello\n>\n",
+      "html": "<div dir=\"ltr\">Here's a reply</div>",
+      "links": []
+    },
+    "date": "2026-07-15T19:08:09.000Z",
+    "attachments": []
+  },
+  "spam": {"available": false, "message": "Spam analysis is available on Maker plan and above"},
+  "classification": {"type": "normal", "confidence": "definite", "signals": []},
+  "envelope": {"messageId": "<CANZVSrYk2SmpGXKOmzC0_PiPg7sd6aL9Nt+rJrWTtBRYbRhajg@mail.gmail.com>"},
+  "domainId": "cmrmfxiag005p2amx2538vgtm",
+  "aliasId": "cmrmfxiam005q2amxy172f1dg"
+}
