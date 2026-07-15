@@ -3,6 +3,7 @@ import logging
 
 from django.conf import settings
 from django.http import HttpResponse, JsonResponse
+from django.utils.crypto import constant_time_compare
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
@@ -16,9 +17,8 @@ logger = logging.getLogger(__name__)
 @csrf_exempt
 @require_POST
 def emailconnect_webhook(request, token):
-    if (
-        not settings.EMAILCONNECT_WEBHOOK_TOKEN
-        or token != settings.EMAILCONNECT_WEBHOOK_TOKEN
+    if not settings.EMAILCONNECT_WEBHOOK_TOKEN or not constant_time_compare(
+        token, settings.EMAILCONNECT_WEBHOOK_TOKEN
     ):
         logger.warning("emailconnect webhook: rejected request with invalid token")
         return HttpResponse(status=401)
