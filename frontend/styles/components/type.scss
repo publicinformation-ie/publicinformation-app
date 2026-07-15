@@ -1,0 +1,31 @@
+body {
+  hyphens: auto;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  &:not(:first-child) {
+    margin-top: ($spacer * 1.5);
+  }
+}
+
+h1,
+h2,
+h3 {
+  hyphens: manual;
+}
+
+.no-hyphens {
+  hyphens: none;
+}
+
+.simple-blockquote {
+  border-left: 0.25rem solid $gray-300;
+  padding: 0.5rem 1rem;
+  margin: 0 0 1rem 0;
+  font-size: 1rem;
+}
