@@ -160,3 +160,35 @@ def test_spam_classified_mail_never_reaches_request_thread(foirequest):
     )
     assert deferred.spam is True
     assert deferred.request is None
+
+
+@pytest.mark.django_db(transaction=True)
+@override_settings(
+    EMAILCONNECT_WEBHOOK_TOKEN="test-token-abc123",
+    CELERY_TASK_ALWAYS_EAGER=True,
+    FOI_EMAIL_DOMAIN="in.publicinformation.ie",
+)
+def test_unmatched_reply_lands_in_deferred_queue_not_crash(foirequest):
+    client = Client()
+    url = reverse("emailconnect-webhook", kwargs={"token": "test-token-abc123"})
+    payload = _load("reply_unmatched.json")
+
+    response = client.post(
+        url, data=json.dumps(payload), content_type="application/json"
+    )
+    assert response.status_code == 200
+
+    deferred = DeferredMessage.objects.get(
+        recipient="request-9999@in.publicinformation.ie"
+    )
+    assert deferred.request is None
+    # Froide's create_deferred() is called here (foi_mail.py _deliver_mail's
+    # except DeferredMessageNeeded branch) without a spam= argument, so the
+    # field is explicitly set to None rather than falling back to the model's
+    # default=False (Django only applies field defaults when the kwarg is
+    # omitted entirely from .create(), not when it's passed as None).
+    assert deferred.spam is None
+    assert deferred.delivered is False
+    # No message attached to the unrelated existing request
+    foirequest.refresh_from_db()
+    assert FoiMessage.objects.filter(request=foirequest).count() == 1

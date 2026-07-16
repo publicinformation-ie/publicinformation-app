@@ -1,0 +1,19 @@
+{
+  "message": {
+    "sender": {"name": "dave anderson", "email": "dave+testbody1@gingertechie.com"},
+    "recipient": {"name": null, "email": "request-9999@in.publicinformation.ie", "tag": null},
+    "subject": "Re: FOI request",
+    "content": {
+      "text": "This reply has no matching request.\n",
+      "html": null,
+      "links": []
+    },
+    "date": "2026-07-15T19:08:09.000Z",
+    "attachments": []
+  },
+  "spam": {"available": false, "message": "Spam analysis is available on Maker plan and above"},
+  "classification": {"type": "normal", "confidence": "definite", "signals": []},
+  "envelope": {"messageId": "<unmatched-001@mail.gmail.com>"},
+  "domainId": "cmrmfxiag005p2amx2538vgtm",
+  "aliasId": "cmrmfxiam005q2amxy172f1dg"
+}
