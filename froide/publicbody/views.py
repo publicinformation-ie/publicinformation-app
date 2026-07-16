@@ -29,6 +29,7 @@ from .forms import (
     save_publicbody_contact_formset,
 )
 from .models import (
+    Category,
     FoiLaw,
     Jurisdiction,
     PublicBody,
@@ -57,7 +58,13 @@ class PublicBodySearch(BaseSearchView):
             "getter": lambda x: x["object"].slug,
             "label_getter": lambda x: x["object"].name,
             "label": _("jurisdictions"),
-        }
+        },
+        "category": {
+            "model": Category,
+            "getter": lambda x: x["object"].slug,
+            "label_getter": lambda x: x["object"].name,
+            "label": _("topics"),
+        },
     }
     search_manager_kwargs = {
         "filter_order": ("jurisdiction", "category"),

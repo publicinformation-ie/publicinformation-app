@@ -401,3 +401,18 @@ def test_proposals_not_in_search(world, client):
     data = api_response.json()
     result_ids = {obj["id"] for obj in data["objects"]}
     assert result_ids == {pb_proposal.id, pb_confirmed.id}
+
+
+@pytest.mark.django_db
+def test_category_facet_counts(client, publicbody_data):
+    url = reverse("publicbody-list")
+    response = client.get(url)
+
+    assert response.status_code == 200
+    assert "category" in response.context["facets"]
+
+    buckets = {
+        b["label"]: b["count"]
+        for b in response.context["facets"]["category"]["buckets"]
+    }
+    assert buckets == {"Environment": 2, "Traffic": 1}
