@@ -586,7 +586,17 @@ class Base(Configuration):
         "search_engine_query": "http://www.google.de/search?as_q=%(query)s&as_epq=&as_oq=&as_eq=&hl=en&lr=&cr=&as_ft=i&as_filetype=&as_qdr=all&as_occt=any&as_dt=i&as_sitesearch=%(domain)s&as_rights=&safe=images",
         "greetings": [rec(r"Dear (?:Mr\.?|Mr?s\.? .*?)")],
         "redact_salutation": r"(?:Mr\.?|Mr?s\.?)",
-        "custom_replacements": [],
+        "custom_replacements": [
+            # Irish mobile numbers: 08[3-9] followed by 7 digits, optionally
+            # spaced/hyphenated. Captures the number itself (group 1) per
+            # froide.helper.text_utils.replace_custom's contract.
+            rec(r"(\b08[3-9][\s-]?\d{3}[\s-]?\d{4}\b)"),
+            # Irish landlines with area code: 0 + 1-2 digit area code + 6-7
+            # digit local number, optionally spaced/hyphenated.
+            rec(r"(\b0\d{1,2}[\s-]?\d{3}[\s-]?\d{4}\b)"),
+            # PPS number: 7 digits followed by 1-2 letters.
+            rec(r"(\b\d{7}[A-Za-z]{1,2}\b)"),
+        ],
         "closings": [rec(r"Sincerely yours,?")],
         "public_body_boosts": {},
         "autocomplete_body_boosts": {},
