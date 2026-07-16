@@ -114,19 +114,36 @@ def test_seed_public_bodies_creates_expected_records(tmp_path):
                 id="https://data.publicinformation.ie/body/no-email-body",
                 name="No Email Body",
                 type="local_authority",
-                foi_subject="false",
+                foi_subject="true",
                 slug="no-email-body",
                 nace_section_name=(
                     "Water supply; sewerage, waste management and remediation "
                     "activities"
                 ),
             ),
+            make_row(
+                id="https://data.publicinformation.ie/body/not-foi-subject-body",
+                name="Not FOI Subject Body",
+                type="local_authority",
+                foi_subject="false",
+                slug="not-foi-subject-body",
+                nace_section_name=(
+                    "Water supply; sewerage, waste management and remediation "
+                    "activities"
+                ),
+                contact_email="ignored@example.invalid",
+            ),
         ],
     )
 
     call_command("seed_public_bodies", str(csv_path))
 
+    # the not-foi-subject row must not be seeded at all, regardless of
+    # having an email
     assert PublicBody.non_filtered_objects.count() == 3
+    assert not PublicBody.non_filtered_objects.filter(
+        slug="not-foi-subject-body"
+    ).exists()
 
     dept = PublicBody.non_filtered_objects.get(slug="department-of-health")
     assert dept.classification.name == "Government Department"
@@ -163,6 +180,50 @@ def test_seed_public_bodies_creates_expected_records(tmp_path):
     # public-facing view — expected, not a bug in this seeder.
     assert not PublicBody.objects.filter(slug="no-email-body").exists()
     assert PublicBody.objects.filter(slug="hse").exists()
+
+
+@pytest.mark.django_db
+def test_seed_public_bodies_skips_non_foi_subject_rows(tmp_path):
+    User.objects.create_user(username="test_user", email="test@example.com")
+    JurisdictionFactory(slug="ireland", name="Ireland")
+
+    csv_path = tmp_path / "public-bodies.csv"
+    write_csv(
+        csv_path,
+        [
+            make_row(
+                id="https://data.publicinformation.ie/body/foi-subject-body",
+                name="FOI Subject Body",
+                type="public_body",
+                foi_subject="true",
+                slug="foi-subject-body",
+                nace_section_name="Education",
+                contact_email="foi@example.invalid",
+            ),
+            make_row(
+                id="https://data.publicinformation.ie/body/commercial-semi-state",
+                name="Commercial Semi-State",
+                type="public_body",
+                foi_subject="false",
+                slug="commercial-semi-state",
+                nace_section_name="Manufacturing",
+                contact_email="info@example.invalid",
+            ),
+        ],
+    )
+
+    call_command("seed_public_bodies", str(csv_path))
+
+    # only the foi_subject=true row is seeded, regardless of email presence
+    assert PublicBody.non_filtered_objects.count() == 1
+    assert PublicBody.non_filtered_objects.filter(slug="foi-subject-body").exists()
+    assert not PublicBody.non_filtered_objects.filter(
+        slug="commercial-semi-state"
+    ).exists()
+
+    # the skipped row's category/classification must not be created as an
+    # orphan
+    assert not Category.objects.filter(name="Manufacturing").exists()
 
 
 @pytest.mark.django_db

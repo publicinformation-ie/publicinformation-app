@@ -5,6 +5,7 @@ from django.conf import settings
 from django.core.management.base import BaseCommand
 from django.utils import timezone
 
+from froide.helper.search.utils import trigger_search_index_update_qs
 from froide.helper.text_utils import slugify
 from froide.publicbody.csv_import import CSVImporter
 from froide.publicbody.models import Category, Classification, PublicBody
@@ -120,8 +121,13 @@ class Command(BaseCommand):
         created = 0
         updated = 0
         with_email = 0
+        skipped = 0
 
         for row in rows:
+            if row["foi_subject"] != "true":
+                skipped += 1
+                continue
+
             category = get_or_create_category(row["nace_section_name"], category_cache)
             existed = PublicBody.non_filtered_objects.filter(
                 source_reference=row["id"]
@@ -139,6 +145,8 @@ class Command(BaseCommand):
                 with_email += 1
 
         for row in rows:
+            if row["foi_subject"] != "true":
+                continue
             dept_uri = row["government_department_id"]
             if not dept_uri or dept_uri == row["id"]:
                 continue
@@ -148,8 +156,15 @@ class Command(BaseCommand):
                     source_reference=row["id"]
                 ).update(parent_id=parent_id)
 
+        # Row-level .update() calls in import_row() bypass save signals, so
+        # compensate the same way CSVImporter.import_from_file() does.
+        updated_pbs = PublicBody.objects.filter(
+            updated_at=importer.import_time
+        ).exclude(created_at=importer.import_time)
+        trigger_search_index_update_qs(updated_pbs)
+
         self.stdout.write(
-            f"Seeded {len(rows)} public bodies "
-            f"({created} created, {updated} updated, "
-            f"{with_email} with a known FOI email)."
+            f"Seeded {created + updated} public bodies "
+            f"({skipped} skipped as not FOI-subject, {created} created, "
+            f"{updated} updated, {with_email} with a known FOI email)."
         )
