@@ -7,6 +7,14 @@ from django.utils.translation import gettext_lazy as _
 from celery.schedules import crontab
 from configurations import Configuration, importer, values
 
+from froide.helper.date_utils import (
+    irish_august_bank_holiday,
+    irish_june_bank_holiday,
+    irish_may_bank_holiday,
+    irish_october_bank_holiday,
+    irish_st_brigids_day,
+)
+
 importer.install(check_options=True)
 
 
@@ -281,7 +289,7 @@ class Base(Configuration):
     # timezone as the operating system.
     # If running in a Windows environment this must be set to the same as your
     # system time zone.
-    TIME_ZONE = values.Value("Europe/Berlin")
+    TIME_ZONE = values.Value("Europe/Dublin")
     USE_TZ = values.BooleanValue(True)
 
     # Language code for this installation. All choices can be found here:
@@ -321,17 +329,31 @@ class Base(Configuration):
     TAGGIT_CASE_INSENSITIVE = True
     TAGGIT_STRIP_UNICODE_WHEN_SLUGIFYING = True
 
+    # Irish public holidays (fixed-date ones only; moving Monday holidays
+    # are computed by HOLIDAYS_DYNAMIC below).
     HOLIDAYS = [
         (1, 1),  # New Year's Day
-        (12, 25),  # Christmas
-        (12, 26),  # Second day of Christmas
+        (3, 17),  # St. Patrick's Day
+        (12, 25),  # Christmas Day
+        (12, 26),  # St. Stephen's Day
     ]
 
     # Weekends are non-working days
     HOLIDAYS_WEEKENDS = True
 
-    # Calculates other holidays based on easter sunday
-    HOLIDAYS_FOR_EASTER = (0, -2, 1, 39, 50, 60)
+    # Easter Monday only (Ireland does not observe Good Friday, Ascension
+    # or Whit Monday as statutory public holidays).
+    HOLIDAYS_FOR_EASTER = (1,)
+
+    # Moving Monday bank holidays and St. Brigid's Day (first Monday in
+    # February, except when 1 February is a Friday).
+    HOLIDAYS_DYNAMIC = [
+        irish_st_brigids_day,
+        irish_may_bank_holiday,
+        irish_june_bank_holiday,
+        irish_august_bank_holiday,
+        irish_october_bank_holiday,
+    ]
 
     # ######## Logging ##########
 
