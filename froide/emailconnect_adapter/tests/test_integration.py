@@ -64,3 +64,27 @@ def test_reply_with_attachment_is_threaded_and_stored(foirequest):
     assert reply.attachments[0].name == "decision.pdf"
     with reply.attachments[0].file.open("rb") as f:
         assert f.read() == b"%PDF-1.4 test"
+
+
+@pytest.mark.django_db(transaction=True)
+@override_settings(
+    EMAILCONNECT_WEBHOOK_TOKEN="test-token-abc123",
+    CELERY_TASK_ALWAYS_EAGER=True,
+    FOI_EMAIL_DOMAIN="in.publicinformation.ie",
+)
+def test_out_of_office_reply_is_tagged_and_hidden(foirequest):
+    client = Client()
+    url = reverse("emailconnect-webhook", kwargs={"token": "test-token-abc123"})
+    payload = _load("reply_autoreply_subject.json")
+
+    response = client.post(
+        url, data=json.dumps(payload), content_type="application/json"
+    )
+    assert response.status_code == 200
+
+    foirequest.refresh_from_db()
+    messages = list(FoiMessage.objects.filter(request=foirequest).order_by("timestamp"))
+    assert len(messages) == 2
+    reply = messages[1]
+    assert "auto-reply" in reply.tag_set
+    assert reply.content_hidden is True
