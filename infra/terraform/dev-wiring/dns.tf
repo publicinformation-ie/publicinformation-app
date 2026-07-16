@@ -14,10 +14,13 @@ data "bunnynet_dns_zone" "root" {
 }
 
 resource "bunnynet_dns_record" "tem_spf" {
-  zone  = data.bunnynet_dns_zone.root.id
-  type  = "TXT"
-  name  = "in"
-  value = scaleway_tem_domain.dev.spf_config
+  zone = data.bunnynet_dns_zone.root.id
+  type = "TXT"
+  name = "in"
+  # spf_config is only the mechanism snippet ("include:_spf.tem.scaleway.com"), not
+  # a full record — confirmed against a real apply, where the Scaleway console
+  # flagged the record as wrong. spf_value is the complete "v=spf1 ... -all" string.
+  value = scaleway_tem_domain.dev.spf_value
 }
 
 resource "bunnynet_dns_record" "tem_dkim" {
