@@ -23,10 +23,17 @@ resource "bunnynet_dns_record" "tem_spf" {
 resource "bunnynet_dns_record" "tem_dkim" {
   zone = data.bunnynet_dns_zone.root.id
   type = "TXT"
-  # dkim_name is Scaleway-computed; confirm at apply time (Step 2) whether bunny.net
-  # expects it zone-relative or fully-qualified — the other records here use names
-  # relative to the publicinformation.ie zone root.
-  name  = scaleway_tem_domain.dev.dkim_name
+  # dkim_name comes back from Scaleway fully-qualified with a trailing dot
+  # (e.g. "<selector>._domainkey.in.publicinformation.ie."), but bunny.net's `name`
+  # is zone-relative like every other record here ("in", "_dmarc.in") — bunny.net
+  # appends the zone itself. Passing the FQDN as-is created a record with the zone
+  # doubled on the end and also tripped a provider consistency error over the
+  # trailing dot (confirmed via `terraform apply` against real credentials:
+  # bunnynet_dns_record.tem_dkim ended up tainted with name
+  # ".../_domainkey.in.publicinformation.ie", i.e. zone-suffixed twice once
+  # bunny.net appends "publicinformation.ie" again). Strip both to get the
+  # zone-relative name the other records use.
+  name  = trimsuffix(trimsuffix(scaleway_tem_domain.dev.dkim_name, "."), ".${data.bunnynet_dns_zone.root.domain}")
   value = scaleway_tem_domain.dev.dkim_config
 }
 
