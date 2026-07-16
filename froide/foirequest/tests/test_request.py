@@ -1782,6 +1782,19 @@ def test_extend_deadline(world, client):
 
 
 @pytest.mark.django_db
+def test_extend_deadline_allows_up_to_twenty_days(world, client):
+    foirequest = FoiRequest.objects.all()[0]
+    url = reverse("foirequest-extend_deadline", kwargs={"slug": foirequest.slug})
+    client.login(email="info@fragdenstaat.de", password="froide")
+
+    response = client.post(url, {"time": "20"})
+    assert response.status_code == 302
+
+    response = client.post(url, {"time": "21"})
+    assert response.status_code == 400
+
+
+@pytest.mark.django_db
 def test_resend_message(world, client):
     foirequest = FoiRequest.objects.all()[0]
     message = foirequest.messages[0]

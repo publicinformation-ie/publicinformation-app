@@ -438,7 +438,7 @@ class TagFoiRequestForm(TagObjectForm):
 
 
 class ExtendDeadlineForm(forms.Form):
-    time = forms.IntegerField(min_value=1, max_value=15)
+    time = forms.IntegerField(min_value=1, max_value=20)
 
     def save(self, foirequest):
         time = self.cleaned_data["time"]
