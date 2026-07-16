@@ -7,8 +7,10 @@ from django.utils.crypto import constant_time_compare
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
+from froide.foirequest.foi_mail import create_deferred
 from froide.foirequest.tasks import process_mail
 
+from .classification import is_spam_classified
 from .transform import build_mail_bytes_from_payload
 
 logger = logging.getLogger(__name__)
@@ -42,6 +44,18 @@ def emailconnect_webhook(request, token):
         return JsonResponse({"status": "ignored"})
 
     mail_bytes = build_mail_bytes_from_payload(payload)
+
+    if is_spam_classified(payload):
+        recipient = (payload.get("message") or {}).get("recipient") or {}
+        sender = (payload.get("message") or {}).get("sender") or {}
+        create_deferred(
+            recipient.get("email") or "",
+            mail_bytes,
+            spam=True,
+            sender_email=sender.get("email"),
+        )
+        return JsonResponse({"status": "ok"})
+
     process_mail.delay(mail_bytes)
 
     return JsonResponse({"status": "ok"})

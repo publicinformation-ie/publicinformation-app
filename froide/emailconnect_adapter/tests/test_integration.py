@@ -9,7 +9,7 @@ from django.utils import timezone
 import pytest
 from factory.django import mute_signals
 
-from froide.foirequest.models import FoiMessage
+from froide.foirequest.models import DeferredMessage, FoiMessage
 from froide.foirequest.tests import factories
 
 from .conftest import _load
@@ -132,3 +132,31 @@ def test_classified_bounce_is_tagged_and_hidden(foirequest):
     reply = list(FoiMessage.objects.filter(request=foirequest).order_by("timestamp"))[1]
     assert "bounce" in reply.tag_set
     assert reply.content_hidden is True
+
+
+@pytest.mark.django_db(transaction=True)
+@override_settings(
+    EMAILCONNECT_WEBHOOK_TOKEN="test-token-abc123",
+    CELERY_TASK_ALWAYS_EAGER=True,
+    FOI_EMAIL_DOMAIN="in.publicinformation.ie",
+)
+def test_spam_classified_mail_never_reaches_request_thread(foirequest):
+    client = Client()
+    url = reverse("emailconnect-webhook", kwargs={"token": "test-token-abc123"})
+    payload = _load("reply_spam_classified.json")
+
+    response = client.post(
+        url, data=json.dumps(payload), content_type="application/json"
+    )
+    assert response.status_code == 200
+
+    foirequest.refresh_from_db()
+    messages = list(FoiMessage.objects.filter(request=foirequest))
+    # only the factory-created initial message — no spam message attached
+    assert len(messages) == 1
+
+    deferred = DeferredMessage.objects.get(
+        recipient="request-42@in.publicinformation.ie"
+    )
+    assert deferred.spam is True
+    assert deferred.request is None

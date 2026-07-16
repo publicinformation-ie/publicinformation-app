@@ -5,6 +5,7 @@ from email.message import EmailMessage
 # classification.type vocabulary is found to differ.
 AUTOREPLY_CLASSIFICATION_TYPES = frozenset({"autoresponder"})
 BOUNCE_CLASSIFICATION_TYPES = frozenset({"bounce"})
+SPAM_CLASSIFICATION_TYPES = frozenset({"spam"})
 
 
 def annotate_headers_from_classification(
@@ -26,3 +27,8 @@ def annotate_headers_from_classification(
         # froide.helper.email_utils.find_bounce_status reads this via the
         # "Status" entry in BOUNCE_HEADERS and parses it with SMTP_EXTENDED_STATUS_RE.
         email_msg["Status"] = "5.1.1"
+
+
+def is_spam_classified(payload: dict) -> bool:
+    classification = (payload.get("classification") or {}).get("type")
+    return classification in SPAM_CLASSIFICATION_TYPES

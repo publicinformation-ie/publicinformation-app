@@ -2,6 +2,7 @@ from email.message import EmailMessage
 
 from froide.emailconnect_adapter.classification import (
     annotate_headers_from_classification,
+    is_spam_classified,
 )
 
 
@@ -41,3 +42,17 @@ def test_missing_classification_is_a_no_op():
 
     assert "Auto-Submitted" not in msg
     assert "Status" not in msg
+
+
+def test_spam_classification_is_detected():
+    payload = {"classification": {"type": "spam", "confidence": "definite"}}
+    assert is_spam_classified(payload) is True
+
+
+def test_normal_classification_is_not_spam():
+    payload = {"classification": {"type": "normal", "confidence": "definite"}}
+    assert is_spam_classified(payload) is False
+
+
+def test_missing_classification_is_not_spam():
+    assert is_spam_classified({}) is False
