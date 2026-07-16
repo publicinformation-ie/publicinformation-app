@@ -59,11 +59,12 @@ class PublicBodySearch(BaseSearchView):
             "label_getter": lambda x: x["object"].name,
             "label": _("jurisdictions"),
         },
-        "category": {
+        "categories": {
             "model": Category,
             "getter": lambda x: x["object"].slug,
             "label_getter": lambda x: x["object"].name,
             "label": _("topics"),
+            "query_param": "category",
         },
     }
     search_manager_kwargs = {

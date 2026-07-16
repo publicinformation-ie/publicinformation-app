@@ -409,10 +409,10 @@ def test_category_facet_counts(client, publicbody_data):
     response = client.get(url)
 
     assert response.status_code == 200
-    assert "category" in response.context["facets"]
+    assert "categories" in response.context["facets"]
 
     buckets = {
-        b["label"]: b["count"]
-        for b in response.context["facets"]["category"]["buckets"]
+        b["label"]: b["doc_count"]
+        for b in response.context["facets"]["categories"]["buckets"]
     }
     assert buckets == {"Environment": 2, "Traffic": 1}
