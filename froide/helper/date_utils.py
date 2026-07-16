@@ -1,5 +1,5 @@
 import calendar
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from typing import Tuple
 
 from django.conf import settings
@@ -97,6 +97,12 @@ def is_holiday(date: datetime) -> bool:
         ]
         if date.date() in easter_holidays:
             return True
+    if hasattr(settings, "HOLIDAYS_DYNAMIC") and settings.HOLIDAYS_DYNAMIC:
+        if any(
+            calculator(date.year) == date.date()
+            for calculator in settings.HOLIDAYS_DYNAMIC
+        ):
+            return True
     return False
 
 
@@ -120,6 +126,53 @@ def calc_easter(year: int) -> Tuple[int, int, int]:
     month = f // 31
     day = f % 31 + 1
     return (year, month, day)
+
+
+def nth_weekday_of_month(year: int, month: int, weekday: int, n: int) -> date:
+    """weekday: Monday=0 .. Sunday=6. n is 1-indexed (1 = first occurrence)."""
+    from datetime import date as date_cls
+
+    first_of_month = date_cls(year, month, 1)
+    first_weekday_offset = (weekday - first_of_month.weekday()) % 7
+    first_occurrence = first_of_month + timedelta(days=first_weekday_offset)
+    return first_occurrence + timedelta(weeks=n - 1)
+
+
+def last_weekday_of_month(year: int, month: int, weekday: int) -> date:
+    from datetime import date as date_cls
+
+    if month == 12:
+        first_of_next_month = date_cls(year + 1, 1, 1)
+    else:
+        first_of_next_month = date_cls(year, month + 1, 1)
+    last_of_month = first_of_next_month - timedelta(days=1)
+    offset = (last_of_month.weekday() - weekday) % 7
+    return last_of_month - timedelta(days=offset)
+
+
+def irish_st_brigids_day(year: int) -> date:
+    from datetime import date as date_cls
+
+    feb_first = date_cls(year, 2, 1)
+    if feb_first.weekday() == 4:  # Friday
+        return feb_first
+    return nth_weekday_of_month(year, 2, 0, 1)
+
+
+def irish_may_bank_holiday(year: int) -> date:
+    return nth_weekday_of_month(year, 5, 0, 1)
+
+
+def irish_june_bank_holiday(year: int) -> date:
+    return nth_weekday_of_month(year, 6, 0, 1)
+
+
+def irish_august_bank_holiday(year: int) -> date:
+    return nth_weekday_of_month(year, 8, 0, 1)
+
+
+def irish_october_bank_holiday(year: int) -> date:
+    return last_weekday_of_month(year, 10, 0)
 
 
 if __name__ == "__main__":
