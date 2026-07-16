@@ -387,7 +387,7 @@ class Base(Configuration):
     CSRF_FAILURE_VIEW = values.Value("froide.account.views.csrf_failure")
 
     # Change this
-    # ALLOWED_HOSTS = ()
+    ALLOWED_HOSTS = values.ListValue([])
     ALLOWED_REDIRECT_HOSTS = ()
 
     SESSION_COOKIE_AGE = values.IntegerValue(3628800)  # six weeks
@@ -654,7 +654,7 @@ class Base(Configuration):
 
     # Django settings
 
-    EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
+    EMAIL_BACKEND = values.Value("django.core.mail.backends.console.EmailBackend")
     EMAIL_SUBJECT_PREFIX = values.Value("[Froide] ")
     SERVER_EMAIL = values.Value("error@example.com")
     DEFAULT_FROM_EMAIL = values.Value("info@example.com")
