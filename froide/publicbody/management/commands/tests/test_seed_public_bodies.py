@@ -1,0 +1,207 @@
+import csv
+
+from django.contrib.auth import get_user_model
+from django.core.management import call_command
+
+import pytest
+
+from froide.publicbody.factories import JurisdictionFactory
+from froide.publicbody.models import Category, Classification, PublicBody
+
+User = get_user_model()
+
+CSV_FIELDS = [
+    "id",
+    "name",
+    "type",
+    "website",
+    "foi_subject",
+    "foi_scope",
+    "contact_email",
+    "slug",
+    "parent_id",
+    "parent_name",
+    "government_department_id",
+    "government_department",
+    "sector",
+    "legal_status",
+    "nace_code",
+    "nace_section",
+    "nace_section_name",
+    "nace_division",
+    "nace_group",
+    "nace_class",
+    "nace_class_name",
+    "cro",
+    "data_vintage",
+    "is_commercial",
+    "is_financial",
+    "aegis",
+    "legal_entity_type",
+    "website_url_url",
+    "website_url_status",
+    "website_url_verified",
+    "foi_page_url",
+    "foi_page_status",
+    "foi_page_verified",
+    "foi_email_email",
+    "foi_email_status",
+    "foi_email_verified",
+    "disclosures_page_url",
+    "disclosures_page_status",
+    "disclosures_page_verified",
+    "disclosure_files_total",
+    "disclosure_files_valid",
+    "disclosure_files_failed",
+    "disclosure_files_status",
+    "foi_requests_valid",
+    "foi_requests_errors",
+    "foi_requests_status",
+]
+
+
+def make_row(**overrides):
+    row = dict.fromkeys(CSV_FIELDS, "")
+    row.update(overrides)
+    return row
+
+
+def write_csv(path, rows):
+    with open(path, "w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=CSV_FIELDS)
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+@pytest.mark.django_db
+def test_seed_public_bodies_creates_expected_records(tmp_path):
+    User.objects.create_user(username="test_user", email="test@example.com")
+    JurisdictionFactory(slug="ireland", name="Ireland")
+
+    csv_path = tmp_path / "public-bodies.csv"
+    write_csv(
+        csv_path,
+        [
+            make_row(
+                id="https://data.publicinformation.ie/body/department-of-health",
+                name="Department of Health",
+                type="department",
+                website="https://www.gov.ie/health",
+                foi_subject="true",
+                slug="department-of-health",
+                nace_section_name=(
+                    "Public administration and defence; compulsory social security"
+                ),
+                contact_email="foi@health.example.invalid",
+            ),
+            make_row(
+                id="https://data.publicinformation.ie/body/hse",
+                name="Health Service Executive",
+                type="public_body",
+                website="https://www.hse.ie",
+                foi_subject="true",
+                slug="hse",
+                government_department_id=(
+                    "https://data.publicinformation.ie/body/department-of-health"
+                ),
+                government_department="Department of Health",
+                nace_section_name="Human health and social work activities",
+                contact_email="info@hse.example.invalid",
+                foi_email_email="foi@hse.example.invalid",
+                foi_email_verified="true",
+            ),
+            make_row(
+                id="https://data.publicinformation.ie/body/no-email-body",
+                name="No Email Body",
+                type="local_authority",
+                foi_subject="false",
+                slug="no-email-body",
+                nace_section_name=(
+                    "Water supply; sewerage, waste management and remediation "
+                    "activities"
+                ),
+            ),
+        ],
+    )
+
+    call_command("seed_public_bodies", str(csv_path))
+
+    assert PublicBody.non_filtered_objects.count() == 3
+
+    dept = PublicBody.non_filtered_objects.get(slug="department-of-health")
+    assert dept.classification.name == "Government Department"
+    assert dept.email == "foi@health.example.invalid"
+    assert dept.source_reference == (
+        "https://data.publicinformation.ie/body/department-of-health"
+    )
+    assert [c.name for c in dept.categories.all()] == [
+        "Public administration and defence; compulsory social security"
+    ]
+
+    hse = PublicBody.non_filtered_objects.get(slug="hse")
+    # verified foi_email takes precedence over contact_email
+    assert hse.email == "foi@hse.example.invalid"
+    assert hse.parent_id == dept.id
+
+    no_email = PublicBody.non_filtered_objects.get(slug="no-email-body")
+    assert no_email.email == ""
+    assert no_email.classification.name == "Local Authority"
+    # a NACE section name containing a comma must not be mis-split into
+    # two bogus category lookups
+    assert [c.name for c in no_email.categories.all()] == [
+        "Water supply; sewerage, waste management and remediation activities"
+    ]
+
+    assert Classification.objects.filter(name="Government Department").exists()
+    assert Classification.objects.filter(name="Public Body").exists()
+    assert Classification.objects.filter(name="Local Authority").exists()
+    assert Category.objects.filter(
+        name=("Water supply; sewerage, waste management and remediation activities")
+    ).exists()
+
+    # Froide's default manager hides bodies with no email from every
+    # public-facing view — expected, not a bug in this seeder.
+    assert not PublicBody.objects.filter(slug="no-email-body").exists()
+    assert PublicBody.objects.filter(slug="hse").exists()
+
+
+@pytest.mark.django_db
+def test_seed_public_bodies_is_idempotent(tmp_path):
+    User.objects.create_user(username="test_user", email="test@example.com")
+    JurisdictionFactory(slug="ireland", name="Ireland")
+    csv_path = tmp_path / "public-bodies.csv"
+    write_csv(
+        csv_path,
+        [
+            make_row(
+                id="https://data.publicinformation.ie/body/department-of-health",
+                name="Department of Health",
+                type="department",
+                slug="department-of-health",
+                foi_subject="true",
+                nace_section_name=(
+                    "Public administration and defence; compulsory social security"
+                ),
+                contact_email="foi@health.example.invalid",
+            )
+        ],
+    )
+
+    call_command("seed_public_bodies", str(csv_path))
+    call_command("seed_public_bodies", str(csv_path))
+
+    assert (
+        PublicBody.non_filtered_objects.filter(
+            source_reference=(
+                "https://data.publicinformation.ie/body/department-of-health"
+            )
+        ).count()
+        == 1
+    )
+    assert Classification.objects.filter(name="Government Department").count() == 1
+    assert (
+        Category.objects.filter(
+            name=("Public administration and defence; compulsory social security")
+        ).count()
+        == 1
+    )
