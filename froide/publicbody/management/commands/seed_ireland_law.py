@@ -51,7 +51,14 @@ class Command(BaseCommand):
                 "name": "Office of the Information Commissioner",
                 "jurisdiction": jurisdiction,
                 "url": "https://www.oic.ie/",
-                "email": "info@oic.ie",
+                # Intentionally non-deliverable placeholder (RFC 2606 reserved
+                # .invalid domain): the OIC is FoiLaw.mediator, so this address
+                # receives real mail whenever anyone escalates a request in
+                # dev/test. Never point this at the OIC's real address here;
+                # production deployments needing genuine OIC escalation
+                # delivery should set the real address via the admin (or a
+                # future production-specific override) instead.
+                "email": "oic-mediator@example.invalid",
                 "confirmed": True,
                 "request_note": (
                     "The OIC hears appeals against FOI decisions; it is not "
