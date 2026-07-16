@@ -12,3 +12,8 @@ output "tem_domain_name" {
   description = "The TEM domain name provisioned."
   value       = scaleway_tem_domain.dev.name
 }
+
+output "tem_domain_validated" {
+  description = "Whether scaleway_tem_domain_validation's check_domain call confirmed DNS verification (true/false). tem_domain_status can lag behind this — this is the authoritative signal."
+  value       = scaleway_tem_domain_validation.dev.validated
+}
