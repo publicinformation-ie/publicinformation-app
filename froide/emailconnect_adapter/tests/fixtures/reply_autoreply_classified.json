@@ -1,0 +1,19 @@
+{
+  "message": {
+    "sender": {"name": "dave anderson", "email": "dave+testbody1@gingertechie.com"},
+    "recipient": {"name": null, "email": "request-42@in.publicinformation.ie", "tag": null},
+    "subject": "Re: FOI request - decision attached",
+    "content": {
+      "text": "This mailbox is not monitored.\n",
+      "html": "<div dir=\"ltr\">This mailbox is not monitored.</div>",
+      "links": []
+    },
+    "date": "2026-07-15T19:08:09.000Z",
+    "attachments": []
+  },
+  "spam": {"available": false, "message": "Spam analysis is available on Maker plan and above"},
+  "classification": {"type": "autoresponder", "confidence": "definite", "signals": ["header"]},
+  "envelope": {"messageId": "<classified-autoreply-001@mail.gmail.com>"},
+  "domainId": "cmrmfxiag005p2amx2538vgtm",
+  "aliasId": "cmrmfxiam005q2amxy172f1dg"
+}

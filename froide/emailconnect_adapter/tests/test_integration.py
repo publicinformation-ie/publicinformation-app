@@ -88,3 +88,47 @@ def test_out_of_office_reply_is_tagged_and_hidden(foirequest):
     reply = messages[1]
     assert "auto-reply" in reply.tag_set
     assert reply.content_hidden is True
+
+
+@pytest.mark.django_db(transaction=True)
+@override_settings(
+    EMAILCONNECT_WEBHOOK_TOKEN="test-token-abc123",
+    CELERY_TASK_ALWAYS_EAGER=True,
+    FOI_EMAIL_DOMAIN="in.publicinformation.ie",
+)
+def test_classified_autoreply_is_tagged_and_hidden(foirequest):
+    client = Client()
+    url = reverse("emailconnect-webhook", kwargs={"token": "test-token-abc123"})
+    payload = _load("reply_autoreply_classified.json")
+
+    response = client.post(
+        url, data=json.dumps(payload), content_type="application/json"
+    )
+    assert response.status_code == 200
+
+    foirequest.refresh_from_db()
+    reply = list(FoiMessage.objects.filter(request=foirequest).order_by("timestamp"))[1]
+    assert "auto-reply" in reply.tag_set
+    assert reply.content_hidden is True
+
+
+@pytest.mark.django_db(transaction=True)
+@override_settings(
+    EMAILCONNECT_WEBHOOK_TOKEN="test-token-abc123",
+    CELERY_TASK_ALWAYS_EAGER=True,
+    FOI_EMAIL_DOMAIN="in.publicinformation.ie",
+)
+def test_classified_bounce_is_tagged_and_hidden(foirequest):
+    client = Client()
+    url = reverse("emailconnect-webhook", kwargs={"token": "test-token-abc123"})
+    payload = _load("reply_bounce_classified.json")
+
+    response = client.post(
+        url, data=json.dumps(payload), content_type="application/json"
+    )
+    assert response.status_code == 200
+
+    foirequest.refresh_from_db()
+    reply = list(FoiMessage.objects.filter(request=foirequest).order_by("timestamp"))[1]
+    assert "bounce" in reply.tag_set
+    assert reply.content_hidden is True

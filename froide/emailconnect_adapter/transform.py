@@ -3,6 +3,8 @@ from datetime import datetime
 from email.message import EmailMessage
 from email.utils import format_datetime, formataddr, formatdate
 
+from .classification import annotate_headers_from_classification
+
 
 def _format_address(name, email_address):
     return formataddr((name or "", email_address or ""))
@@ -56,5 +58,7 @@ def build_mail_bytes_from_payload(payload: dict) -> bytes:
             subtype=subtype or "octet-stream",
             filename=attachment.get("filename") or "attachment",
         )
+
+    annotate_headers_from_classification(email_msg, payload)
 
     return email_msg.as_bytes()
