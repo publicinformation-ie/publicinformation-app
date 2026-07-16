@@ -17,14 +17,17 @@ pnpm run build   # only needed for a one-off production-style check; day-to-day 
 
 ### GDAL/GEOS library paths (Homebrew macOS)
 
-Django's GIS backend can't find Homebrew's GDAL/GEOS by their default search names. Every `manage.py` invocation (including `runserver`) needs these two exported first:
+Django's GIS backend can't find Homebrew's GDAL/GEOS by their default search names. Every `manage.py` invocation (including `runserver`) needs these exported first:
 
 ```bash
 export GDAL_LIBRARY_PATH=/opt/homebrew/opt/gdal/lib/libgdal.dylib
 export GEOS_LIBRARY_PATH=/opt/homebrew/opt/geos/lib/libgeos_c.dylib
+export MAGICK_HOME=/opt/homebrew/opt/imagemagick
 ```
 
-Add these to your shell profile (or a local `.env` if you wire one up later) so you don't have to re-export them every session — `froide/settings.py` already reads both from the environment.
+`MAGICK_HOME` is for `wand`'s ImageMagick binding — without it, `wand` can't find `MagickWand` on Apple Silicon Homebrew paths, and any inbound mail with an attachment fails deep in attachment processing (`can_convert_to_pdf()`). Because that failure happens inside a `transaction.atomic()` block under Celery's eager mode, it's swallowed silently: the webhook still returns `200 OK`, but no `FoiMessage` or `DeferredMessage` ever gets created — it just looks like the mail vanished.
+
+Add these to your shell profile (or a local `.env` if you wire one up later) so you don't have to re-export them every session — `froide/settings.py` already reads all three from the environment.
 
 ## Every dev session
 
@@ -33,6 +36,7 @@ docker compose -f compose-dev.yaml up -d   # Postgres + Elasticsearch
 source .venv/bin/activate
 export GDAL_LIBRARY_PATH=/opt/homebrew/opt/gdal/lib/libgdal.dylib
 export GEOS_LIBRARY_PATH=/opt/homebrew/opt/geos/lib/libgeos_c.dylib
+export MAGICK_HOME=/opt/homebrew/opt/imagemagick
 pnpm run dev &                              # Vite dev server (localhost:5173) — required, see below
 python manage.py runserver
 ```
@@ -66,15 +70,18 @@ python manage.py changepassword dave
 - Inbound replies arrive via emailconnect.eu's webhook, POSTed to `/api/emailconnect-webhook/<EMAILCONNECT_WEBHOOK_TOKEN>/`. The token is the only inbound authenticity check (emailconnect's current plan does not sign requests) — treat it as a secret, generate a fresh one per environment.
 - Dev tunnel: `ngrok http 8000`, then run `scripts/register_emailconnect_webhook.sh` (needs `EMAILCONNECT_API_KEY`, `EMAILCONNECT_DOMAIN_ID`, `NGROK_URL`, `EMAILCONNECT_WEBHOOK_TOKEN` set) to register the webhook via emailconnect's API instead of the dashboard form. Re-run it whenever the tunnel restarts — the free-tier ngrok subdomain isn't stable across runs.
 - **The registered `webhook_url` must include the full path** (`<NGROK_URL>/api/emailconnect-webhook/<token>/`), not just the ngrok host. If the emailconnect.eu dashboard ever shows just the bare ngrok URL, live messages will hit Django's homepage instead of the webhook view (visible as a 302 to `/account/login/` in `runserver`'s access log or ngrok's local inspector at `http://localhost:4040`) — fix it directly in the dashboard or by re-running the registration script.
-- **All `values.Value`-backed Django settings (everything below plus `EMAIL_BACKEND`, `ALLOWED_HOSTS`) need a `DJANGO_` prefix on their env var** — e.g. the `FOI_EMAIL_HOST` setting reads from `DJANGO_FOI_EMAIL_HOST`, not `FOI_EMAIL_HOST`. `infra/terraform/dev-wiring/.env.prod` (gitignored) has the corrected names; the plan text in Task 4 Step 4 omitted the prefix.
+- **All `values.Value`-backed Django settings (everything below plus `EMAIL_BACKEND`, `ALLOWED_HOSTS`) need a `DJANGO_` prefix on their env var** — e.g. the `FOI_EMAIL_HOST` setting reads from `DJANGO_FOI_EMAIL_HOST`, not `FOI_EMAIL_HOST`. `infra/terraform/dev-wiring/.env.prod` (gitignored) has the corrected names; the plan text in Task 4 Step 4 omitted the prefix. Exception: `GDAL_LIBRARY_PATH`/`GEOS_LIBRARY_PATH`/`MAGICK_HOME` above are read directly via `os.environ`/ctypes, not through `values.Value` — they must stay **unprefixed**.
+- **`EMAIL_HOST`/`EMAIL_BACKEND` (general Django mail) is a separate config from `FOI_EMAIL_HOST`/etc. (outbound FOI mail).** `send_foi_mail()` always passes FOI connection kwargs explicitly, but Froide's own notification emails (e.g. "you have a new message on your request", sent via the `message_received` signal in `froide/foirequest/signals.py`) go through Django's default `EMAIL_HOST`/`EMAIL_PORT`/`EMAIL_HOST_USER`/`EMAIL_HOST_PASSWORD`, which default to an **empty host**. If `DJANGO_EMAIL_BACKEND` is pointed at a real SMTP backend (`froide.foirequest.smtp.EmailBackend`) without also setting `DJANGO_EMAIL_HOST` etc., that notification send throws `SMTPServerDisconnected` — see the troubleshooting note below for why that's easy to miss. `.env.prod` now mirrors the FOI Scaleway TEM credentials into the general `DJANGO_EMAIL_*` vars for this reason.
 - See `docs/superpowers/spikes/emailconnect-payload/RESULTS.md` for why the adapter reconstructs RFC822 from JSON instead of consuming raw mail.
 
-### PDF attachment tests need ImageMagick
+### Troubleshooting: webhook returns 200 but no message ever appears
 
-Running the adapter's integration test locally (the PDF attachment check) needs:
+`Dev` doesn't set `CELERY_TASK_ALWAYS_EAGER`/`CELERY_TASK_EAGER_PROPAGATES` the way `Test` does — `process_mail.delay()` runs synchronously in-process (eager by default), but any exception it raises is swallowed rather than propagated, so `emailconnect_webhook` always returns `200 OK` regardless of what happened inside. Whole thing runs inside one `transaction.atomic()`, so a late failure rolls back everything, not just the step that failed. Symptoms are identical (200 OK, nothing in `FoiMessage` or `DeferredMessage`, nothing in the front-end) for at least three unrelated root causes found so far:
 
-```bash
-export MAGICK_HOME=/opt/homebrew/opt/imagemagick
-```
+1. **Stale `runserver` process.** Env vars exported in a new terminal (or a newly-edited `.env.prod`) only apply to processes started *after* that point. A `runserver` already running keeps its original environment until restarted — check with `ps eww -p <pid>` (macOS) if in doubt, don't assume a currently-exported var is what the live process actually sees.
+2. **Missing `MAGICK_HOME`** — only breaks mail *with* attachments (`can_convert_to_pdf()`), see above.
+3. **Missing/mismatched `DJANGO_FOI_EMAIL_DOMAIN`** — falls back to the `values.Value` default `example.com`, so no recipient address matches and the mail lands in `DeferredMessage` with an empty `recipient` field instead of being delivered.
+4. **`EMAIL_HOST` unset while `EMAIL_BACKEND` is a real SMTP backend** — see above; this one produces *no* `DeferredMessage` at all (not even an empty-recipient one), since the failure happens after the message is already matched and saved, during the notification-email signal handler.
 
-Flagged during Task 3's implementation; add this alongside the other Homebrew library-path exports in the "One-time setup" section above if it isn't already there.
+To actually see the exception instead of guessing: replay the exact captured payload directly against `froide.foirequest.tasks.process_mail()` (not `.delay()`) in `manage.py shell` — ngrok's local inspector (`http://localhost:4040/api/requests/http`) has the raw request/response for any past delivery, including replays.
+
