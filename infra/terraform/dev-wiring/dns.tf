@@ -2,10 +2,12 @@
 # SPF/DKIM values out of scaleway_tem_domain.dev's exported attributes, plus the
 # static records emailconnect.eu and a normal DMARC policy require.
 #
-# NOTE: attribute names on scaleway_tem_domain (spf_config, dkim_config.selector,
-# dkim_config.public_key) are per the Task 4 plan's reference code and are NOT
-# confirmed against live provider docs in this pass — verify against the
-# scaleway/scaleway registry docs before running `terraform apply`.
+# Attribute names verified against the installed scaleway/scaleway 2.79.0 provider
+# schema (`terraform providers schema -json`): dkim_config is a plain string (the
+# DKIM value itself), not an object — the provider exposes dkim_name separately as
+# the DNS record name to use. The plan's original reference code assumed a nested
+# dkim_config.{selector,public_key} object, which does not exist in this provider
+# version and fails `terraform validate`.
 
 data "bunnynet_dns_zone" "root" {
   domain = "publicinformation.ie"
@@ -15,14 +17,17 @@ resource "bunnynet_dns_record" "tem_spf" {
   zone  = data.bunnynet_dns_zone.root.id
   type  = "TXT"
   name  = "in"
-  value = scaleway_tem_domain.dev.spf_config # confirm exact attribute name in provider docs
+  value = scaleway_tem_domain.dev.spf_config
 }
 
 resource "bunnynet_dns_record" "tem_dkim" {
-  zone  = data.bunnynet_dns_zone.root.id
-  type  = "TXT"
-  name  = "${scaleway_tem_domain.dev.dkim_config.selector}._domainkey.in" # confirm exact attribute names
-  value = scaleway_tem_domain.dev.dkim_config.public_key
+  zone = data.bunnynet_dns_zone.root.id
+  type = "TXT"
+  # dkim_name is Scaleway-computed; confirm at apply time (Step 2) whether bunny.net
+  # expects it zone-relative or fully-qualified — the other records here use names
+  # relative to the publicinformation.ie zone root.
+  name  = scaleway_tem_domain.dev.dkim_name
+  value = scaleway_tem_domain.dev.dkim_config
 }
 
 resource "bunnynet_dns_record" "inbound_mx" {

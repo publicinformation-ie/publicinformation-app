@@ -4,7 +4,7 @@
 # check aren't instant, so re-run `terraform apply` (or check the Scaleway TEM
 # console) until this shows verified.
 output "tem_domain_status" {
-  description = "Verification status of the Scaleway TEM domain (e.g. pending/verified) — confirm exact attribute name against provider docs."
+  description = "Verification status of the Scaleway TEM domain (e.g. pending/verified)."
   value       = scaleway_tem_domain.dev.status
 }
 
