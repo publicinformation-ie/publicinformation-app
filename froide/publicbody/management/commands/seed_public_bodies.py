@@ -128,6 +128,13 @@ class Command(BaseCommand):
                 skipped += 1
                 continue
 
+            if row["type"] not in TYPE_TO_CLASSIFICATION:
+                self.stderr.write(
+                    f"Skipping {row['id']}: unrecognized type {row['type']!r}"
+                )
+                skipped += 1
+                continue
+
             category = get_or_create_category(row["nace_section_name"], category_cache)
             existed = PublicBody.non_filtered_objects.filter(
                 source_reference=row["id"]
@@ -165,6 +172,7 @@ class Command(BaseCommand):
 
         self.stdout.write(
             f"Seeded {created + updated} public bodies "
-            f"({skipped} skipped as not FOI-subject, {created} created, "
+            f"({skipped} skipped as not FOI-subject or unrecognized type, "
+            f"{created} created, "
             f"{updated} updated, {with_email} with a known FOI email)."
         )

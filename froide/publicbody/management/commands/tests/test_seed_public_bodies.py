@@ -227,6 +227,48 @@ def test_seed_public_bodies_skips_non_foi_subject_rows(tmp_path):
 
 
 @pytest.mark.django_db
+def test_seed_public_bodies_skips_unrecognized_type(tmp_path):
+    User.objects.create_user(username="test_user", email="test@example.com")
+    JurisdictionFactory(slug="ireland", name="Ireland")
+
+    csv_path = tmp_path / "public-bodies.csv"
+    write_csv(
+        csv_path,
+        [
+            make_row(
+                id="https://data.publicinformation.ie/body/foi-subject-body",
+                name="FOI Subject Body",
+                type="public_body",
+                foi_subject="true",
+                slug="foi-subject-body",
+                nace_section_name="Education",
+                contact_email="foi@example.invalid",
+            ),
+            make_row(
+                id="https://data.publicinformation.ie/body/unrecognized-type-body",
+                name="Unrecognized Type Body",
+                type="tribunal",
+                foi_subject="true",
+                slug="unrecognized-type-body",
+                nace_section_name="Justice",
+                contact_email="foi2@example.invalid",
+            ),
+        ],
+    )
+
+    call_command("seed_public_bodies", str(csv_path))
+
+    # a recognized-type row after an unrecognized one is still seeded — the
+    # bad row doesn't abort the run
+    assert PublicBody.non_filtered_objects.count() == 1
+    assert PublicBody.non_filtered_objects.filter(slug="foi-subject-body").exists()
+    assert not PublicBody.non_filtered_objects.filter(
+        slug="unrecognized-type-body"
+    ).exists()
+    assert not Category.objects.filter(name="Justice").exists()
+
+
+@pytest.mark.django_db
 def test_seed_public_bodies_is_idempotent(tmp_path):
     User.objects.create_user(username="test_user", email="test@example.com")
     JurisdictionFactory(slug="ireland", name="Ireland")
