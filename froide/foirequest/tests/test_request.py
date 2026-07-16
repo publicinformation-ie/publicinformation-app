@@ -1970,6 +1970,42 @@ def test_throttling_same_as(world, client, request_throttle):
 
 
 @pytest.mark.django_db
+def test_default_request_throttle_is_enabled(settings):
+    assert settings.FROIDE_CONFIG["request_throttle"] is not None
+    daily_limit, daily_window = settings.FROIDE_CONFIG["request_throttle"][0]
+    assert daily_limit > 0
+    assert daily_window == 24 * 60 * 60
+
+
+@pytest.mark.django_db
+def test_default_request_throttle_blocks_excess_requests(world, client, pb, settings):
+    pb = PublicBody.objects.all()[0]
+    client.login(email="dummy@example.org", password="froide")
+
+    post = {
+        "subject": "Throttle Test Subject",
+        "body": "This is a throttle test body",
+        "publicbody": str(pb.pk),
+        "public": True,
+    }
+    post["law"] = str(pb.default_law.pk)
+
+    daily_limit = settings.FROIDE_CONFIG["request_throttle"][0][0]
+    for i in range(daily_limit):
+        post["subject"] = "Throttle Test Subject %d" % i
+        response = client.post(reverse("foirequest-make_request"), post)
+        assert response.status_code == 302
+
+    post["subject"] = "One Too Many"
+    response = client.post(reverse("foirequest-make_request"), post)
+    assertContains(
+        response,
+        "exceeded your request limit of %d requests in 1" % daily_limit,
+        status_code=400,
+    )
+
+
+@pytest.mark.django_db
 def test_blocked_address(world):
     from froide.account.models import AccountBlocklist
 

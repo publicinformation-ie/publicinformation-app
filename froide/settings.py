@@ -605,7 +605,10 @@ class Base(Configuration):
         "dsn": False,
         "target_countries": None,
         "suspicious_asn_provider_list": None,
-        "request_throttle": None,  # Set to [(15, 7 * 24 * 60 * 60),] for 15 requests in 7 days
+        "request_throttle": [
+            (6, 24 * 60 * 60),  # 6 new requests per day
+            (20, 7 * 24 * 60 * 60),  # 20 new requests per week
+        ],
         "message_throttle": [
             (2, 5 * 60),  # X messages in X seconds
             (6, 6 * 60 * 60),
