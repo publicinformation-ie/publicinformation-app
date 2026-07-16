@@ -7,8 +7,11 @@ from django.urls import reverse
 
 import pytest
 
+from froide.account.factories import UserFactory
+from froide.foirequest.models import FoiRequest
 from froide.foirequest.tests.factories import FoiMessageFactory
 
+from .api_views import get_problem_reports
 from .forms import RedactionRequestForm
 from .models import ProblemReport
 
@@ -107,3 +110,40 @@ def test_report_redaction_request_view_blocks_honeypot_submission(
     )
     assert response.status_code == 200  # re-rendered with a validation error
     assert ProblemReport.objects.count() == 0
+
+
+@pytest.mark.django_db
+def test_anonymous_redaction_report_appears_in_moderator_queue():
+    message = FoiMessageFactory.create()
+    assert message.request.visibility == FoiRequest.VISIBILITY.VISIBLE_TO_PUBLIC
+
+    ProblemReport.objects.report(
+        message=message,
+        kind=ProblemReport.PROBLEM.REDACTION_NEEDED,
+        reporter_email="affected-person@example.com",
+        description="My name and address are in this attachment.",
+    )
+
+    moderator = UserFactory.create()
+    moderator.user_permissions.add(
+        *_permissions_for(moderator, ["foirequest.moderate"])
+    )
+    request = RequestFactory().get("/")
+    request.user = moderator
+
+    reports = list(get_problem_reports(request))
+    assert len(reports) == 1
+    assert reports[0].reporter_email == "affected-person@example.com"
+    assert reports[0].user is None
+
+
+def _permissions_for(user, codenames):
+    from django.contrib.auth.models import Permission
+
+    perms = []
+    for codename in codenames:
+        app_label, codename = codename.split(".")
+        perms.append(
+            Permission.objects.get(content_type__app_label=app_label, codename=codename)
+        )
+    return perms

@@ -1,7 +1,20 @@
 {% extends "base.html" %}
 {% load i18n %}
+{% block title %}
+    {% trans "Redaction request submitted" %}
+{% endblock %}
 {% block body %}
     <div class="container">
-        <p>{% trans "Thank you, a moderator will review your request." %}</p>
+        <div class="row">
+            <div class="col-12 col-md-8">
+                <h2 class="mt-3">{% trans "Thank you" %}</h2>
+                <p>
+                    {% blocktrans trimmed %}
+                        A moderator will review your redaction request and may contact
+                        you at the email address you provided.
+                    {% endblocktrans %}
+                </p>
+            </div>
+        </div>
     </div>
 {% endblock %}

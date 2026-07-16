@@ -1,5 +1,30 @@
 {% extends "base.html" %}
-{% load i18n form_helper %}
+{% load i18n %}
+{% load form_helper %}
+{% block title %}
+    {% trans "Request a redaction" %}
+{% endblock %}
 {% block body %}
-    <div class="container">{% render_form form %}</div>
+    <div class="container">
+        <div class="row">
+            <div class="col-12 col-md-8">
+                <h2 class="mt-3">{% trans "Request a redaction" %}</h2>
+                <p>
+                    {% blocktrans trimmed %}
+                        If personal data about you appears in this published message or
+                        its attachments, you can ask a moderator to review and redact
+                        it. You do not need an account to submit this request.
+                    {% endblocktrans %}
+                </p>
+                <p>
+                    <a href="{{ message.get_absolute_url }}">{{ message.subject }}</a>
+                </p>
+                <form method="post">
+                    {% csrf_token %}
+                    {% render_form form %}
+                    <button type="submit" class="btn btn-primary">{% trans "Submit request" %}</button>
+                </form>
+            </div>
+        </div>
+    </div>
 {% endblock %}
