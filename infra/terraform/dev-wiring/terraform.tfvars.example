@@ -1,0 +1,7 @@
+# Copy this file to terraform.tfvars and fill in real credentials.
+# terraform.tfvars is gitignored — never commit it.
+
+scaleway_access_key = "<your Scaleway IAM API access key>"
+scaleway_secret_key = "<your Scaleway IAM API secret key>"
+scaleway_project_id = "<your Scaleway project ID>"
+bunnynet_api_key    = "<your bunny.net API key, DNS zone edit access for publicinformation.ie>"

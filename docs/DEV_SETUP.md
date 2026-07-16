@@ -56,3 +56,23 @@ python manage.py changepassword dave
 - **FoiLaw "Freedom of Information Act 2014" is a placeholder.** Deadline engine (20 working days + Irish public holidays), OIC refusal-ground text, and escalation stages are built out in Phase 2 — see the design spec, §4.
 - **Test bodies use `dave+testbodyN@gingertechie.com`.** Real public bodies are never emailed from dev, for any phase (spec §5).
 - **Froide was forked to Codeberg, not GitHub** (`publicinformation-ie/froide`), diverging from the plan's original GitHub assumption.
+
+## Phase 1: emailconnect webhook (dev)
+
+- DNS (SPF/DKIM for Scaleway TEM, MX + verify TXT for emailconnect.eu, DMARC) is provisioned via Terraform: `infra/terraform/dev-wiring/`. Run `terraform apply` there before anything else in this section; re-run it if DNS ever needs to change instead of hand-editing records on bunny.net.
+- The emailconnect.eu domain itself must still be added by hand in their dashboard (no API for that step) — see Task 4 Step 3 of the Phase 1 plan for the one-time click-through.
+- Outbound FOI mail goes through Scaleway TEM (`FOI_EMAIL_HOST`/`FOI_EMAIL_PORT`/`FOI_EMAIL_HOST_USER`/`FOI_EMAIL_HOST_PASSWORD` env vars — not recorded here).
+- `FOI_EMAIL_DOMAIN=in.publicinformation.ie` — each `FoiRequest.secret_address` is a `...@in.publicinformation.ie` address; that is the reply-to Froide already generates.
+- Inbound replies arrive via emailconnect.eu's webhook, POSTed to `/api/emailconnect-webhook/<EMAILCONNECT_WEBHOOK_TOKEN>/`. The token is the only inbound authenticity check (emailconnect's current plan does not sign requests) — treat it as a secret, generate a fresh one per environment.
+- Dev tunnel: `ngrok http 8000`, then run `scripts/register_emailconnect_webhook.sh` (needs `EMAILCONNECT_API_KEY`, `EMAILCONNECT_DOMAIN_ID`, `NGROK_URL`, `EMAILCONNECT_WEBHOOK_TOKEN` set) to register the webhook via emailconnect's API instead of the dashboard form. Re-run it whenever the tunnel restarts — the free-tier ngrok subdomain isn't stable across runs.
+- See `docs/superpowers/spikes/emailconnect-payload/RESULTS.md` for why the adapter reconstructs RFC822 from JSON instead of consuming raw mail.
+
+### PDF attachment tests need ImageMagick
+
+Running the adapter's integration test locally (the PDF attachment check) needs:
+
+```bash
+export MAGICK_HOME=/opt/homebrew/opt/imagemagick
+```
+
+Flagged during Task 3's implementation; add this alongside the other Homebrew library-path exports in the "One-time setup" section above if it isn't already there.
