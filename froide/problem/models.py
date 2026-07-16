@@ -100,6 +100,10 @@ class ProblemReport(models.Model):
         blank=True,
         related_name="problems_reported",
     )
+    reporter_email = models.EmailField(
+        blank=True,
+        help_text=_("Contact email for reports from people without an account."),
+    )
     kind = models.CharField(max_length=50, choices=ProblemChoices.choices)
     timestamp = models.DateTimeField(default=timezone.now)
     auto_submitted = models.BooleanField(default=False)

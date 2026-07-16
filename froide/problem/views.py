@@ -17,7 +17,7 @@ from froide.helper.utils import is_ajax, render_403, to_json
 from froide.publicbody.models import PublicBody
 
 from .api_views import get_problem_reports
-from .forms import ProblemReportForm
+from .forms import ProblemReportForm, RedactionRequestForm
 from .models import ProblemReport
 
 
@@ -35,6 +35,29 @@ def report_problem(request, message_pk):
             request, messages.ERROR, _("Your report could not be created.")
         )
     return redirect(message)
+
+
+def report_redaction_request(request, message_pk):
+    message = get_object_or_404(FoiMessage, pk=message_pk)
+
+    if request.method == "POST":
+        form = RedactionRequestForm(data=request.POST, message=message, request=request)
+        if form.is_valid():
+            form.save()
+            return redirect("problem-redaction_request_done", message_pk=message.pk)
+    else:
+        form = RedactionRequestForm(message=message, request=request)
+
+    return render(
+        request,
+        "problem/redaction_request_form.html",
+        {"form": form, "message": message},
+    )
+
+
+def redaction_request_done(request, message_pk):
+    message = get_object_or_404(FoiMessage, pk=message_pk)
+    return render(request, "problem/redaction_request_done.html", {"message": message})
 
 
 def get_moderation_data(request):
