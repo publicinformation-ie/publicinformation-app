@@ -1,8 +1,10 @@
 from email.message import EmailMessage
 
-# Populated from docs/superpowers/spikes/phase4-email-robustness/RESULTS.md.
-# Update these sets — do not guess new values — if emailconnect.eu's
-# classification.type vocabulary is found to differ.
+# Assumed defaults, not yet confirmed against real emailconnect.eu traffic —
+# Task 1's spike (docs/superpowers/spikes/phase4-email-robustness/RESULTS.md)
+# was deferred to a human session with live credentials and has not run yet.
+# Update these sets from that file's findings — do not guess new values —
+# once it exists.
 AUTOREPLY_CLASSIFICATION_TYPES = frozenset({"autoresponder"})
 BOUNCE_CLASSIFICATION_TYPES = frozenset({"bounce"})
 SPAM_CLASSIFICATION_TYPES = frozenset({"spam"})
