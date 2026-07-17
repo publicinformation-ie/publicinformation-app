@@ -49,3 +49,16 @@
     border-color: var(--bs-primary);
   }
 }
+
+/* Error state — 4px left border is functional (marks the invalid field),
+   not decorative. Matches design-system component-forms.html. */
+.is-invalid,
+.form-control.is-invalid,
+.form-select.is-invalid {
+  border-color: $danger;
+  border-left-width: 4px;
+}
+
+.invalid-feedback::before {
+  content: '✕ ';
+}
