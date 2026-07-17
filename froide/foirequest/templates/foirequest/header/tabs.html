@@ -4,7 +4,7 @@
 <div class="container-sm-full px-0 mt-4">
     <div style="position: relative; bottom: -2px;">
         <ul class="nav alpha-tabs" role="tablist">
-            <li class="alpha-tabs__tab">
+            <li class="alpha-tabs__tab" role="presentation">
                 <a href="#correspondence-panel"
                    id="correspondence-tab"
                    data-bs-toggle="tab"
@@ -18,7 +18,7 @@
                 </a>
             </li>
             {% if has_documents %}
-                <li class="alpha-tabs__tab">
+                <li class="alpha-tabs__tab" role="presentation">
                     <a href="#documents-panel"
                        id="documents-tab"
                        data-bs-toggle="tab"
@@ -34,7 +34,7 @@
             {% endif %}
             {% block request_top_menu %}{% endblock %}
             {% if object|can_manage_foirequest:request %}
-                <li class="alpha-tabs__tab ms-auto">
+                <li class="alpha-tabs__tab ms-auto" role="presentation">
                     <a href="#settings-panel"
                        id="settings-tab"
                        class="alpha-tabs__tab-link"

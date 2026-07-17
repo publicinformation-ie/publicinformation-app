@@ -55,7 +55,7 @@
 
       &.special-nav-secondary-item {
         border-radius: 0px;
-        background: theme-color("danger");
+        background: $danger;
         font-weight: bold;
         .nav-link {
           color: $white !important;

@@ -11,16 +11,19 @@
 {% endblock %}
 {% block search_form_filters %}
     <div class="row">
+        <label for="{{ form.jurisdiction.id_for_label }}" class="visually-hidden">{{ form.jurisdiction.label }}</label>
         {% if "jurisdiction" in show_filters and form.jurisdiction.field.choices|length > 1 %}
             <div class="col-md-4">{{ form.jurisdiction }}</div>
         {% else %}
             {{ form.jurisdiction }}
         {% endif %}
+        <label for="{{ form.category.id_for_label }}" class="visually-hidden">{{ form.category.label }}</label>
         {% if "category" in show_filters %}
             <div class="col-md-4">{{ form.category }}</div>
         {% else %}
             {{ form.category }}
         {% endif %}
+        <label for="{{ form.classification.id_for_label }}" class="visually-hidden">{{ form.classification.label }}</label>
         {% if "classification" in show_filters %}
             <div class="col-md-4">{{ form.classification }}</div>
         {% else %}

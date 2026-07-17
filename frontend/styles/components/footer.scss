@@ -62,10 +62,10 @@ $footer-color-hover: $gray-100;
     padding: $spacer * 0.5 0 0;
 
     a {
-      color: $footer-color;
+      color: var(--fg-secondary);
     }
     a:hover {
-      color: $footer-color-hover;
+      color: var(--fg-primary);
     }
   }
 }

@@ -25,16 +25,19 @@
         </div>
     </div>
     <div class="row align-items-start">
+        <label for="{{ form.jurisdiction.id_for_label }}" class="visually-hidden">{{ form.jurisdiction.label }}</label>
         {% if "jurisdiction" in show_filters or form.jurisdiction.field.choices|length > 1 %}
             <div class="col-md-4">{{ form.jurisdiction }}</div>
         {% else %}
             {{ form.jurisdiction }}
         {% endif %}
+        <label for="{{ form.campaign.id_for_label }}" class="visually-hidden">{{ form.campaign.label }}</label>
         {% if "campaign" in show_filters %}
             <div class="col-md-4">{{ form.campaign }}</div>
         {% else %}
             {{ form.campaign }}
         {% endif %}
+        <label for="{{ form.category.id_for_label }}" class="visually-hidden">{{ form.category.label }}</label>
         {% if "category" in show_filters %}
             <div class="col-md-4">{{ form.category }}</div>
         {% else %}

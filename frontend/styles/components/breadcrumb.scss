@@ -24,7 +24,13 @@
       color: inherit;
       font-size: var(--text-body-s, $font-size-sm);
       white-space: nowrap;
-      opacity: 0.9;
+      /* Was opacity: 0.9 to visually de-emphasize non-current crumbs, but
+         that pushed the already-borderline --fg-secondary link color below
+         the WCAG AA 4.5:1 contrast threshold against the light breadcrumb
+         background (axe: color-contrast, 4.08:1 measured). Full opacity
+         keeps sufficient contrast; the active crumb is still distinguished
+         via color: var(--fg-primary) below. */
+      opacity: 1;
 
       @include media-breakpoint-up(lg) {
         font-size: var(--text-body-s, $font-size-sm);

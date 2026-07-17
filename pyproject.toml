@@ -82,6 +82,7 @@ dev = [
   "pytest-django",
   "pytest-factoryboy",
   "pytest-playwright-asyncio>=0.7.0",
+  "axe-playwright-python>=0.1.4",
   "greenlet>=3.1.1",
   "ruff",
   "tblib",
