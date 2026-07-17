@@ -49,3 +49,19 @@ small,
     padding-left: 0;
   }
 }
+
+/* Focus — GOV.UK yellow, mandatory, no exceptions (design system README §Visual foundations). */
+:focus-visible {
+  outline: 3px solid var(--border-focus);
+  outline-offset: 2px;
+}
+
+/* Bootstrap's default focus box-shadow glow would double up with the
+   outline above — suppress it globally instead of per component. */
+.form-control:focus,
+.form-select:focus,
+.form-check-input:focus,
+.btn:focus,
+.btn-check:focus + .btn {
+  box-shadow: none;
+}
