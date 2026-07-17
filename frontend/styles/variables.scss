@@ -125,6 +125,24 @@ $card-border-color: $gray-200;
 // Bootstrap's stock default ($font-size-base: 1rem/16px) was never overridden by this
 // plan's earlier tasks — Task 16 closes that gap.
 $font-size-base: 1.1875rem; // 19px
+
+// Bootstrap derives $h1-font-size..$h6-font-size, $font-size-sm/-lg (and a
+// handful of component sizes) as multiples of $font-size-base by default.
+// Raising $font-size-base above Bootstrap's stock 1rem/16px would silently
+// rescale all of those by the same ~19%, pushing headings further from the
+// design system's own literal px targets. Pin them explicitly instead.
+// h1/h2/h3/h4 map to the design system's --text-xl/--text-l/--text-m/--text-s
+// tokens (colors_and_type.css); the design system has no distinct h5/h6
+// tokens, so those are chosen to keep a sane descending scale close to
+// Bootstrap's pre-fix (16px-base) computed values.
+$h1-font-size: 3rem; // 48px — design system --text-xl
+$h2-font-size: 2.25rem; // 36px — design system --text-l
+$h3-font-size: 1.5rem; // 24px — design system --text-m
+$h4-font-size: 1.25rem; // 20px — design system --text-s
+$h5-font-size: 1.125rem; // 18px — no dedicated token, between h4 and h6
+$h6-font-size: 1rem; // 16px — matches design system --text-body-s
+$font-size-sm: 0.875rem; // 14px — matches design system --text-body-xs
+$font-size-lg: 1.25rem; // 20px — pre-fix (16px-base) computed value; also --text-s
 $btn-font-weight: 700;
 $badge-font-weight: 600;
 
