@@ -20,7 +20,8 @@
             {% endif %}
         </div>
         {% if object.status_representation %}
-            <div class="info-box__icon ms-1 flex-shrink-0 status-{{ object.status_representation }}"></div>
+            <span class="status-badge status-badge--{{ object.status_representation }} ms-1 flex-shrink-0"
+                  title="{{ object.readable_status }}"></span>
         {% endif %}
     </div>
     {# body  #}
