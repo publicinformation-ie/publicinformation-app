@@ -11,6 +11,33 @@
     --froide-#{$name}-color: #{$color};
     --froide-#{$name}-color-rgb: #{to-rgb($color)};
   }
+
+  /* Semantic aliases — mirrors publicinformation-web/docs/publicinformation.ie-design-system/colors_and_type.css
+     so both codebases expose the same token names. */
+  --fg-primary: #{$black};
+  --fg-secondary: #{$gray-600};
+  --fg-muted: #{$gray-400}; /* placeholder/disabled text only — fails AA, never readable text */
+  --fg-link: #{$pi-green};
+  --fg-link-hover: #{$pi-green-dark};
+
+  --bg-page: #{$white};
+  --bg-section: #{$gray-100};
+  --bg-nav: #{$pi-navy};
+  --bg-footer: #{$gray-100};
+
+  --border-default: #{$gray-200};
+  --border-input: #{$gray-600};
+  --border-focus: #{$pi-focus-yellow};
+
+  --radius-pill: 9999px;
+  --radius-tag: 2px;
+  --radius-card: 4px;
+  --radius-input: 0;
+
+  --shadow-dropdown: 0 2px 8px rgba(0, 0, 0, 0.15);
+
+  --content-max-width: 960px;
+  --prose-max-width: 66ch;
 }
 
 @include color-mode(dark, true) {
