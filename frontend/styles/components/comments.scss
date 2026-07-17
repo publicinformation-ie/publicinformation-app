@@ -4,6 +4,8 @@
   border-bottom: 1px solid $gray-200;
   transition: background-color 0.6s linear;
   &--highlighted {
-    background-color: $yellow-100;
+    // Light green tint, matching the $froide-theme-light 'highlight' bg in
+    // variables.scss (#f0faf4) — yellow is reserved for focus rings only.
+    background-color: #f0faf4;
   }
 }

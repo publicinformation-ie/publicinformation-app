@@ -11,10 +11,12 @@
   .dropdown-item {
     font-weight: 700;
     &:hover {
-      color: $blue-600;
+      color: $pi-green-dark;
     }
     &:active {
-      background-color: $blue-200;
+      // Light green tint for the pressed state, consistent with the
+      // $froide-theme-light 'highlight' bg in variables.scss.
+      background-color: #f0faf4;
     }
   }
 }

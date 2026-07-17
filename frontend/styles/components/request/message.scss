@@ -1,5 +1,6 @@
 .alpha-message {
-  $blue-box-shadow: inset 2px 0 0 $blue-400;
+  // Accent border for the expanded/toolbar states — brand green, not blue.
+  $accent-box-shadow: inset 2px 0 0 $primary;
   $message_box_shadow: 6px 6px 0px var(--#{$prefix}secondary-bg-subtle);
   $avatar_size_desktop: 2.75rem; // 44px
   $avatar_size_mobile: 2.25rem; // 36px
@@ -118,7 +119,9 @@
     margin-bottom: 0;
   }
   &__guidance:target {
-    box-shadow: 0 0 3px 3px $yellow-300;
+    // Focus-style emphasis for the linked-to guidance target; uses the
+    // reserved focus-ring color since this behaves like a focus indicator.
+    box-shadow: 0 0 3px 3px $pi-focus-yellow;
   }
   &__content-text {
     white-space: nowrap;
@@ -130,7 +133,7 @@
   }
   &__toolbar {
     background-color: var(--#{$prefix}tertiary-bg);
-    box-shadow: $blue-box-shadow, inset 0px 1px 2px $gray-200;
+    box-shadow: $accent-box-shadow, inset 0px 1px 2px $gray-200;
     &--sticky {
       @include media-breakpoint-up(sm) {
         position: sticky;
@@ -146,14 +149,14 @@
   &__footer {
     display: none;
     background-color: var(--#{$prefix}tertiary-bg);
-    box-shadow: $blue-box-shadow, inset 0px 1px 2px $gray-200;
+    box-shadow: $accent-box-shadow, inset 0px 1px 2px $gray-200;
   }
 
   // expanded state
   &--expanded {
-    box-shadow: $blue-box-shadow; // blue border left
+    box-shadow: $accent-box-shadow; // brand-green border left
     @include media-breakpoint-up(md) {
-      box-shadow: $message_box_shadow, $blue-box-shadow; // blue border left
+      box-shadow: $message_box_shadow, $accent-box-shadow; // brand-green border left
     }
   }
   &--expanded &__text-preview {
