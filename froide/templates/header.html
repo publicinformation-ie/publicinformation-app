@@ -7,7 +7,7 @@
 {% endif %}
 <header id="header">
     <a href="#main" class="visually-hidden-focusable skippy">{% trans "Skip to main content" %}</a>
-    <nav class="navbar navbar-secondary navbar-expand-md navbar-light justify-content-between {% block navbar-class %}{% endblock %}">
+    <nav class="navbar navbar-secondary navbar-expand-md navbar-dark justify-content-between {% block navbar-class %}{% endblock %}">
         <div class="container">
             {% block nav_brand %}
                 {# djlint:off D018 #}
@@ -104,7 +104,7 @@
                             </li>
                         {% else %}
                             <li class="nav-item {% block nav_login %}{% endblock %}">
-                                <a class="nav-link"
+                                <a class="btn btn-primary btn-sm"
                                    href="{% url 'account-login' %}?next={{ request.get_full_path|urlencode }}">
                                     {% blocktrans %}Sign in{% endblocktrans %}
                                 </a>
