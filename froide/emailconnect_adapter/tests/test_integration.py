@@ -46,11 +46,14 @@ def foirequest(world):
 )
 def test_reply_with_attachment_is_threaded_and_stored(foirequest):
     client = Client()
-    url = reverse("emailconnect-webhook", kwargs={"token": "test-token-abc123"})
+    url = reverse("emailconnect-webhook")
     payload = _load("reply_with_attachment.json")
 
     response = client.post(
-        url, data=json.dumps(payload), content_type="application/json"
+        url,
+        data=json.dumps(payload),
+        content_type="application/json",
+        headers={"Authorization": "Bearer test-token-abc123"},
     )
     assert response.status_code == 200
 
@@ -74,11 +77,14 @@ def test_reply_with_attachment_is_threaded_and_stored(foirequest):
 )
 def test_out_of_office_reply_is_tagged_and_hidden(foirequest):
     client = Client()
-    url = reverse("emailconnect-webhook", kwargs={"token": "test-token-abc123"})
+    url = reverse("emailconnect-webhook")
     payload = _load("reply_autoreply_subject.json")
 
     response = client.post(
-        url, data=json.dumps(payload), content_type="application/json"
+        url,
+        data=json.dumps(payload),
+        content_type="application/json",
+        headers={"Authorization": "Bearer test-token-abc123"},
     )
     assert response.status_code == 200
 
@@ -98,11 +104,14 @@ def test_out_of_office_reply_is_tagged_and_hidden(foirequest):
 )
 def test_classified_autoreply_is_tagged_and_hidden(foirequest):
     client = Client()
-    url = reverse("emailconnect-webhook", kwargs={"token": "test-token-abc123"})
+    url = reverse("emailconnect-webhook")
     payload = _load("reply_autoreply_classified.json")
 
     response = client.post(
-        url, data=json.dumps(payload), content_type="application/json"
+        url,
+        data=json.dumps(payload),
+        content_type="application/json",
+        headers={"Authorization": "Bearer test-token-abc123"},
     )
     assert response.status_code == 200
 
@@ -120,11 +129,14 @@ def test_classified_autoreply_is_tagged_and_hidden(foirequest):
 )
 def test_classified_bounce_is_tagged_and_hidden(foirequest):
     client = Client()
-    url = reverse("emailconnect-webhook", kwargs={"token": "test-token-abc123"})
+    url = reverse("emailconnect-webhook")
     payload = _load("reply_bounce_classified.json")
 
     response = client.post(
-        url, data=json.dumps(payload), content_type="application/json"
+        url,
+        data=json.dumps(payload),
+        content_type="application/json",
+        headers={"Authorization": "Bearer test-token-abc123"},
     )
     assert response.status_code == 200
 
@@ -142,11 +154,14 @@ def test_classified_bounce_is_tagged_and_hidden(foirequest):
 )
 def test_spam_classified_mail_never_reaches_request_thread(foirequest):
     client = Client()
-    url = reverse("emailconnect-webhook", kwargs={"token": "test-token-abc123"})
+    url = reverse("emailconnect-webhook")
     payload = _load("reply_spam_classified.json")
 
     response = client.post(
-        url, data=json.dumps(payload), content_type="application/json"
+        url,
+        data=json.dumps(payload),
+        content_type="application/json",
+        headers={"Authorization": "Bearer test-token-abc123"},
     )
     assert response.status_code == 200
 
@@ -170,11 +185,14 @@ def test_spam_classified_mail_never_reaches_request_thread(foirequest):
 )
 def test_unmatched_reply_lands_in_deferred_queue_not_crash(foirequest):
     client = Client()
-    url = reverse("emailconnect-webhook", kwargs={"token": "test-token-abc123"})
+    url = reverse("emailconnect-webhook")
     payload = _load("reply_unmatched.json")
 
     response = client.post(
-        url, data=json.dumps(payload), content_type="application/json"
+        url,
+        data=json.dumps(payload),
+        content_type="application/json",
+        headers={"Authorization": "Bearer test-token-abc123"},
     )
     assert response.status_code == 200
 

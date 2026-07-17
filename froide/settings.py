@@ -731,10 +731,13 @@ class Base(Configuration):
     # or can you send from any address you like?
     FOI_EMAIL_FIXED_FROM_ADDRESS = values.BooleanValue(True)
 
-    # Secret path token for the emailconnect.eu inbound webhook.
-    # emailconnect's current plan does not sign webhook requests, so this
-    # token (embedded in the URL, e.g. /api/emailconnect-webhook/<token>/)
-    # is the only inbound authenticity check. See Phase 1 plan for context.
+    # Bearer token for the emailconnect.eu inbound webhook, sent as
+    # "Authorization: Bearer <token>" and checked with constant_time_compare
+    # in froide.emailconnect_adapter.views. emailconnect's current plan does
+    # not sign webhook requests, so this token is the only inbound
+    # authenticity check. Configured as a custom header on the webhook in
+    # the emailconnect.eu dashboard (see security review F2 for why it is a
+    # header and not a URL path segment). See Phase 1 plan for context.
     EMAILCONNECT_WEBHOOK_TOKEN = values.Value("")
 
     BOUNCE_EMAIL_HOST_IMAP = values.Value("")
