@@ -10,7 +10,7 @@
                         <ul class="list-unstyled d-flex flex-wrap mb-0">
                             {% for tag in tags %}
                                 <li class="me-2 smaller">
-                                    <a href="{% url 'foirequest-list' tag=tag.slug %}" class="text-gray-500">
+                                    <a href="{% url 'foirequest-list' tag=tag.slug %}" class="text-gray-700">
                                         <i class="fa fa-tags" aria-hidden="true"></i>
                                         <span>{{ tag.name }}</span>
                                     </a>
