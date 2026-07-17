@@ -82,3 +82,16 @@ $footer-color-hover: $gray-100;
     border-top: 1px solid $footer-color-subtle;
   }
 }
+
+.footer {
+  background-color: var(--bg-footer);
+  color: var(--fg-secondary);
+}
+
+.footer a {
+  color: var(--fg-secondary);
+}
+
+.footer__credits {
+  font-size: var(--text-body-s, 1rem);
+}

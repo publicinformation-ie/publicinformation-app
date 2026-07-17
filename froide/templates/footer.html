@@ -15,16 +15,8 @@
                 <div class="col-md-4">
                     {% block footer_credits %}
                         <p class="footer__credits">
-                            {% blocktrans %}Froide is a free and Open Source Project by <a href="https://okfn.de">the Open Knowledge Foundation</a>. If you want to support Froide, please visit the <a href="https://github.com/okfde/froide">repository on GitHub</a>.{% endblocktrans %}
+                            {% blocktrans %}publicinformation.ie is an independent civic platform. Not affiliated with the Irish Government.{% endblocktrans %}
                         </p>
-                        <ul class="footer__networks">
-                            <li>
-                                <a href="https://github.com/okfde/froide" target="_blank" rel="noopener">
-                                    <i class="fa fa-github" aria-hidden="true"></i>
-                                    <span class="visually-hidden">GitHub</span>
-                                </a>
-                            </li>
-                        </ul>
                     {% endblock %}
                 </div>
                 <div class="col-md-6">
@@ -47,14 +39,7 @@
                     </ul>
                 </div>
                 <div class="col-lg-2 text-end">
-                    {% block footer_logo %}
-                        <a href="https://okfn.de">
-                            <img class="img-fluid"
-                                 loading="lazy"
-                                 src="{% static 'img/okfde.svg' %}"
-                                 alt="Open Knowledge Foundation Deutschland" />
-                        </a>
-                    {% endblock %}
+                    {% block footer_logo %}{% endblock %}
                 </div>
             </div>
             {% block footer_below %}
