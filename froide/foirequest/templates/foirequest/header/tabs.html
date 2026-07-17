@@ -11,7 +11,7 @@
                    class="alpha-tabs__tab-link{% if not show_documents %} active{% endif %}"
                    data-bs-toggle="tab"
                    aria-controls="correspondence-panel"
-                   aria-selected="true"
+                   aria-selected="{% if not show_documents %}true{% else %}false{% endif %}"
                    role="tab">
                     <span>{% trans "Correspondence" %}</span>
                     <span class="alpha-tabs__counter">{{ object.messages|length }}</span>
@@ -25,7 +25,7 @@
                        class="alpha-tabs__tab-link{% if show_documents %} active{% endif %}"
                        data-bs-toggle="tab"
                        aria-controls="documents-panel"
-                       aria-selected="true"
+                       aria-selected="{% if show_documents %}true{% else %}false{% endif %}"
                        role="tab">
                         <span>{% trans "Documents" %}</span>
                         <span class="alpha-tabs__counter">{{ document_count }}</span>
@@ -40,7 +40,7 @@
                        class="alpha-tabs__tab-link"
                        data-bs-toggle="tab"
                        aria-controls="settings-panel"
-                       aria-selected="true"
+                       aria-selected="false"
                        role="tab">
                         <span>{% trans "Settings" %}</span>
                     </a>
