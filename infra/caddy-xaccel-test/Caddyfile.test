@@ -5,9 +5,12 @@
 :8899 {
 	encode gzip
 
-	handle_path /protected/* {
-		root * {$XACCEL_MEDIA_DIR}
-		file_server
+	# Protected FOI media is NEVER served on a direct client request. A direct
+	# hit is a permission-check bypass attempt -> refuse it. The only legitimate
+	# way to these bytes is the internal X-Accel redirect handled below, which
+	# runs only after Django's permission check passes.
+	handle /protected/* {
+		error 403
 	}
 
 	handle_path /static/* {
@@ -15,5 +18,19 @@
 		file_server
 	}
 
-	reverse_proxy 127.0.0.1:{$XACCEL_UPSTREAM}
+	handle {
+		reverse_proxy 127.0.0.1:{$XACCEL_UPSTREAM} {
+			# When Django returns an empty response carrying X-Accel-Redirect
+			# (permission check already passed), serve the named file from
+			# MEDIA_ROOT. The header value is "/protected/<path-rel-to-MEDIA_ROOT>",
+			# so strip "/protected" before serving from the media root.
+			@accel header X-Accel-Redirect *
+			handle_response @accel {
+				rewrite * {rp.header.X-Accel-Redirect}
+				uri strip_prefix /protected
+				root * {$XACCEL_MEDIA_DIR}
+				file_server
+			}
+		}
+	}
 }
