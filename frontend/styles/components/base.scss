@@ -62,6 +62,9 @@ small,
 .form-select:focus,
 .form-check-input:focus,
 .btn:focus,
-.btn-check:focus + .btn {
+.btn-check:focus + .btn,
+.page-link:focus,
+.form-range:focus::-webkit-slider-thumb,
+.form-range:focus::-moz-range-thumb {
   box-shadow: none;
 }
