@@ -1,62 +1,69 @@
-.icon {
-  display: block;
-  width: 60px;
-  height: 45px;
-  background-repeat: no-repeat;
-  background-position: 0 0;
-  position: relative;
+/* Status badges — text pills with a functional Unicode glyph, not
+   illustrated icons. design-system §Iconography forbids decorative
+   status images; component-request-card.html defines this pattern. */
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.1875rem 0.625rem;
+  border-radius: var(--radius-pill);
+  font-size: var(--text-body-xs, 0.875rem);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  color: $white;
+}
 
-  &.--has-fee::after {
-    content: '';
-    background-image: url('../../images/status-icons/icon-fee.svg');
-    background-repeat: no-repeat;
-    width: 1.5rem;
-    height: 1.5rem;
-    position: absolute;
-    bottom: -0.6rem;
-    right: 0;
+.status-badge--successful {
+  background-color: $pi-status-successful;
+}
+.status-badge--partially_successful {
+  background-color: $pi-status-partially-successful;
+}
+.status-badge--refused {
+  background-color: $pi-status-refused;
+  color: $black;
+}
+.status-badge--user_withdrew,
+.status-badge--user_withdrew_costs {
+  background-color: $pi-status-withdrawn;
+}
+.status-badge--awaiting_response {
+  background-color: $pi-status-awaiting-response;
+}
+.status-badge--overdue {
+  background-color: $pi-status-overdue;
+}
+.status-badge--asleep,
+.status-badge--not_held {
+  background-color: $gray-600;
+}
+.status-badge--has_fee {
+  background-color: $pi-status-stale;
+  color: $black;
+}
+.status-badge--awaiting_classification {
+  background-color: $gray-400;
+  color: $black;
+}
+
+$pi-status-glyphs: (
+  'successful': '✓',
+  'partially_successful': '◑',
+  'refused': '✕',
+  'user_withdrew': '✕',
+  'user_withdrew_costs': '✕',
+  'awaiting_response': '◉',
+  'overdue': '⚠',
+  'asleep': '◉',
+  'not_held': '✕',
+  'has_fee': '◉',
+  'awaiting_classification': '◉'
+);
+
+@each $slug, $glyph in $pi-status-glyphs {
+  .status-badge--#{$slug}::before {
+    content: '#{$glyph}';
   }
-}
-
-.small-icon {
-  background-repeat: no-repeat;
-  background-position: 0 3px;
-  padding-left: 20px;
-  margin-right: 0.5rem;
-}
-
-.status-successful {
-  background-image: url('../../images/status-icons/icon-successful.svg');
-}
-.status-partially_successful {
-  background-image: url('../../images/status-icons/icon-partially_successful.svg');
-}
-.status-refused {
-  background-image: url('../../images/status-icons/icon-refused.svg');
-}
-.status-user_withdrew,
-.status-user_withdrew_costs {
-  background-image: url('../../images/status-icons/icon-user_withdrew.svg');
-}
-.status-awaiting_response {
-  background-image: url('../../images/status-icons/icon-awaiting_response.svg');
-}
-.status-overdue {
-  background-image: url('../../images/status-icons/icon-overdue.svg');
-}
-.status-asleep {
-  background-image: url('../../images/status-icons/icon-asleep.svg');
-}
-.status-not_held {
-  background-image: url('../../images/status-icons/icon-not_held.svg');
-}
-.status-has_fee {
-  background-image: url('../../images/status-icons/icon-has_fee.svg');
-}
-.status-awaiting_classification {
-  background-image: url('../../images/status-icons/icon-awaiting_classification.svg');
-}
-
-.js .status-section {
-  display: none;
 }
