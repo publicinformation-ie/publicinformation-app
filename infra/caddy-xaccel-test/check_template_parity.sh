@@ -25,6 +25,7 @@ must_not_have() { # label pattern
 
 must_not_have "no public handle_path for /protected" "handle_path /protected/*"
 must_have "direct /protected is denied" "handle /protected/* {"
+must_have "denied with 403" "error 403"
 must_have "X-Accel matcher present" "@accel header X-Accel-Redirect *"
 must_have "X-Accel response is intercepted" "handle_response @accel {"
 must_have "prefix stripped before serving" "uri strip_prefix /protected"
