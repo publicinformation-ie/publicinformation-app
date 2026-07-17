@@ -22,12 +22,12 @@
     &,
     > * {
       color: inherit;
-      font-size: $font-size-sm;
+      font-size: var(--text-body-s, $font-size-sm);
       white-space: nowrap;
       opacity: 0.9;
 
       @include media-breakpoint-up(lg) {
-        font-size: $font-size-sm;
+        font-size: var(--text-body-s, $font-size-sm);
       }
     }
 
@@ -53,10 +53,6 @@
   background-blend-mode: screen;
 }
 
-.breadcrumb {
-  font-size: var(--text-body-s, 1rem);
-  padding: $spacer * 0.5 0;
-}
 
 .breadcrumb-item a {
   color: var(--fg-secondary);
