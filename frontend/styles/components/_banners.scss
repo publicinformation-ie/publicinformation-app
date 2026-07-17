@@ -1,0 +1,31 @@
+/* Banners (Django messages) — 4px left border + Unicode glyph, per
+   design-system component-banners.html. No new colors: reuses the
+   Bootstrap alert palette Task 2 already re-themed. */
+.alert {
+  display: flex;
+  align-items: flex-start;
+  gap: $spacer * 0.5;
+  border-left-width: 4px;
+  border-radius: var(--radius-card);
+}
+
+.alert::before {
+  flex-shrink: 0;
+  font-weight: 700;
+}
+
+.alert-info::before {
+  content: 'ⓘ';
+}
+
+.alert-success::before {
+  content: '✓';
+}
+
+.alert-warning::before {
+  content: '⚠';
+}
+
+.alert-danger::before {
+  content: '✕';
+}
