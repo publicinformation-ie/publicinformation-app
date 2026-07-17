@@ -64,3 +64,15 @@ a,
     content: ' →';
   }
 }
+
+.btn-secondary-white {
+  background: transparent;
+  color: $white;
+  border: $btn-border-width solid $white;
+
+  &:hover,
+  &:focus-visible {
+    background: rgba(255, 255, 255, 0.1);
+    color: $white;
+  }
+}
