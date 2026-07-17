@@ -5,8 +5,8 @@
 }
 
 .highlight {
-  background: $highlight;
-  color: $highlight-color;
+  background: var(--froide-highlight-bg);
+  color: var(--froide-highlight-color);
 }
 
 [v-cloak] {
@@ -67,7 +67,7 @@ input.copy-text {
 
 @keyframes is-new-flash {
   0% {
-    background-color: $highlight;
+    background-color: var(--froide-highlight-bg);
     opacity: 1;
   }
   100% {
