@@ -52,3 +52,16 @@
   --#{$prefix}bg-opacity: 0.75;
   background-blend-mode: screen;
 }
+
+.breadcrumb {
+  font-size: var(--text-body-s, 1rem);
+  padding: $spacer * 0.5 0;
+}
+
+.breadcrumb-item a {
+  color: var(--fg-secondary);
+}
+
+.breadcrumb-item.active {
+  color: var(--fg-primary);
+}
