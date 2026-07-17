@@ -1,0 +1,19 @@
+{
+	auto_https off
+}
+
+:8899 {
+	encode gzip
+
+	handle_path /protected/* {
+		root * {$XACCEL_MEDIA_DIR}
+		file_server
+	}
+
+	handle_path /static/* {
+		root * {$XACCEL_STATIC_DIR}
+		file_server
+	}
+
+	reverse_proxy 127.0.0.1:{$XACCEL_UPSTREAM}
+}
