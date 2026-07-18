@@ -94,10 +94,18 @@
     filename: nodesource
     state: present
 
+# state: latest (not present) is required here: a server that already has
+# the apt-sourced nodejs 18.19.1 installed (as this one did, from before
+# this fix existed) satisfies `state: present` regardless of which repo
+# provides the candidate version, so the NodeSource repo's newer package
+# would silently never get installed — verified empirically: with
+# state: present this task reported "ok" (no change) while `node --version`
+# on the server stayed at 18.19.1 even though apt-cache policy showed the
+# NodeSource 22.x candidate was available.
 - name: Install Node.js from NodeSource
   ansible.builtin.apt:
     name: nodejs
-    state: present
+    state: latest
     update_cache: true
 
 - name: Download uv release tarball (pinned + checksum-verified)
