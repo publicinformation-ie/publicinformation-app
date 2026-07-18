@@ -234,9 +234,21 @@
     - froide-celery-worker
     - froide-celery-beat
 
+# Gunicorn is bound to 127.0.0.1 only (Caddy, added in Task 5, is the
+# public-facing proxy that will send the real Host header). Without an
+# explicit Host header here, these requests arrive with `Host:
+# 127.0.0.1:8000`, which is correctly rejected by Django's ALLOWED_HOSTS
+# check (production settings intentionally only allow the real domain
+# names) -- Django's DisallowedHost handling returns HTTP 400, not a
+# connection error, so this failure mode is easy to mistake for a real
+# bug. Verified empirically: curl with Host: 127.0.0.1:8000 -> 400,
+# curl with Host: publicinformation.ie -> 200 on an otherwise identical,
+# fully-working deploy.
 - name: Smoke test - homepage responds
   ansible.builtin.uri:
     url: http://127.0.0.1:8000/
+    headers:
+      Host: "{{ domain }}"
     status_code: 200
   register: smoke_home
   retries: 5
@@ -246,4 +258,6 @@
 - name: Smoke test - admin login page responds (not 500)
   ansible.builtin.uri:
     url: http://127.0.0.1:8000/admin/login/
+    headers:
+      Host: "{{ domain }}"
     status_code: 200
