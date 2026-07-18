@@ -934,7 +934,14 @@ class German(object):
         return german_config
 
 
-class Production(Base):
+class SSLSite(object):
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    CSRF_COOKIE_SECURE = True
+    SESSION_COOKIE_SECURE = True
+    LANGUAGE_COOKIE_SECURE = True
+
+
+class Production(SSLSite, Base):
     DEBUG = False
 
     @property
@@ -954,13 +961,6 @@ class Production(Base):
     # DJANGO_SECRET_KEY to be set and raises at startup if it isn't,
     # instead of silently falling back to the shared placeholder.
     SECRET_KEY = values.SecretValue()
-
-
-class SSLSite(object):
-    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
-    CSRF_COOKIE_SECURE = True
-    SESSION_COOKIE_SECURE = True
-    LANGUAGE_COOKIE_SECURE = True
 
 
 def os_env(name):
