@@ -37,9 +37,6 @@
     mode: "0644"
   notify: reload systemd and restart caddy
 
-- name: Flush handlers so caddy is up for the smoke test below
-  ansible.builtin.meta: flush_handlers
-
 - name: Enable caddy
   ansible.builtin.systemd:
     name: caddy
