@@ -949,6 +949,12 @@ class Production(Base):
         "django.contrib.staticfiles.storage.ManifestStaticFilesStorage"
     )
 
+    # Base.SECRET_KEY is a hardcoded placeholder shared by every checkout,
+    # fine for Dev/Test but not safe in production. SecretValue requires
+    # DJANGO_SECRET_KEY to be set and raises at startup if it isn't,
+    # instead of silently falling back to the shared placeholder.
+    SECRET_KEY = values.SecretValue()
+
 
 class SSLSite(object):
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
