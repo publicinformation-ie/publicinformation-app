@@ -1,0 +1,46 @@
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    restart: unless-stopped
+    volumes:
+      - {{ data_dir }}/postgres:/var/lib/postgresql/data
+    environment:
+      POSTGRES_USER: froide
+      POSTGRES_DB: froide
+      POSTGRES_PASSWORD: "{{ vault_postgres_password }}"
+    ports:
+      - 127.0.0.1:5432:5432
+
+  # SECURITY (F6): Elasticsearch runs with xpack.security disabled and Redis/ES/DB
+  # are protected ONLY by the 127.0.0.1 port binds below. Docker's iptables rules can
+  # bypass UFW for published ports, so NEVER change these binds to 0.0.0.0. Redis adds
+  # requirepass as a second layer; ES relies on the loopback bind alone.
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.14.3
+    restart: unless-stopped
+    volumes:
+      - {{ data_dir }}/elasticsearch:/usr/share/elasticsearch/data
+    environment:
+      - xpack.security.enabled=false
+      - discovery.type=single-node
+      - cluster.routing.allocation.disk.threshold_enabled=false
+      - cluster.routing.allocation.disk.watermark.low=3gb
+      - cluster.routing.allocation.disk.watermark.high=2gb
+      - cluster.routing.allocation.disk.watermark.flood_stage=1gb
+      # MEMORY: small index (new portal) — 256m heap is ample; ML reserves native
+      # memory we never use; geoip downloader phones home and wastes RAM/disk.
+      - "ES_JAVA_OPTS=-Xms256m -Xmx256m"
+      - xpack.ml.enabled=false
+      - ingest.geoip.downloader.enabled=false
+    mem_limit: 1g
+    ports:
+      - 127.0.0.1:9200:9200
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    volumes:
+      - {{ data_dir }}/redis:/data
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "{{ vault_redis_password }}"]
+    ports:
+      - 127.0.0.1:6379:6379
