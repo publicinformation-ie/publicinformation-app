@@ -139,6 +139,7 @@
     dest: "{{ data_dir }}/froide/app"
     version: "{{ froide_git_ref | default('main') }}"
   become_user: froide
+  notify: reload systemd and restart froide services
 
 - name: Sync Python dependencies
   ansible.builtin.command: /usr/local/bin/uv sync --no-dev
@@ -165,6 +166,7 @@
     owner: froide
     group: froide
     mode: "0600"
+  notify: reload systemd and restart froide services
 
 # DATABASE_URL must be set explicitly here: froide/settings.py's
 # `DATABASES = values.DatabaseURLValue("postgis://froide:froide@127.0.0.1:5432/froide")`

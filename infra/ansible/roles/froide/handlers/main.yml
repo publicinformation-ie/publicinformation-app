@@ -1,3 +1,9 @@
 - name: reload systemd and restart froide services
   ansible.builtin.systemd:
     daemon_reload: true
+    name: "{{ item }}"
+    state: restarted
+  loop:
+    - froide-gunicorn
+    - froide-celery-worker
+    - froide-celery-beat
