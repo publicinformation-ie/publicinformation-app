@@ -166,6 +166,20 @@
     group: froide
     mode: "0600"
 
+# DATABASE_URL must be set explicitly here: froide/settings.py's
+# `DATABASES = values.DatabaseURLValue("postgis://froide:froide@127.0.0.1:5432/froide")`
+# reads DATABASE_URL from the process environment via django-configuration,
+# which does NOT auto-load .env files -- only the systemd units do that
+# (via EnvironmentFile= in gunicorn.service.j2/celery-*.service.j2). These
+# ansible.builtin.command tasks run manage.py directly, so without
+# DATABASE_URL here `DatabaseURLValue` silently falls back to its literal
+# default argument above -- verified empirically: migration failed with
+# "password authentication failed for user \"froide\"" because the
+# fallback URL's password is the literal string "froide", not the real
+# vault-generated password. Passed via `environment:` (not by sourcing
+# .env in a shell) so the vault-templated value goes straight into the
+# subprocess environment without any risk of shell metacharacters in the
+# secret being reinterpreted.
 - name: Run Django migrations
   ansible.builtin.command: /usr/local/bin/uv run python manage.py migrate --noinput
   args:
@@ -174,6 +188,7 @@
   environment:
     DJANGO_SETTINGS_MODULE: froide.settings
     DJANGO_CONFIGURATION: Production
+    DATABASE_URL: "postgis://froide:{{ vault_postgres_password }}@127.0.0.1:5432/froide"
 
 - name: Collect static assets
   ansible.builtin.command: /usr/local/bin/uv run python manage.py collectstatic --noinput
@@ -183,6 +198,7 @@
   environment:
     DJANGO_SETTINGS_MODULE: froide.settings
     DJANGO_CONFIGURATION: Production
+    DATABASE_URL: "postgis://froide:{{ vault_postgres_password }}@127.0.0.1:5432/froide"
 
 - name: Deploy gunicorn systemd unit
   ansible.builtin.template:
