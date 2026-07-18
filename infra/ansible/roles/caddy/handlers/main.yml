@@ -1,0 +1,6 @@
+- name: reload caddy
+  ansible.builtin.command: /usr/local/bin/caddy reload --config /etc/caddy/Caddyfile
+
+- name: reload systemd and restart caddy
+  ansible.builtin.systemd:
+    daemon_reload: true

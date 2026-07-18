@@ -1,0 +1,34 @@
+publicinformation.ie, www.publicinformation.ie {
+  tls {
+    dns bunny {{ vault_bunny_api_key }}
+  }
+
+  encode gzip
+
+  # Protected FOI media is NEVER served on a direct client request. The only
+  # legitimate path to these bytes is Django's internal X-Accel redirect below,
+  # which fires only after the permission/token check passes. A direct hit on
+  # /protected/* is a bypass attempt -> refuse it. (Security review F1.)
+  handle /protected/* {
+    error 403
+  }
+
+  handle_path /static/* {
+    root * {{ data_dir }}/froide/app/public
+    file_server
+  }
+
+  reverse_proxy 127.0.0.1:8000 {
+    # Honor Django's X-Accel-Redirect: when the upstream returns an empty
+    # response carrying this header (permission check already passed), serve
+    # the named file from MEDIA_ROOT. The header value is
+    # "/protected/<path-rel-to-MEDIA_ROOT>", so strip "/protected" first.
+    @accel header X-Accel-Redirect *
+    handle_response @accel {
+      rewrite * {rp.header.X-Accel-Redirect}
+      uri strip_prefix /protected
+      root * {{ data_dir }}/froide/app/files
+      file_server
+    }
+  }
+}
