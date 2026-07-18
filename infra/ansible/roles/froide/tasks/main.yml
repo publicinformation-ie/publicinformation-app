@@ -180,6 +180,13 @@
 # .env in a shell) so the vault-templated value goes straight into the
 # subprocess environment without any risk of shell metacharacters in the
 # secret being reinterpreted.
+#
+# DJANGO_SECRET_KEY is required for the same reason, now that Production
+# overrides SECRET_KEY with values.SecretValue() (see froide/settings.py):
+# SecretValue raises at Configuration setup time if its env var isn't set,
+# which happens before manage.py's own code runs -- so omitting it here
+# doesn't just leave a wrong default in place (as with DATABASE_URL), it
+# makes both of these tasks fail outright.
 - name: Run Django migrations
   ansible.builtin.command: /usr/local/bin/uv run python manage.py migrate --noinput
   args:
@@ -189,6 +196,7 @@
     DJANGO_SETTINGS_MODULE: froide.settings
     DJANGO_CONFIGURATION: Production
     DATABASE_URL: "postgis://froide:{{ vault_postgres_password }}@127.0.0.1:5432/froide"
+    DJANGO_SECRET_KEY: "{{ vault_django_secret_key }}"
 
 - name: Collect static assets
   ansible.builtin.command: /usr/local/bin/uv run python manage.py collectstatic --noinput
@@ -199,6 +207,7 @@
     DJANGO_SETTINGS_MODULE: froide.settings
     DJANGO_CONFIGURATION: Production
     DATABASE_URL: "postgis://froide:{{ vault_postgres_password }}@127.0.0.1:5432/froide"
+    DJANGO_SECRET_KEY: "{{ vault_django_secret_key }}"
 
 - name: Deploy gunicorn systemd unit
   ansible.builtin.template:
