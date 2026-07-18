@@ -20,9 +20,8 @@ provider "bunnynet" {
   api_key = var.bunnynet_api_key
 }
 
-resource "hcloud_ssh_key" "vps" {
-  name       = "vps-publicinformation-prod"
-  public_key = var.ssh_public_key
+data "hcloud_ssh_key" "vps" {
+  name = "publicinformation-deploy"
 }
 
 resource "hcloud_server" "vps" {
@@ -30,7 +29,7 @@ resource "hcloud_server" "vps" {
   server_type = "cx23"
   image       = "ubuntu-24.04"
   location    = "hel1"
-  ssh_keys    = [hcloud_ssh_key.vps.id]
+  ssh_keys    = [data.hcloud_ssh_key.vps.id]
 
   labels = {
     role    = "vps"
