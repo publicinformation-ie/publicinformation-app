@@ -16,8 +16,24 @@
   loop:
     - "{{ data_dir }}/froide"
     - "{{ data_dir }}/postgres"
-    - "{{ data_dir }}/elasticsearch"
     - "{{ data_dir }}/redis"
+
+# The elasticsearch:8.14.3 image's entrypoint drops privileges to a fixed
+# internal user (uid=1000, gid=0 — verified via `docker run --rm
+# docker.elastic.co/elasticsearch/elasticsearch:8.14.3 id`) and does NOT
+# chown its bind-mounted data directory for security reasons, unlike the
+# Postgres/Redis images (which run their container process as root and can
+# write anywhere regardless of host ownership). owner:froide group:froide
+# mode:0750 above is correct for the app's own directories but leaves this
+# one unwritable by the ES process, so it gets separate ownership matching
+# Elastic's documented recommendation (chown 1000:0, mode 0770).
+- name: Create elasticsearch data directory (separate ownership — container runs as uid 1000, gid 0)
+  ansible.builtin.file:
+    path: "{{ data_dir }}/elasticsearch"
+    state: directory
+    owner: "1000"
+    group: "0"
+    mode: "0770"
 
 - name: Deploy Postgres/Elasticsearch/Redis compose file
   ansible.builtin.template:
@@ -43,9 +59,46 @@
       - libgeos-dev
       - imagemagick
       - poppler-utils
-      - nodejs
-      - npm
+      - ca-certificates
+      - gnupg
     state: present
+
+# Ubuntu 24.04's apt-sourced nodejs package resolves to Node 18.19.1, but
+# this project's Vite is v7, which requires Node 20.19+ or 22.12+ (Vite's
+# ESM config loader fails with ERR_REQUIRE_ESM under Node 18) — verified
+# empirically against the live server. NodeSource is used instead of apt to
+# get a current LTS. Node 22.x is chosen over 20.x because Node 20 LTS's
+# maintenance window is at/near end-of-life; re-check the current Active/
+# Maintenance LTS line at nodejs.org/en/about/previous-releases before
+# reusing this task far in the future.
+- name: Create apt keyrings directory
+  ansible.builtin.file:
+    path: /etc/apt/keyrings
+    state: directory
+    mode: "0755"
+
+- name: Download NodeSource GPG key
+  ansible.builtin.get_url:
+    url: https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key
+    dest: /etc/apt/keyrings/nodesource-repo.asc
+    mode: "0644"
+
+- name: Dearmor NodeSource GPG key
+  ansible.builtin.command: gpg --dearmor -o /etc/apt/keyrings/nodesource.gpg /etc/apt/keyrings/nodesource-repo.asc
+  args:
+    creates: /etc/apt/keyrings/nodesource.gpg
+
+- name: Add NodeSource repository (Node.js 22.x LTS)
+  ansible.builtin.apt_repository:
+    repo: "deb [signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_22.x nodistro main"
+    filename: nodesource
+    state: present
+
+- name: Install Node.js from NodeSource
+  ansible.builtin.apt:
+    name: nodejs
+    state: present
+    update_cache: true
 
 - name: Download uv release tarball (pinned + checksum-verified)
   ansible.builtin.get_url:
