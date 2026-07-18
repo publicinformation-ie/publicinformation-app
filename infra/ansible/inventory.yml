@@ -1,0 +1,7 @@
+all:
+  children:
+    vps:
+      hosts:
+        vps-publicinformation-prod:
+          ansible_host: 204.168.143.241
+          ansible_user: root

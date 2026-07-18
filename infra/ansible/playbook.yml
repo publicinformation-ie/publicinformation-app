@@ -1,0 +1,6 @@
+---
+- name: Configure publicinformation.ie production server
+  hosts: vps
+  become: true
+  roles:
+    - base
