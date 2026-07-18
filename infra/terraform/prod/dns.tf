@@ -17,3 +17,11 @@ resource "bunnynet_dns_record" "www" {
   value = "publicinformation.ie"
   ttl   = 300
 }
+
+resource "bunnynet_dns_record" "app" {
+  zone  = data.bunnynet_dns_zone.root.id
+  name  = "app"
+  type  = "A"
+  value = hcloud_server.vps.ipv4_address
+  ttl   = 300
+}
