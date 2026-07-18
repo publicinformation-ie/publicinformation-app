@@ -1,0 +1,3 @@
+- name: reload systemd and restart froide services
+  ansible.builtin.systemd:
+    daemon_reload: true

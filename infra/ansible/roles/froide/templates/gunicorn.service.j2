@@ -1,0 +1,18 @@
+[Unit]
+Description=Froide Gunicorn
+After=network.target
+
+[Service]
+User=froide
+Group=froide
+WorkingDirectory={{ data_dir }}/froide/app
+EnvironmentFile={{ data_dir }}/froide/app/.env
+ExecStart=/usr/local/bin/uv run gunicorn froide.wsgi:application \
+  --bind 127.0.0.1:8000 \
+  --workers 3 \
+  --timeout 60
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

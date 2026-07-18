@@ -1,0 +1,15 @@
+[Unit]
+Description=Froide Celery Worker
+After=network.target
+
+[Service]
+User=froide
+Group=froide
+WorkingDirectory={{ data_dir }}/froide/app
+EnvironmentFile={{ data_dir }}/froide/app/.env
+ExecStart=/usr/local/bin/uv run celery -A froide worker --loglevel=info
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

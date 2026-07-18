@@ -1,0 +1,172 @@
+- name: Create froide system user
+  ansible.builtin.user:
+    name: froide
+    system: true
+    shell: /usr/sbin/nologin
+    home: "{{ data_dir }}/froide"
+    create_home: false
+
+- name: Create froide data directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: froide
+    group: froide
+    mode: "0750"
+  loop:
+    - "{{ data_dir }}/froide"
+    - "{{ data_dir }}/postgres"
+    - "{{ data_dir }}/elasticsearch"
+    - "{{ data_dir }}/redis"
+
+- name: Deploy Postgres/Elasticsearch/Redis compose file
+  ansible.builtin.template:
+    src: compose-prod.yaml.j2
+    dest: "{{ data_dir }}/froide/compose-prod.yaml"
+    owner: root
+    group: root
+    mode: "0600"
+
+- name: Start Postgres/Elasticsearch/Redis
+  community.docker.docker_compose_v2:
+    project_src: "{{ data_dir }}/froide"
+    files:
+      - compose-prod.yaml
+    state: present
+
+- name: Install build prerequisites
+  ansible.builtin.apt:
+    name:
+      - python3-pip
+      - gdal-bin
+      - libgdal-dev
+      - libgeos-dev
+      - imagemagick
+      - poppler-utils
+      - nodejs
+      - npm
+    state: present
+
+- name: Download uv release tarball (pinned + checksum-verified)
+  ansible.builtin.get_url:
+    url: https://github.com/astral-sh/uv/releases/download/0.11.29/uv-x86_64-unknown-linux-gnu.tar.gz
+    dest: /root/uv-0.11.29.tar.gz
+    checksum: sha256:04f8b82f5d47f0512dcd32c67a4a6f16a0ea27c81537c338fd0ad6b23cebe829
+    mode: "0644"
+
+- name: Install uv + uvx into /usr/local/bin
+  ansible.builtin.unarchive:
+    src: /root/uv-0.11.29.tar.gz
+    dest: /usr/local/bin
+    remote_src: true
+    extra_opts:
+      - --strip-components=1
+      - --wildcards
+      - "*/uv"
+      - "*/uvx"
+    creates: /usr/local/bin/uv
+
+- name: Install pnpm (version-pinned; npm verifies registry integrity)
+  community.general.npm:
+    name: pnpm
+    version: 9.15.5
+    global: true
+
+- name: Checkout application source
+  ansible.builtin.git:
+    repo: "{{ froide_git_repo }}"
+    dest: "{{ data_dir }}/froide/app"
+    version: "{{ froide_git_ref | default('main') }}"
+  become_user: froide
+
+- name: Sync Python dependencies
+  ansible.builtin.command: /usr/local/bin/uv sync --no-dev
+  args:
+    chdir: "{{ data_dir }}/froide/app"
+  become_user: froide
+
+- name: Install frontend dependencies
+  ansible.builtin.command: pnpm install --frozen-lockfile
+  args:
+    chdir: "{{ data_dir }}/froide/app"
+  become_user: froide
+
+- name: Build frontend assets
+  ansible.builtin.command: pnpm run build
+  args:
+    chdir: "{{ data_dir }}/froide/app"
+  become_user: froide
+
+- name: Deploy .env
+  ansible.builtin.template:
+    src: env.j2
+    dest: "{{ data_dir }}/froide/app/.env"
+    owner: froide
+    group: froide
+    mode: "0600"
+
+- name: Run Django migrations
+  ansible.builtin.command: /usr/local/bin/uv run python manage.py migrate --noinput
+  args:
+    chdir: "{{ data_dir }}/froide/app"
+  become_user: froide
+  environment:
+    DJANGO_SETTINGS_MODULE: froide.settings
+    DJANGO_CONFIGURATION: Production
+
+- name: Collect static assets
+  ansible.builtin.command: /usr/local/bin/uv run python manage.py collectstatic --noinput
+  args:
+    chdir: "{{ data_dir }}/froide/app"
+  become_user: froide
+  environment:
+    DJANGO_SETTINGS_MODULE: froide.settings
+    DJANGO_CONFIGURATION: Production
+
+- name: Deploy gunicorn systemd unit
+  ansible.builtin.template:
+    src: gunicorn.service.j2
+    dest: /etc/systemd/system/froide-gunicorn.service
+    mode: "0644"
+  notify: reload systemd and restart froide services
+
+- name: Deploy celery worker systemd unit
+  ansible.builtin.template:
+    src: celery-worker.service.j2
+    dest: /etc/systemd/system/froide-celery-worker.service
+    mode: "0644"
+  notify: reload systemd and restart froide services
+
+- name: Deploy celery beat systemd unit
+  ansible.builtin.template:
+    src: celery-beat.service.j2
+    dest: /etc/systemd/system/froide-celery-beat.service
+    mode: "0644"
+  notify: reload systemd and restart froide services
+
+- name: Flush handlers now so services are up for the smoke test below
+  ansible.builtin.meta: flush_handlers
+
+- name: Enable froide services
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+  loop:
+    - froide-gunicorn
+    - froide-celery-worker
+    - froide-celery-beat
+
+- name: Smoke test - homepage responds
+  ansible.builtin.uri:
+    url: http://127.0.0.1:8000/
+    status_code: 200
+  register: smoke_home
+  retries: 5
+  delay: 3
+  until: smoke_home.status == 200
+
+- name: Smoke test - admin login page responds (not 500)
+  ansible.builtin.uri:
+    url: http://127.0.0.1:8000/admin/login/
+    status_code: 200

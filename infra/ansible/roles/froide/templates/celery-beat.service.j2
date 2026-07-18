@@ -1,0 +1,16 @@
+[Unit]
+Description=Froide Celery Beat
+After=network.target
+
+[Service]
+User=froide
+Group=froide
+WorkingDirectory={{ data_dir }}/froide/app
+EnvironmentFile={{ data_dir }}/froide/app/.env
+ExecStart=/usr/local/bin/uv run celery -A froide beat --loglevel=info \
+  --scheduler django_celery_beat.schedulers:DatabaseScheduler
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
