@@ -35,6 +35,14 @@ resource "hcloud_server" "vps" {
     role    = "vps"
     project = "publicinformation-prod"
   }
+
+  # ssh_keys is not readable back from the Hetzner API on an existing server,
+  # so a fresh/imported state always shows drift here. Ignoring it avoids
+  # Terraform wanting to destroy/recreate a live production server over an
+  # attribute it can never actually reconcile.
+  lifecycle {
+    ignore_changes = [ssh_keys]
+  }
 }
 
 resource "hcloud_volume" "data" {
@@ -42,6 +50,12 @@ resource "hcloud_volume" "data" {
   size     = var.volume_size_gb
   location = "hel1"
   format   = "ext4"
+
+  # format only applies at volume creation; on an existing volume with live
+  # data, don't let Terraform issue any update touching this.
+  lifecycle {
+    ignore_changes = [format]
+  }
 }
 
 resource "hcloud_volume_attachment" "data" {
