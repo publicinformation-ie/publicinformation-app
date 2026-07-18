@@ -1,0 +1,3 @@
+hcloud_token     = "<Hetzner Cloud API token, read+write, new or existing project>"
+bunnynet_api_key = "<bunny.net API key, DNS zone edit access for publicinformation.ie>"
+ssh_public_key   = "<contents of ~/.ssh/id_ed25519_publicinformation_prod.pub>"
