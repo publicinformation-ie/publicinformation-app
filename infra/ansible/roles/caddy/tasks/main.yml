@@ -6,6 +6,19 @@
     home: /var/lib/caddy
     create_home: true
 
+# The froide role locks {{ data_dir }}/froide down to 0750 owner:froide
+# group:froide (deliberately, it's froide's home and holds secrets like
+# .gunicorn/). Caddy's file_server block serves /static/* straight from
+# {{ data_dir }}/froide/app/public, so without group membership caddy can't
+# even traverse into the home dir and every static asset 403s at Caddy,
+# never reaching Django. Adding caddy to the froide group grants the r-x
+# traversal it needs without loosening the directory to world-readable.
+- name: Add caddy user to froide group (traversal into data_dir/froide for static file_server)
+  ansible.builtin.user:
+    name: caddy
+    groups: froide
+    append: true
+
 - name: Download Caddy binary with Bunny DNS plugin (pinned to captured SHA)
   ansible.builtin.get_url:
     url: "https://caddyserver.com/api/download?os=linux&arch=amd64&p=github.com/caddy-dns/bunny"
