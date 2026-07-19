@@ -5,8 +5,8 @@ data "bunnynet_dns_zone" "root" {
 resource "bunnynet_dns_record" "apex" {
   zone  = data.bunnynet_dns_zone.root.id
   name  = ""
-  type  = "A"
-  value = hcloud_server.vps.ipv4_address
+  type  = "CNAME"
+  value = "publicinformation.b-cdn.net"
   ttl   = 300
 }
 
@@ -14,7 +14,7 @@ resource "bunnynet_dns_record" "www" {
   zone  = data.bunnynet_dns_zone.root.id
   name  = "www"
   type  = "CNAME"
-  value = "publicinformation.ie"
+  value = "publicinformation.b-cdn.net"
   ttl   = 300
 }
 
