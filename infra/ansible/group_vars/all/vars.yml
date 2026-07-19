@@ -1,4 +1,4 @@
 data_dir: /mnt/data
 volume_device: /dev/disk/by-id/scsi-0HC_Volume_106401280
-domain: publicinformation.ie
+domain: app.publicinformation.ie
 froide_git_repo: https://codeberg.org/publicinformation-ie/froide.git

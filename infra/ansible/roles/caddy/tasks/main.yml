@@ -45,7 +45,7 @@
 
 - name: Smoke test - HTTPS homepage responds
   ansible.builtin.uri:
-    url: https://publicinformation.ie/
+    url: https://app.publicinformation.ie/
     status_code: 200
   register: smoke_https
   retries: 10
@@ -54,7 +54,7 @@
 
 - name: F1 acceptance - direct /protected request is refused (no bypass)
   ansible.builtin.uri:
-    url: https://publicinformation.ie/protected/foi/does-not-matter.pdf
+    url: https://app.publicinformation.ie/protected/foi/does-not-matter.pdf
     status_code: [403, 404]
   register: f1_direct
   # A 200 here would mean the file was served off disk with no permission
