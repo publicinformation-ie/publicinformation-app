@@ -23,19 +23,40 @@ class EmailBackend(DjangoEmailBackend):
         self.return_path = kwargs.pop("return_path", None)
         super().__init__(**kwargs)
 
+    def _filter_recipients(self, recipients):
+        if settings.FOI_REAL_BODY_SENDING_ENABLED:
+            return recipients
+        allowed_domains = {
+            d.lower() for d in settings.FOI_SANDBOX_ALLOWED_RECIPIENT_DOMAINS
+        }
+        filtered = []
+        for addr in recipients:
+            domain = addr.rsplit("@", 1)[-1].lower()
+            if domain in allowed_domains:
+                filtered.append(addr)
+            else:
+                logger.warning(
+                    "Dropped outbound mail to %s: FOI_REAL_BODY_SENDING_ENABLED is "
+                    "False and %s is not in FOI_SANDBOX_ALLOWED_RECIPIENT_DOMAINS",
+                    addr,
+                    domain,
+                )
+        return filtered
+
     def _send(self, email_message):
         """A helper method that does the actual sending."""
         if not email_message.recipients():
             return False
+        allowed_recipients = self._filter_recipients(email_message.recipients())
+        if not allowed_recipients:
+            return True
         encoding = email_message.encoding or settings.DEFAULT_CHARSET
         email_message.from_email = fix_address(email_message.from_email)
         if self.return_path:
             from_email = sanitize_address(self.return_path, encoding)
         else:
             from_email = sanitize_address(email_message.from_email, encoding)
-        recipients = [
-            sanitize_address(addr, encoding) for addr in email_message.recipients()
-        ]
+        recipients = [sanitize_address(addr, encoding) for addr in allowed_recipients]
         try:
             message = email_message.message()
             self.connection.sendmail(
