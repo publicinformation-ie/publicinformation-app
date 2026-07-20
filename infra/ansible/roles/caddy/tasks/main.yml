@@ -19,6 +19,76 @@
     groups: froide
     append: true
 
+- name: Create Caddy access log directory
+  ansible.builtin.file:
+    path: "{{ data_dir }}/caddy"
+    state: directory
+    owner: caddy
+    group: caddy
+    mode: "0750"
+
+- name: Ensure Caddy access log file exists
+  ansible.builtin.file:
+    path: "{{ data_dir }}/caddy/access.log"
+    state: touch
+    owner: caddy
+    group: caddy
+    mode: "0640"
+    modification_time: preserve
+    access_time: preserve
+
+- name: Install logrotate
+  ansible.builtin.apt:
+    name: logrotate
+    state: present
+
+- name: Configure logrotate for Caddy access log
+  ansible.builtin.copy:
+    dest: /etc/logrotate.d/caddy
+    content: |
+      {{ data_dir }}/caddy/access.log {
+        daily
+        rotate 14
+        compress
+        delaycompress
+        missingok
+        notifempty
+        create 0640 caddy caddy
+        postrotate
+          /usr/local/bin/caddy reload --config /etc/caddy/Caddyfile
+        endscript
+      }
+    mode: "0644"
+
+- name: Configure fail2ban filter for Caddy abuse patterns
+  ansible.builtin.copy:
+    dest: /etc/fail2ban/filter.d/caddy-abuse.conf
+    content: |
+      [Definition]
+      failregex = ^.*"client_ip":"<HOST>".*"uri":"/accounts/(login|signup)[^"]*".*"status":(401|403|404|429)\b
+                  ^.*"client_ip":"<HOST>".*"status":(4\d\d)\b
+      ignoreregex =
+    mode: "0644"
+  notify: restart fail2ban
+
+- name: Configure fail2ban Caddy abuse jail
+  ansible.builtin.copy:
+    dest: /etc/fail2ban/jail.d/caddy-abuse.local
+    content: |
+      [caddy-abuse]
+      # Disabled for now: app.publicinformation.ie is fronted by Bunny CDN and
+      # Caddy has no trusted_proxies directive yet, so client_ip here would be
+      # Bunny's edge IP, not the real visitor - banning it could block many
+      # legitimate users while never catching an individual abuser. Re-enable
+      # once trusted_proxies is configured to recover the real client IP.
+      enabled = false
+      filter = caddy-abuse
+      logpath = {{ data_dir }}/caddy/access.log
+      bantime = 3600
+      findtime = 600
+      maxretry = 20
+  notify: restart fail2ban
+
 - name: Download Caddy binary with Bunny DNS plugin (pinned to captured SHA)
   ansible.builtin.get_url:
     url: "https://caddyserver.com/api/download?os=linux&arch=amd64&p=github.com/caddy-dns/bunny"

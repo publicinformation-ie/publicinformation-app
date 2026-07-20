@@ -5,6 +5,15 @@ app.publicinformation.ie {
 
   encode gzip
 
+  log {
+    output file {{ data_dir }}/caddy/access.log {
+      roll_size 100mb
+      roll_keep 14
+      roll_keep_for 336h
+    }
+    format json
+  }
+
   # Protected FOI media is NEVER served on a direct client request. The only
   # legitimate path to these bytes is Django's internal X-Accel redirect below,
   # which fires only after the permission/token check passes. A direct hit on

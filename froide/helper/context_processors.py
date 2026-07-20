@@ -18,6 +18,8 @@ def site_settings(request):
         ),
         "DEFAULT_LANGUAGE_CODE": settings.LANGUAGE_CODE,
         "USER_LANGUAGES": getattr(settings, "USER_LANGUAGES", settings.LANGUAGES),
+        "STATCOUNTER_PROJECT_ID": settings.STATCOUNTER_PROJECT_ID,
+        "STATCOUNTER_SECURITY_CODE": settings.STATCOUNTER_SECURITY_CODE,
     }
 
 

@@ -1,0 +1,13 @@
+defaults
+auth on
+tls on
+tls_trust_file /etc/ssl/certs/ca-certificates.crt
+
+account tem
+host smtp.tem.scw.cloud
+port 587
+from noreply@in.publicinformation.ie
+user {{ vault_tem_smtp_auth_user }}
+password {{ vault_tem_smtp_password }}
+
+account default : tem

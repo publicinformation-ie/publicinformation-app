@@ -34,6 +34,26 @@
         {% block extra_footer %}{% endblock %}
         {% block scripts %}{% endblock %}
         {% render_block "js" %}
-        {% block below_scripts %}{% endblock %}
+        {% block below_scripts %}
+            {% if STATCOUNTER_PROJECT_ID %}
+                <!-- Default Statcounter code -->
+                <script type="text/javascript">
+                    var sc_project={{ STATCOUNTER_PROJECT_ID }};
+                    var sc_invisible=1;
+                    var sc_security="{{ STATCOUNTER_SECURITY_CODE }}";
+                </script>
+                <script type="text/javascript"
+                        src="https://www.statcounter.com/counter/counter.js"
+                        async></script>
+                <noscript>
+                    <div class="statcounter">
+                        <img class="statcounter"
+                             src="https://c.statcounter.com/{{ STATCOUNTER_PROJECT_ID }}/0/{{ STATCOUNTER_SECURITY_CODE }}/1/"
+                             alt="Web Analytics"
+                             referrerpolicy="no-referrer-when-downgrade" />
+                    </div>
+                </noscript>
+            {% endif %}
+        {% endblock %}
     </body>
 </html>

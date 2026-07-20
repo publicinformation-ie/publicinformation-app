@@ -111,6 +111,13 @@ class Base(Configuration):
     SITE_EMAIL = values.Value("info@froide.example.com")
     SITE_URL = values.Value("http://localhost:8000")
 
+    # Statcounter project ID/security code, left unset (None) in Dev/Test so
+    # local traffic never reaches the real Statcounter project. Set via
+    # DJANGO_STATCOUNTER_PROJECT_ID / DJANGO_STATCOUNTER_SECURITY_CODE in
+    # production's env file.
+    STATCOUNTER_PROJECT_ID = values.Value(None)
+    STATCOUNTER_SECURITY_CODE = values.Value(None)
+
     @property
     def MFA_DOMAIN(self):
         return self.SITE_URL.rsplit("/", 1)[1]
