@@ -25,11 +25,15 @@ resource "bunnynet_dns_record" "app" {
   value = hcloud_server.vps.ipv4_address
   ttl   = 300
 
-  # Pinned explicitly after an incident where this flag was toggled to true
-  # outside Terraform (via the Bunny.net dashboard), which is invisible to
-  # `terraform plan` since the attribute wasn't declared here — the resulting
-  # drift caused an infinite self-redirect on app.publicinformation.ie.
-  # Declaring it here means any future toggle in the dashboard shows up as
-  # plan drift instead of silently taking effect.
-  accelerated = false
+  # Explicit so future dashboard toggles show as plan drift instead of
+  # silently taking effect — a prior incident where this flag was flipped
+  # outside Terraform caused an infinite self-redirect on
+  # app.publicinformation.ie, invisible to `terraform plan` since the
+  # attribute wasn't declared here at the time.
+  #
+  # Re-enabled 2026-07-20 for Bunny CDN acceleration/bot-protection; Bunny
+  # auto-provisions an `accelerated_pullzone` (computed, not declared here)
+  # when this is true. Verified via curl/dig immediately after apply: no
+  # redirect loop, HTTP 200, DNS still resolves directly to the origin IP.
+  accelerated = true
 }
