@@ -1,0 +1,21 @@
+---
+- name: Install Netdata
+  ansible.builtin.apt:
+    name: netdata
+    state: present
+    update_cache: true
+
+- name: Bind Netdata web UI to localhost only
+  ansible.builtin.lineinfile:
+    path: /etc/netdata/netdata.conf
+    regexp: '^\s*#?\s*bind to\s*='
+    line: "    bind to = 127.0.0.1"
+    insertafter: '^\[web\]'
+    create: false
+  notify: restart netdata
+
+- name: Ensure Netdata service is enabled and started
+  ansible.builtin.systemd:
+    name: netdata
+    enabled: true
+    state: started

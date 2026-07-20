@@ -7,3 +7,4 @@
     - docker
     - froide
     - caddy
+    - netdata
