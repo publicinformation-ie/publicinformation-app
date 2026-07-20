@@ -6,3 +6,8 @@
     daemon_reload: true
     name: caddy
     state: restarted
+
+- name: restart fail2ban
+  ansible.builtin.systemd:
+    name: fail2ban
+    state: restarted
