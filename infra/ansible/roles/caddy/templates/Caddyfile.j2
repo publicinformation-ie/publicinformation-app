@@ -6,7 +6,11 @@ app.publicinformation.ie {
   encode gzip
 
   log {
-    output file {{ data_dir }}/caddy/access.log
+    output file {{ data_dir }}/caddy/access.log {
+      roll_size 100mb
+      roll_keep 14
+      roll_keep_for 336h
+    }
     format json
   }
 

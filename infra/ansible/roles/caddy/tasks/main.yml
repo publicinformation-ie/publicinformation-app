@@ -76,7 +76,12 @@
     dest: /etc/fail2ban/jail.d/caddy-abuse.local
     content: |
       [caddy-abuse]
-      enabled = true
+      # Disabled for now: app.publicinformation.ie is fronted by Bunny CDN and
+      # Caddy has no trusted_proxies directive yet, so client_ip here would be
+      # Bunny's edge IP, not the real visitor - banning it could block many
+      # legitimate users while never catching an individual abuser. Re-enable
+      # once trusted_proxies is configured to recover the real client IP.
+      enabled = false
       filter = caddy-abuse
       logpath = {{ data_dir }}/caddy/access.log
       bantime = 3600
