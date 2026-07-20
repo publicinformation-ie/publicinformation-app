@@ -1,0 +1,120 @@
+# Production Deploy & Operations
+
+Infra-as-code lives in `infra/terraform/prod/` (VPS, apex/www DNS),
+`infra/terraform/dev-wiring/` (the actual FOI email/DNS wiring — DNS +
+Scaleway TEM resources, despite the "dev-wiring" name), and `infra/ansible/`
+(host provisioning and app deploy). Secrets/config for the running app are
+templated from `infra/ansible/roles/froide/templates/env.j2` combined with
+`infra/ansible/group_vars/all/vault.yml` (Ansible Vault-encrypted).
+
+See `docs/superpowers/plans/2026-07-17-phaseP-{a,b,c}-*.md` and
+`docs/superpowers/plans/2026-07-20-phaseP-c-remaining-handoff.md` for the
+full build history (local working notes, gitignored, not tracked in git).
+
+## Day-2 operations
+
+```bash
+# Redeploy after a code or config change
+cd infra/ansible
+ansible-playbook --vault-id default@.vault_pass playbook.yml
+
+# App service status
+ssh root@<server-ip> "systemctl status caddy froide-gunicorn froide-celery-worker froide-celery-beat"
+
+# Tail logs for a service — there is no file-based logging anywhere in this
+# stack; journald is the only log store
+ssh root@<server-ip> "journalctl -u froide-celery-worker -f"
+ssh root@<server-ip> "journalctl -u froide-gunicorn -f"
+ssh root@<server-ip> "journalctl -u caddy -f"
+
+# Rebuild the Elasticsearch index from Postgres (it is never backed up directly)
+ssh root@<server-ip> "sudo -u froide bash -c 'cd /mnt/data/froide/app && \
+  DJANGO_SETTINGS_MODULE=froide.settings DJANGO_CONFIGURATION=Production \
+  /usr/local/bin/uv run python manage.py search_index --rebuild -f'"
+```
+
+There is currently no automated backup timer or restore-drill tooling
+deployed (Phase P.C Tasks 1-2 were never started — see Go-live checklist
+below). Once that lands, this section should gain the backup-status/restic
+commands from the phaseP-c plan.
+
+## Outbound FOI mail: the sandbox gate
+
+Outbound FOI mail (`froide.foirequest.smtp.EmailBackend`, wired via
+`DJANGO_EMAIL_BACKEND` in `env.j2`) is gated by
+`DJANGO_FOI_REAL_BODY_SENDING_ENABLED` (currently `false` in
+`infra/ansible/roles/froide/templates/env.j2:19`, a plain tracked template
+value — **not** an Ansible Vault secret). While `false`,
+`EmailBackend._filter_recipients` (`froide/foirequest/smtp.py:26-44`) drops
+any recipient whose domain isn't in
+`DJANGO_FOI_SANDBOX_ALLOWED_RECIPIENT_DOMAINS` (currently
+`gingertechie.com`, `env.j2:20`), logging a warning for each drop; if every
+recipient on a message gets dropped, the send is silently treated as
+successful with nothing actually delivered. Flipping the gate to `true`
+returns all recipients unfiltered — the domain allowlist is bypassed
+entirely, and every outbound FOI message goes to its real recipient.
+
+The FOI email domain (used for the request's reply-to address) is
+`DJANGO_FOI_EMAIL_DOMAIN=in.publicinformation.ie` (`env.j2:16`); the reply-to
+format is `request-<id>@in.publicinformation.ie`.
+
+### Flipping the gate (go-live)
+
+This is a plain edit to a tracked file, not a vault operation:
+
+```bash
+# In infra/ansible/roles/froide/templates/env.j2, line 19:
+#   DJANGO_FOI_REAL_BODY_SENDING_ENABLED=false
+# change to:
+#   DJANGO_FOI_REAL_BODY_SENDING_ENABLED=true
+
+git add infra/ansible/roles/froide/templates/env.j2
+git commit -m "prod: enable real-body FOI email sending"
+
+cd infra/ansible
+ansible-playbook --vault-id default@.vault_pass playbook.yml
+```
+
+Get explicit confirmation from whoever is running this immediately before
+doing it — it is the point at which real public bodies start receiving real
+email, and there is no safe automatic rollback (only re-editing the file
+back to `false` and redeploying, which does not un-send anything already
+sent).
+
+## Go-live checklist
+
+- [x] Phase P.A base infra deployed, HTTPS smoke test passing
+- [x] Phase P.B email cutover deployed (Scaleway TEM SMTP + FOI email domain
+      configured, merged to `main` at `da910c6d0`)
+- [ ] **Phase P.B deliverability spike** (SPF/DKIM pass, lands in inbox not
+      spam) — **no evidence found that this was actually run.** The
+      phaseP-b plan defines it as Task 5 with explicit pass criteria, and
+      `.superpowers/sdd/progress.md` / the email-cutover commit range
+      (`8918cb4e0`..`da910c6d0`) contain no record of it executing. Treat
+      this as an open gap, not a completed step, until it's actually run
+      and its result recorded here.
+- [ ] Phase P.C backups (restic to Hetzner Storage Box) + restore drill —
+      **not done.** This is a known, accepted gap: the decision was made to
+      flip the real-body-sending gate without backups in place first,
+      accepting that risk rather than gating go-live on it.
+- [ ] `FOI_REAL_BODY_SENDING_ENABLED` flipped to `true` in `env.j2` — **the
+      single go/no-go gate for real outbound mail.** Still `false` as of
+      this writing. Get fresh explicit confirmation before flipping, even
+      if it was discussed in a prior session — see "Flipping the gate"
+      above.
+- [ ] Final smoke test after the flip: submit one real FOI request via
+      `https://app.publicinformation.ie/` to a real public body's actual FOI
+      email (one the sender is prepared to have actually contacted).
+      Confirm via `journalctl -u froide-celery-worker` that the send
+      succeeded with no `FOI_SANDBOX_ALLOWED_RECIPIENT_DOMAINS` drop
+      warning, that the reply-to address is
+      `request-<id>@in.publicinformation.ie`, and that the request's public
+      thread renders correctly.
+- [ ] Historical request seeding remains deferred — see the
+      `seed_historical_requests` management command
+      (`froide/foirequest/management/commands/seed_historical_requests.py`),
+      which registers and documents the open question but performs no
+      import. Revisit once a source export format/volume is available.
+- [ ] Search Console / analytics registration (Phase app-subdomain-migration
+      Task 8) — external, human-driven, status unconfirmed from the repo
+      alone. **Status: unconfirmed — ask before treating this as done.**
