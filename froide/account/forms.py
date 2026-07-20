@@ -246,6 +246,7 @@ class ExplicitRegistrationMixin:
         user_extra_registry.on_init("registration", self)
 
     def clean(self) -> CleanedData:
+        super().clean()
         user_extra_registry.on_clean("registration", self)
         return self.cleaned_data
 
@@ -261,6 +262,9 @@ class NewUserSpamProtectionForm(
     SPAM_PROTECTION = {
         "timing": True,
         "captcha": "ip",
+        "action": "account_signup",
+        "action_limit": 5,
+        "action_block": True,
     }
 
 

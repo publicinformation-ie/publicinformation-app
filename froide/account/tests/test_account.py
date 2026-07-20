@@ -9,6 +9,7 @@ from django.contrib.admin.sites import AdminSite
 from django.contrib.auth import get_user_model
 from django.contrib.messages.storage import default_storage
 from django.core import mail
+from django.core.cache import cache
 from django.db import IntegrityError
 from django.test.utils import override_settings
 from django.urls import reverse
@@ -25,6 +26,7 @@ from froide.foirequestfollower.models import FoiRequestFollower
 from froide.publicbody.models import PublicBody
 
 from ..admin import UserAdmin
+from ..forms import NewUserSpamProtectionForm
 from ..models import AccountBlocklist
 from ..services import VIP_TAG, AccountService
 from ..utils import merge_accounts
@@ -215,6 +217,40 @@ def test_signup_too_fast(world, client):
     client.logout()
     response = client.post(reverse("account-signup"), post)
     assert response.status_code == 200
+
+
+@pytest.mark.django_db
+@override_settings(FROIDE_CONFIG=SPAM_ENABLED_CONFIG)
+def test_signup_action_limit_blocks_repeated_submissions(world, client):
+    cache.clear()
+    client.logout()
+    action_limit = NewUserSpamProtectionForm.SPAM_PROTECTION["action_limit"]
+
+    def make_post(n):
+        return {
+            "first_name": "Horst",
+            "last_name": "Porst",
+            "terms": "on",
+            "private": True,
+            "user_email": "horst.porst.%d@example.com" % n,
+            "address": "MyOwnPrivateStree 5\n31415 Pi-Ville",
+            "time": (datetime.now(timezone.utc) - timedelta(seconds=30)).timestamp(),
+        }
+
+    # check_suspicious_request always flags the default test-client IP
+    # (127.0.0.1) as suspicious, which would add a math captcha field and
+    # let a correctly-answered captcha bypass the action-limit block
+    # entirely (see SpamProtectionMixin.clean). Force it "not suspicious"
+    # here so the action-count block itself is exercised.
+    with mock.patch("froide.helper.spam.check_suspicious_request", return_value=None):
+        for n in range(action_limit + 1):
+            response = client.post(reverse("account-signup"), make_post(n))
+            assert response.status_code == 302, "submission %d unexpectedly blocked" % n
+
+        blocked_email = "horst.porst.%d@example.com" % (action_limit + 1)
+        response = client.post(reverse("account-signup"), make_post(action_limit + 1))
+        assert response.status_code == 200
+        assert not User.objects.filter(email=blocked_email).exists()
 
 
 @pytest.mark.django_db
