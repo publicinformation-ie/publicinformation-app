@@ -160,7 +160,16 @@ def too_many_actions(
                 cache.incr(cache_key)
             except ValueError:
                 pass
-    return count > threshold
+    is_blocked = count > threshold
+    if is_blocked:
+        logger.warning(
+            "too_many_actions rejected action=%s ip=%s count=%s threshold=%s",
+            action,
+            ip_address,
+            count,
+            threshold,
+        )
+    return is_blocked
 
 
 class HoneypotField(forms.CharField):
