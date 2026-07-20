@@ -116,5 +116,5 @@ sent).
       which registers and documents the open question but performs no
       import. Revisit once a source export format/volume is available.
 - [ ] Search Console / analytics registration (Phase app-subdomain-migration
-      Task 8) — external, human-driven, status unconfirmed from the repo
-      alone. **Status: unconfirmed — ask before treating this as done.**
+      Task 8) — external, human-driven. **Confirmed not done** (maintainer,
+      2026-07-20).
