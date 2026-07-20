@@ -17,8 +17,8 @@
     src: msmtprc.j2
     dest: /etc/msmtprc
     owner: root
-    group: root
-    mode: "0600"
+    group: netdata
+    mode: "0640"
 
 - name: Bind Netdata web UI to localhost only
   ansible.builtin.lineinfile:
