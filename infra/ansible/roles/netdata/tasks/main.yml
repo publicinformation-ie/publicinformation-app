@@ -5,6 +5,21 @@
     state: present
     update_cache: true
 
+- name: Install msmtp mail relay
+  ansible.builtin.apt:
+    name:
+      - msmtp
+      - msmtp-mta
+    state: present
+
+- name: Configure msmtp to relay through Scaleway TEM
+  ansible.builtin.template:
+    src: msmtprc.j2
+    dest: /etc/msmtprc
+    owner: root
+    group: root
+    mode: "0600"
+
 - name: Bind Netdata web UI to localhost only
   ansible.builtin.lineinfile:
     path: /etc/netdata/netdata.conf
@@ -19,3 +34,19 @@
     name: netdata
     enabled: true
     state: started
+
+- name: Configure Netdata health alarm email recipient
+  ansible.builtin.lineinfile:
+    path: /etc/netdata/health_alarm_notify.conf
+    regexp: '^\s*#?\s*DEFAULT_RECIPIENT_EMAIL='
+    line: 'DEFAULT_RECIPIENT_EMAIL="dave@gingertechie.com"'
+    create: false
+  notify: restart netdata
+
+- name: Enable Netdata email notifications
+  ansible.builtin.lineinfile:
+    path: /etc/netdata/health_alarm_notify.conf
+    regexp: '^\s*#?\s*SEND_EMAIL='
+    line: 'SEND_EMAIL="YES"'
+    create: false
+  notify: restart netdata
