@@ -19,6 +19,47 @@
     groups: froide
     append: true
 
+- name: Create Caddy access log directory
+  ansible.builtin.file:
+    path: "{{ data_dir }}/caddy"
+    state: directory
+    owner: caddy
+    group: caddy
+    mode: "0750"
+
+- name: Ensure Caddy access log file exists
+  ansible.builtin.file:
+    path: "{{ data_dir }}/caddy/access.log"
+    state: touch
+    owner: caddy
+    group: caddy
+    mode: "0640"
+    modification_time: preserve
+    access_time: preserve
+
+- name: Install logrotate
+  ansible.builtin.apt:
+    name: logrotate
+    state: present
+
+- name: Configure logrotate for Caddy access log
+  ansible.builtin.copy:
+    dest: /etc/logrotate.d/caddy
+    content: |
+      {{ data_dir }}/caddy/access.log {
+        daily
+        rotate 14
+        compress
+        delaycompress
+        missingok
+        notifempty
+        create 0640 caddy caddy
+        postrotate
+          /usr/local/bin/caddy reload --config /etc/caddy/Caddyfile
+        endscript
+      }
+    mode: "0644"
+
 - name: Download Caddy binary with Bunny DNS plugin (pinned to captured SHA)
   ansible.builtin.get_url:
     url: "https://caddyserver.com/api/download?os=linux&arch=amd64&p=github.com/caddy-dns/bunny"
