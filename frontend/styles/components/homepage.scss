@@ -1,0 +1,21 @@
+.hero {
+  background-color: var(--bg-nav);
+  color: $white;
+  padding: $spacer * 3 0;
+}
+
+.hero__title {
+  color: $white;
+  margin-bottom: $spacer;
+}
+
+.hero__lead {
+  color: rgba(255, 255, 255, 0.9);
+  max-width: 40rem;
+}
+
+.hero__actions {
+  display: flex;
+  gap: $spacer;
+  flex-wrap: wrap;
+}

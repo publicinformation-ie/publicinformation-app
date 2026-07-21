@@ -878,3 +878,27 @@ def test_footer_grid_and_flat_menu(world, client):
     assert "footer__menu--flat" in menu.get("class", [])
     links = [a.get_text(strip=True) for a in menu.select("a")]
     assert links == ["About", "Terms of Use", "Privacy Statement", "Help"]
+
+
+@pytest.mark.django_db
+def test_hero_band_markup(world, client):
+    response = client.get("/")
+    soup = BeautifulSoup(response.content, "lxml")
+
+    hero = soup.select_one("div.hero")
+    assert hero is not None
+
+    h1s = hero.select("h1.hero__title")
+    assert len(h1s) == 1
+    assert h1s[0].get_text(strip=True) != ""
+
+    actions = hero.select_one(".hero__actions")
+    assert actions is not None
+    buttons = actions.select("a.btn")
+    assert len(buttons) == 2
+    assert "btn-primary" in buttons[0].get("class", [])
+    assert "btn-secondary-white" in buttons[1].get("class", [])
+
+    # old hero markup must be gone
+    assert soup.select_one(".sample-letter") is None
+    assert soup.select_one("#index-search") is None
