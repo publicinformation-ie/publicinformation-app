@@ -36,7 +36,6 @@ from ..models import (
     PublicBodySuggestion,
     RequestDraft,
 )
-from ..models.request import Status
 
 TEST_PDF_URL = "test.pdf"
 TEST_PDF_PATH = os.path.join(settings.MEDIA_ROOT, TEST_PDF_URL)
@@ -52,7 +51,7 @@ class FoiRequestFactory(DjangoModelFactory):
     resolution = ""
     public_body = factory.LazyAttribute(lambda o: PublicBodyFactory())
     public = True
-    status = Status.AWAITING_RESPONSE
+    status = ""
     visibility = 2
     user = factory.LazyAttribute(lambda o: UserFactory())
     created_at = timezone.now() - timedelta(days=14)

@@ -12,6 +12,7 @@ from django.core.cache import cache
 from django.test import Client
 from django.test.utils import override_settings
 from django.urls import resolve, reverse
+from django.utils import timezone as django_timezone
 
 import pytest
 from bs4 import BeautifulSoup
@@ -25,6 +26,7 @@ from pytest_django.asserts import (
 
 from froide.foirequest.filters import FOIREQUEST_LIST_FILTER_CHOICES
 from froide.foirequest.models import FoiAttachment, FoiRequest
+from froide.foirequest.models.request import Status
 from froide.foirequest.tests import factories
 from froide.helper.search.signal_processor import realtime_search
 from froide.publicbody.models import Category, FoiLaw, Jurisdiction, PublicBody
@@ -60,6 +62,21 @@ def test_index_recent_requests_context(world, client):
 
 @pytest.mark.django_db
 def test_recent_requests_section(world, client):
+    # Create a request with an explicit status for the recent requests section
+    # Note: clear cache to ensure view is re-rendered
+    cache.clear()
+    user = User.objects.get(username="sw")
+    public_body = PublicBody.objects.first()
+    law = FoiLaw.objects.first()
+    factories.FoiRequestFactory.create(
+        site=world,
+        user=user,
+        status=Status.AWAITING_RESPONSE,
+        public_body=public_body,
+        law=law,
+        last_message=django_timezone.now(),  # Make this the most recent request
+    )
+
     response = client.get("/")
     soup = BeautifulSoup(response.content, "lxml")
 
