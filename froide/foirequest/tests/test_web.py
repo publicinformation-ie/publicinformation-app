@@ -969,3 +969,16 @@ def test_stats_bar(world, client):
     text = stats_bar.get_text(" ", strip=True)
     assert "requests" in text
     assert "public bodies" in text
+
+
+@pytest.mark.django_db
+def test_kb_teaser(world, client):
+    response = client.get("/")
+    soup = BeautifulSoup(response.content, "lxml")
+
+    teaser = soup.select_one(".kb-teaser")
+    assert teaser is not None
+    assert teaser.select_one("h2") is not None
+    link = teaser.select_one("a")
+    assert link is not None
+    assert link.get("href") == "/help/"

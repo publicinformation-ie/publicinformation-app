@@ -59,4 +59,13 @@
             {% blocktrans with foicount=foicount|intcomma pbcount=pbcount|intcomma %}{{ foicount }} requests tracked &middot; {{ pbcount }} public bodies{% endblocktrans %}
         </div>
     {% endblock %}
+    {% block index_kb_teaser %}
+        <div class="container kb-teaser">
+            <h2>{% blocktrans %}Not sure where to start?{% endblocktrans %}</h2>
+            <p>
+                {% blocktrans %}Our Knowledge Base has guides on how Freedom of Information requests work and what you can ask for.{% endblocktrans %}
+                <a href="{% content_url 'help' %}">{% blocktrans %}Visit the Knowledge Base{% endblocktrans %}</a>
+            </p>
+        </div>
+    {% endblock %}
 {% endblock %}
