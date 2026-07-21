@@ -127,6 +127,9 @@ froide_urlpatterns += [
     path(pgettext_lazy("url part", "documents/"), include("froide.document.urls")),
     path(pgettext_lazy("url part", "account/teams/"), include("froide.team.urls")),
     path(pgettext_lazy("url part", "account/proofs/"), include("froide.proof.urls")),
+    # Intentionally shadows the "account-signup" name registered inside the
+    # account.urls include below (Django resolves/reverses by first match) —
+    # do not reorder or remove without checking froide/account/urls.py.
     path("account/signup/", registration_closed_view, name="account-signup"),
     path(pgettext_lazy("url part", "account/"), include("froide.account.urls")),
     path("", include("froide.account.export_urls")),
