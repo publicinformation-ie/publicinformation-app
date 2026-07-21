@@ -59,6 +59,24 @@ def test_index_recent_requests_context(world, client):
 
 
 @pytest.mark.django_db
+def test_recent_requests_section(world, client):
+    response = client.get("/")
+    soup = BeautifulSoup(response.content, "lxml")
+
+    cards = soup.select(".request-card")
+    assert 1 <= len(cards) <= 4
+
+    first = cards[0]
+    assert first.select_one(".status-badge") is not None
+    assert first.select_one(".request-card__title a") is not None
+    assert first.select_one(".request-card__meta") is not None
+
+    # no vote/comment counts — no such model exists in this fork
+    assert first.select_one("[class*='upvote']") is None
+    assert first.select_one("[class*='comment-count']") is None
+
+
+@pytest.mark.django_db
 def test_request(world, client):
     response = client.get(reverse("foirequest-make_request"))
     assert response.status_code == 200

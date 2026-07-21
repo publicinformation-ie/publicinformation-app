@@ -1,0 +1,29 @@
+.request-card {
+  display: flex;
+  flex-direction: column;
+  gap: $spacer * 0.5;
+  padding: $spacer;
+  height: 100%;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-card);
+  background-color: var(--bg-page);
+}
+
+.request-card__title {
+  font-size: 1.125rem;
+  margin: 0;
+
+  a {
+    color: var(--fg-primary);
+
+    &:hover {
+      color: var(--fg-link);
+    }
+  }
+}
+
+.request-card__meta {
+  color: var(--fg-secondary);
+  font-size: $font-size-sm;
+  margin: 0;
+}

@@ -1,0 +1,19 @@
+{% load i18n %}
+<div class="request-card">
+    {% if object.status_representation %}
+        <span class="status-badge status-badge--{{ object.status_representation }}"
+              title="{{ object.readable_status }}">{{ object.readable_status }}</span>
+    {% endif %}
+    <h3 class="request-card__title">
+        <a href="{{ object.url }}">{{ object.title }}</a>
+    </h3>
+    <p class="request-card__meta">
+        {% if object.public_body %}
+            {% blocktrans with name=object.public_body.name %}to {{ name }}{% endblocktrans %}
+            &middot;
+        {% endif %}
+        {{ object.user.display_name }}
+        &middot;
+        {{ object.created_at|date:"j M Y" }}
+    </p>
+</div>

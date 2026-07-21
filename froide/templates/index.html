@@ -41,30 +41,16 @@
             </div>
         </div>
     {% endblock %}
-    {% block index_requests_row %}
+    {% block index_recent_requests %}
         <div class="container">
-            <div class="row">
-                <div class="col-lg-6 col-md-6">
-                    {% if successful_foi_requests %}
-                        <h3>{% blocktrans %}Successful Requests{% endblocktrans %}</h3>
-                        <ul class="list-unstyled">
-                            {% for object in successful_foi_requests %}
-                                <li>{% include "foirequest/snippets/request_item.html" %}</li>
-                            {% endfor %}
-                        </ul>
-                    {% endif %}
+            <h2>{% blocktrans %}Recent requests{% endblocktrans %}</h2>
+            {% if recent_foi_requests %}
+                <div class="row">
+                    {% for object in recent_foi_requests %}
+                        <div class="col-md-6">{% include "snippets/homepage_request_card.html" %}</div>
+                    {% endfor %}
                 </div>
-                <div class="col-lg-6 col-md-6">
-                    {% if unsuccessful_foi_requests %}
-                        <h3>{% blocktrans %}Unsuccessful Requests{% endblocktrans %}</h3>
-                        <ul class="list-unstyled">
-                            {% for object in unsuccessful_foi_requests %}
-                                <li>{% include "foirequest/snippets/request_item.html" %}</li>
-                            {% endfor %}
-                        </ul>
-                    {% endif %}
-                </div>
-            </div>
+            {% endif %}
         </div>
     {% endblock %}
 {% endblock %}
