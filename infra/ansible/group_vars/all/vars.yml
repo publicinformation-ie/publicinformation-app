@@ -2,9 +2,7 @@ data_dir: /mnt/data
 volume_device: /dev/disk/by-id/scsi-0HC_Volume_106401280
 domain: app.publicinformation.ie
 froide_git_repo: https://codeberg.org/publicinformation-ie/froide.git
-# Replace with the real values from statcounter.com after registering a
-# free project for app.publicinformation.ie — these are public identifiers
-# (not secrets), safe to commit once real, but the playbook must not run
-# against prod with these placeholders still in place.
-statcounter_project_id: "REPLACE_ME"
-statcounter_security_code: "REPLACE_ME"
+# Values from statcounter.com for the app.publicinformation.ie project —
+# these are public identifiers (not secrets), safe to commit.
+statcounter_project_id: "13337415"
+statcounter_security_code: "60d667f5"
