@@ -957,3 +957,15 @@ def test_how_it_works_section(world, client):
     assert (
         soup.select_one("h3:-soup-contains('What is Freedom of Information?')") is None
     )
+
+
+@pytest.mark.django_db
+def test_stats_bar(world, client):
+    response = client.get("/")
+    soup = BeautifulSoup(response.content, "lxml")
+
+    stats_bar = soup.select_one(".stats-bar")
+    assert stats_bar is not None
+    text = stats_bar.get_text(" ", strip=True)
+    assert "requests" in text
+    assert "public bodies" in text
