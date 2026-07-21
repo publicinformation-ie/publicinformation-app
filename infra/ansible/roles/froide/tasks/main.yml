@@ -272,3 +272,64 @@
     headers:
       Host: "{{ domain }}"
     status_code: 200
+
+- name: Create seed-data directory for downloaded datasets
+  ansible.builtin.file:
+    path: "{{ data_dir }}/froide/seed-data"
+    state: directory
+    owner: froide
+    group: froide
+    mode: "0750"
+  tags:
+    - never
+    - seed-public-bodies
+
+- name: Download latest public-bodies.csv
+  ansible.builtin.get_url:
+    url: https://data.publicinformation.ie/latest/public-bodies/public-bodies.csv
+    dest: "{{ data_dir }}/froide/seed-data/public-bodies.csv"
+    owner: froide
+    group: froide
+    mode: "0640"
+    force: true
+  tags:
+    - never
+    - seed-public-bodies
+
+- name: Ensure Ireland jurisdiction/law/OIC exist (idempotent)
+  ansible.builtin.command: /usr/local/bin/uv run python manage.py seed_ireland_law
+  args:
+    chdir: "{{ data_dir }}/froide/app"
+  become_user: froide
+  environment:
+    DJANGO_SETTINGS_MODULE: froide.settings
+    DJANGO_CONFIGURATION: Production
+    DATABASE_URL: "postgis://froide:{{ vault_postgres_password }}@127.0.0.1:5432/froide"
+    DJANGO_SECRET_KEY: "{{ vault_django_secret_key }}"
+  tags:
+    - never
+    - seed-public-bodies
+
+- name: Reseed public bodies from downloaded CSV
+  ansible.builtin.command: >
+    /usr/local/bin/uv run python manage.py seed_public_bodies
+    {{ data_dir }}/froide/seed-data/public-bodies.csv
+  args:
+    chdir: "{{ data_dir }}/froide/app"
+  become_user: froide
+  environment:
+    DJANGO_SETTINGS_MODULE: froide.settings
+    DJANGO_CONFIGURATION: Production
+    DATABASE_URL: "postgis://froide:{{ vault_postgres_password }}@127.0.0.1:5432/froide"
+    DJANGO_SECRET_KEY: "{{ vault_django_secret_key }}"
+  register: seed_public_bodies_result
+  tags:
+    - never
+    - seed-public-bodies
+
+- name: Show seed_public_bodies summary
+  ansible.builtin.debug:
+    msg: "{{ seed_public_bodies_result.stdout }}"
+  tags:
+    - never
+    - seed-public-bodies
