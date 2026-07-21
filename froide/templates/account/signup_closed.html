@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}
+    {% trans "Registration is not open yet" %}
+{% endblock %}
+{% block body %}
+    <div class="container mb-5 mt-3">
+        <h1 class="py-4">{% trans "Registration is not open yet" %}</h1>
+        <p>{% trans "We're not accepting new self-registrations on this site just yet." %}</p>
+        <p>
+            {% blocktrans trimmed %}
+                If you need an account now — for example, if you're a journalist working on a story —
+                please email us at
+            {% endblocktrans %}
+            <a href="mailto:{{ SITE_EMAIL }}">{{ SITE_EMAIL }}</a>
+            {% trans "and we'll help you get set up." %}
+        </p>
+    </div>
+{% endblock %}
