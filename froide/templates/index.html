@@ -7,34 +7,42 @@
     {% block first_index_row_wrapper %}
         {% include "snippets/homepage_hero.html" %}
     {% endblock first_index_row_wrapper %}
-    {% block index_content_row %}
+    {% block index_how_it_works %}
         <div class="container">
+            <h2>{% blocktrans %}How it works{% endblocktrans %}</h2>
             <div class="row">
-                <div class="col-lg-6 col-md-6">
-                    {% block index_sub_left %}
-                        <h3>{% blocktrans %}What is Freedom of Information?{% endblocktrans %}</h3>
+                <div class="col-lg-4">
+                    <div class="how-it-works-step">
+                        <span class="how-it-works-step__number">1</span>
+                        <h3>{% blocktrans %}Find the right public body{% endblocktrans %}</h3>
                         <p>
-                            {% blocktrans %}Every citizen has the right under the Freedom of Information Laws to ask for and receive access to information from Public Bodies concerning public affairs.{% endblocktrans %}
-                            <br />
-                            <a target="_blank"
-                               rel="noopener"
-                               href="https://en.wikipedia.org/wiki/Freedom_of_information_laws_by_country">{% blocktrans %}Read more about the Freedom of Information!{% endblocktrans %}</a>
+                            {% blocktrans %}Search our directory of public bodies to find who holds the information you need.{% endblocktrans %}
                         </p>
-                    {% endblock %}
+                    </div>
                 </div>
-                <div class="col-lg-6 col-md-6">
-                    {% block index_sub_right %}
-                        <h3>{% blocktrans %}What does this site do?{% endblocktrans %}</h3>
+                <div class="col-lg-4">
+                    <div class="how-it-works-step">
+                        <span class="how-it-works-step__number">2</span>
+                        <h3>{% blocktrans %}Write your request{% endblocktrans %}</h3>
                         <p>
-                            {% blocktrans %}This site publishes Freedom of Information requests and replies so that others don't have to ask for the same information and replies can be scrutinized by the public.{% endblocktrans %}
-                            <br />
-                            <a href="{% content_url 'index' %}">{% blocktrans %}Read more about the concept!{% endblocktrans %}</a>
+                            {% blocktrans %}Use the guided wizard to write a clear, effective Freedom of Information request.{% endblocktrans %}
                         </p>
-                    {% endblock %}
+                    </div>
+                </div>
+                <div class="col-lg-4">
+                    <div class="how-it-works-step">
+                        <span class="how-it-works-step__number">3</span>
+                        <h3>{% blocktrans %}We send it and track the deadline{% endblocktrans %}</h3>
+                        <p>
+                            {% blocktrans %}We send your request and track the legal deadline so you always know where things stand.{% endblocktrans %}
+                        </p>
+                    </div>
                 </div>
             </div>
-        {% endblock %}
-        {% block index_requests_row %}
+        </div>
+    {% endblock %}
+    {% block index_requests_row %}
+        <div class="container">
             <div class="row">
                 <div class="col-lg-6 col-md-6">
                     {% if successful_foi_requests %}

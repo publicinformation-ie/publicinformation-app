@@ -19,3 +19,20 @@
   gap: $spacer;
   flex-wrap: wrap;
 }
+
+.how-it-works-step {
+  padding: $spacer 0;
+}
+
+.how-it-works-step__number {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--radius-pill);
+  background-color: $pi-green;
+  color: $white;
+  font-weight: 700;
+  margin-bottom: $spacer * 0.5;
+}

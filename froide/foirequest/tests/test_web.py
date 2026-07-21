@@ -902,3 +902,23 @@ def test_hero_band_markup(world, client):
     # old hero markup must be gone
     assert soup.select_one(".sample-letter") is None
     assert soup.select_one("#index-search") is None
+
+
+@pytest.mark.django_db
+def test_how_it_works_section(world, client):
+    response = client.get("/")
+    soup = BeautifulSoup(response.content, "lxml")
+
+    steps = soup.select(".how-it-works-step")
+    assert len(steps) == 3
+    numbers = [
+        s.select_one(".how-it-works-step__number").get_text(strip=True) for s in steps
+    ]
+    assert numbers == ["1", "2", "3"]
+    for step in steps:
+        assert step.select_one("h3") is not None
+
+    # old FAQ copy is gone
+    assert (
+        soup.select_one("h3:-soup-contains('What is Freedom of Information?')") is None
+    )
