@@ -1,13 +1,9 @@
-$footer-bg: $gray-900;
 $footer-color: $gray-400;
 $footer-color-subtle: $gray-700;
 $footer-color-hover: $gray-100;
 
 .footer {
   padding-top: $spacer;
-
-  background-color: $footer-bg;
-  color: $footer-color;
 
   .container {
     padding-top: $spacer;
@@ -67,6 +63,16 @@ $footer-color-hover: $gray-100;
     a:hover {
       color: var(--fg-primary);
     }
+  }
+}
+
+.footer__menu--flat {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacer;
+
+  li {
+    padding: 0;
   }
 }
 

@@ -6,13 +6,9 @@
         {% block footer %}
             {% block footer_above %}
             {% endblock footer_above %}
-            <div class="row">
+            <div class="row align-items-start">
                 <div class="col-md-4">
                     <h3>{{ SITE_NAME }}</h3>
-                </div>
-            </div>
-            <div class="row">
-                <div class="col-md-4">
                     {% block footer_credits %}
                         <p class="footer__credits">
                             {% blocktrans %}publicinformation.ie is an independent civic platform. Not affiliated with the Irish Government.{% endblocktrans %}
@@ -20,7 +16,7 @@
                     {% endblock %}
                 </div>
                 <div class="col-md-6">
-                    <ul class="footer__menu">
+                    <ul class="footer__menu footer__menu--flat">
                         {% block footer_menu %}
                             <li>
                                 <a href="{% content_url 'about' %}">{% trans "About" %}</a>
@@ -38,7 +34,7 @@
                         {% endblock %}
                     </ul>
                 </div>
-                <div class="col-lg-2 text-end">
+                <div class="col-md-2 text-md-end">
                     {% block footer_logo %}{% endblock %}
                 </div>
             </div>

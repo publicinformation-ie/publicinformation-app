@@ -862,3 +862,19 @@ def test_header_button_sizing_and_secondary_links(world, client):
     assert help_link is not None
     help_li = help_link.find_parent("li")
     assert "special-nav-secondary-item" not in help_li.get("class", [])
+
+
+@pytest.mark.django_db
+def test_footer_grid_and_flat_menu(world, client):
+    response = client.get("/")
+    soup = BeautifulSoup(response.content, "lxml")
+
+    footer = soup.select_one("footer#footer")
+    assert footer is not None
+    rows = footer.select(".row")
+    assert len(rows) == 1
+
+    menu = footer.select_one("ul.footer__menu")
+    assert "footer__menu--flat" in menu.get("class", [])
+    links = [a.get_text(strip=True) for a in menu.select("a")]
+    assert links == ["About", "Terms of Use", "Privacy Statement", "Help"]
