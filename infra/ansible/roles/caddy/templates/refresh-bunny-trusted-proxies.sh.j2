@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Bunny CDN has no fixed CIDR range for its edge network - individual edge
+# server IPs are added/retired over time. This refreshes the Caddy
+# trusted_proxies snippet from Bunny's published edge server list so Caddy
+# only trusts the *current* set of edges when parsing X-Real-Ip - the
+# real-visitor-IP header Bunny sends alongside its own non-standard
+# X-Forwarded-For (CDN IP first, visitor IP last) - for the fail2ban
+# caddy-abuse jail. See infra/ansible/roles/caddy/tasks/main.yml.
+set -euo pipefail
+
+OUT=/etc/caddy/bunny-trusted-proxies.caddy
+TMP=$(mktemp)
+trap 'rm -f "$TMP"' EXIT
+
+ips=$(curl -fsS --max-time 15 "https://bunnycdn.com/api/system/edgeserverlist?format=json" \
+  | tr -d '[]"' | tr ',' '\n' | grep -E '^[0-9]+(\.[0-9]+){3}$')
+
+if [ -z "$ips" ]; then
+  echo "refresh-bunny-trusted-proxies: empty/invalid IP list from Bunny API, keeping existing $OUT" >&2
+  exit 1
+fi
+
+{
+  printf 'trusted_proxies static'
+  printf ' %s/32' $ips
+  printf '\n'
+  echo "client_ip_headers X-Real-Ip"
+} > "$TMP"
+
+if ! cmp -s "$TMP" "$OUT" 2>/dev/null; then
+  install -m 0644 -o root -g root "$TMP" "$OUT"
+  if systemctl is-active --quiet caddy; then
+    /usr/local/bin/caddy reload --config /etc/caddy/Caddyfile
+  fi
+fi

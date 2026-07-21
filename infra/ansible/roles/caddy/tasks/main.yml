@@ -60,6 +60,49 @@
       }
     mode: "0644"
 
+- name: Create /etc/caddy
+  ansible.builtin.file:
+    path: /etc/caddy
+    state: directory
+    mode: "0755"
+
+- name: Deploy Bunny trusted-proxies refresh script
+  ansible.builtin.template:
+    src: refresh-bunny-trusted-proxies.sh.j2
+    dest: /usr/local/bin/refresh-bunny-trusted-proxies.sh
+    mode: "0755"
+
+- name: Deploy Bunny trusted-proxies refresh systemd unit
+  ansible.builtin.template:
+    src: bunny-trusted-proxies-refresh.service.j2
+    dest: /etc/systemd/system/bunny-trusted-proxies-refresh.service
+    mode: "0644"
+  notify: reload systemd
+
+- name: Deploy Bunny trusted-proxies refresh timer
+  ansible.builtin.template:
+    src: bunny-trusted-proxies-refresh.timer.j2
+    dest: /etc/systemd/system/bunny-trusted-proxies-refresh.timer
+    mode: "0644"
+  notify: reload systemd
+
+- name: Flush handlers so the refresh unit/timer are known to systemd before first run
+  ansible.builtin.meta: flush_handlers
+
+- name: Enable and start Bunny trusted-proxies refresh timer
+  ansible.builtin.systemd:
+    name: bunny-trusted-proxies-refresh.timer
+    enabled: true
+    state: started
+
+# Seeds /etc/caddy/bunny-trusted-proxies.caddy (imported by the Caddyfile
+# below) before Caddy first starts. Safe to re-run: the script only
+# rewrites the file and reloads Caddy when Bunny's edge list actually changed,
+# and skips the reload entirely if Caddy isn't running yet.
+- name: Seed Bunny trusted-proxies snippet
+  ansible.builtin.command: /usr/local/bin/refresh-bunny-trusted-proxies.sh
+  changed_when: false
+
 - name: Configure fail2ban filter for Caddy abuse patterns
   ansible.builtin.copy:
     dest: /etc/fail2ban/filter.d/caddy-abuse.conf
@@ -76,12 +119,12 @@
     dest: /etc/fail2ban/jail.d/caddy-abuse.local
     content: |
       [caddy-abuse]
-      # Disabled for now: app.publicinformation.ie is fronted by Bunny CDN and
-      # Caddy has no trusted_proxies directive yet, so client_ip here would be
-      # Bunny's edge IP, not the real visitor - banning it could block many
-      # legitimate users while never catching an individual abuser. Re-enable
-      # once trusted_proxies is configured to recover the real client IP.
-      enabled = false
+      # app.publicinformation.ie is fronted by Bunny CDN. Caddy's trusted_proxies
+      # (see Caddyfile.j2 + bunny-trusted-proxies-refresh.timer) is scoped to
+      # Bunny's published edge server IPs and reads the real visitor IP from
+      # Bunny's X-Real-Ip header, so client_ip here is the actual visitor, not
+      # the shared CDN edge - safe to ban.
+      enabled = true
       filter = caddy-abuse
       logpath = {{ data_dir }}/caddy/access.log
       bantime = 3600
@@ -99,12 +142,6 @@
     # re-pin required on any intended Caddy upgrade). Alternative: build reproducibly
     # with a pinned `xcaddy` + pinned caddy-dns/bunny version and checksum that output.
     checksum: sha256:413afee771b86e81ff334efe3defe00b456d19ef67fc0e30f838c43ae56c94b1
-
-- name: Create /etc/caddy
-  ansible.builtin.file:
-    path: /etc/caddy
-    state: directory
-    mode: "0755"
 
 - name: Deploy Caddyfile
   ansible.builtin.template:

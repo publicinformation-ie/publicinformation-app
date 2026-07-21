@@ -1,4 +1,25 @@
-app.publicinformation.ie {
+{
+  # app.publicinformation.ie sits behind Bunny CDN, so the TCP peer Caddy sees
+  # is always a Bunny edge server, not the visitor. This scopes header trust
+  # to Bunny's current edge IPs (refreshed by bunny-trusted-proxies-refresh.timer,
+  # see infra/ansible/roles/caddy/tasks/main.yml) and reads the real visitor IP
+  # from Bunny's X-Real-Ip header - required for the caddy-abuse fail2ban jail
+  # to ban actual abusers instead of the shared CDN edge.
+  servers {
+    import bunny-trusted-proxies.caddy
+  }
+}
+
+# Bunny's "DNS Accelerate" pull zone always fetches from origin over plain
+# HTTP on port 80 (confirmed via GET /pullzone/<id>: OriginUrl is
+# http://<origin>:80), regardless of the scheme the visitor used to Bunny's
+# edge. Caddy's automatic HTTP->HTTPS redirect on :80 would answer that pull
+# with a 308 back to the https URL, which Bunny then loops on forever
+# (visitor sees an infinite-redirect error). Explicitly listing http:// here
+# opts this site out of the auto-redirect so :80 serves the app directly,
+# the same as :443 - TLS is already terminated at Bunny's edge for real
+# visitors, so this port is effectively Bunny's private origin-pull channel.
+http://app.publicinformation.ie, app.publicinformation.ie {
   tls {
     dns bunny {{ vault_bunny_api_key }}
   }

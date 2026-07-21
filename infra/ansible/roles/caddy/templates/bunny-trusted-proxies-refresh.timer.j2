@@ -1,0 +1,10 @@
+[Unit]
+Description=Periodic refresh of Bunny CDN edge IPs for Caddy trusted_proxies
+
+[Timer]
+OnCalendar=daily
+RandomizedDelaySec=1h
+Persistent=true
+
+[Install]
+WantedBy=timers.target

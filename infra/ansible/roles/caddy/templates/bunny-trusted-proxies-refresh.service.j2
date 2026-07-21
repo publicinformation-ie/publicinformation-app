@@ -1,0 +1,7 @@
+[Unit]
+Description=Refresh Bunny CDN edge IP list for Caddy trusted_proxies
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/refresh-bunny-trusted-proxies.sh

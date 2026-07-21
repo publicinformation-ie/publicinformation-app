@@ -35,6 +35,21 @@
     enabled: true
     state: started
 
+# Netdata's package only ships the stock config at
+# /usr/lib/netdata/conf.d/health_alarm_notify.conf - /etc/netdata/ is left
+# empty until a local override is created (normally via Netdata's own
+# edit-config helper). The lineinfile tasks below edit the /etc/netdata/
+# copy and require it to already exist.
+- name: Seed local override of health_alarm_notify.conf if not already customized
+  ansible.builtin.copy:
+    src: /usr/lib/netdata/conf.d/health_alarm_notify.conf
+    dest: /etc/netdata/health_alarm_notify.conf
+    remote_src: true
+    force: false
+    owner: root
+    group: netdata
+    mode: "0640"
+
 - name: Configure Netdata health alarm email recipient
   ansible.builtin.lineinfile:
     path: /etc/netdata/health_alarm_notify.conf

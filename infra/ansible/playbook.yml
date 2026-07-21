@@ -2,6 +2,13 @@
 - name: Configure publicinformation.ie production server
   hosts: vps
   become: true
+  # A later task failing (e.g. the Caddy role's smoke test) otherwise leaves
+  # earlier config already written to disk but its notified handler
+  # (restart fail2ban, reload caddy, ...) never run - the 2026-07-21 incident
+  # where caddy-abuse's jail file was deployed correctly but fail2ban kept
+  # running its stale config for hours because the play died before handlers
+  # flushed. force_handlers makes queued handlers run regardless.
+  force_handlers: true
   roles:
     - base
     - docker
