@@ -31,6 +31,17 @@ ssh root@<server-ip> "journalctl -u caddy -f"
 ssh root@<server-ip> "sudo -u froide bash -c 'cd /mnt/data/froide/app && \
   DJANGO_SETTINGS_MODULE=froide.settings DJANGO_CONFIGURATION=Production \
   /usr/local/bin/uv run python manage.py search_index --rebuild -f'"
+
+# Reseed the public-body directory from the latest published dataset
+# (data.publicinformation.ie). Downloads a fresh CSV and re-imports every
+# row matched by source_reference — this is a one-way sync: any field a
+# human has since corrected via the Froide admin (e.g. a bounced FOI email
+# address) gets overwritten by whatever the CSV currently says. Curate
+# corrections upstream in the publicinformation-data repo, not in the Froide
+# admin, if they need to survive the next reseed. Idempotent otherwise —
+# safe to run repeatedly, does not send any email.
+cd infra/ansible
+ansible-playbook --vault-id default@.vault_pass playbook.yml --tags seed-public-bodies
 ```
 
 There is currently no automated backup timer or restore-drill tooling
