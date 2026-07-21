@@ -842,3 +842,21 @@ def test_request_list_path_filter(
                 assert response.status_code == 200
 
             assert saw_page_link
+
+
+@pytest.mark.django_db
+def test_header_button_sizing_and_secondary_links(world, client):
+    response = client.get("/")
+    soup = BeautifulSoup(response.content, "lxml")
+
+    make_request_btn = soup.select_one("li a.btn.btn-primary[href*='make-request']")
+    assert make_request_btn is not None
+    sign_in_btn = soup.select_one("a.btn.btn-primary[href*='login']")
+    assert sign_in_btn is not None
+    assert "btn-sm" not in sign_in_btn.get("class", [])
+    assert "btn-sm" not in make_request_btn.get("class", [])
+
+    help_link = soup.select_one("ul.navbar-nav-secondary li a")
+    assert help_link is not None
+    help_li = help_link.find_parent("li")
+    assert "special-nav-secondary-item" not in help_li.get("class", [])

@@ -104,7 +104,7 @@
                             </li>
                         {% else %}
                             <li class="nav-item {% block nav_login %}{% endblock %}">
-                                <a class="btn btn-primary btn-sm"
+                                <a class="btn btn-primary"
                                    href="{% url 'account-login' %}?next={{ request.get_full_path|urlencode }}">
                                     {% blocktrans %}Sign in{% endblocktrans %}
                                 </a>
@@ -149,7 +149,7 @@
                         <li class="nav-item">
                             <a class="nav-link" href="{% content_url 'about' %}">{% trans "About" %}</a>
                         </li>
-                        <li class="nav-item special-nav-secondary-item">
+                        <li class="nav-item">
                             <a class="nav-link" href="{% content_url 'help' %}">{% trans "Help" %}</a>
                         </li>
                     </ul>
