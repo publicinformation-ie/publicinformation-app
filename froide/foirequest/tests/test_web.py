@@ -8,6 +8,7 @@ from unittest import mock
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
+from django.core.cache import cache
 from django.test import Client
 from django.test.utils import override_settings
 from django.urls import resolve, reverse
@@ -46,6 +47,7 @@ def test_index(world, client):
 
 @pytest.mark.django_db
 def test_index_recent_requests_context(world, client):
+    cache.clear()
     response = client.get("/")
     assert response.status_code == 200
     assert "recent_foi_requests" in response.context
