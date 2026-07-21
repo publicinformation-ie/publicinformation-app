@@ -45,6 +45,18 @@ def test_index(world, client):
 
 
 @pytest.mark.django_db
+def test_index_recent_requests_context(world, client):
+    response = client.get("/")
+    assert response.status_code == 200
+    assert "recent_foi_requests" in response.context
+    assert "successful_foi_requests" not in response.context
+    assert "unsuccessful_foi_requests" not in response.context
+    recent = list(response.context["recent_foi_requests"])
+    assert len(recent) >= 1
+    assert len(recent) <= 4
+
+
+@pytest.mark.django_db
 def test_request(world, client):
     response = client.get(reverse("foirequest-make_request"))
     assert response.status_code == 200

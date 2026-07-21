@@ -15,16 +15,14 @@ from ..pdf_generator import FoiRequestPDFGenerator
 
 @cache_anonymous_page(15 * 60)
 def index(request):
-    successful_foi_requests = FoiRequest.published.successful()[:8]
-    unsuccessful_foi_requests = FoiRequest.published.unsuccessful()[:8]
+    recent_foi_requests = FoiRequest.published.by_last_update()[:4]
     featured = FeaturedRequest.objects.getFeatured()
     return render(
         request,
         "index.html",
         {
             "featured": featured,
-            "successful_foi_requests": successful_foi_requests,
-            "unsuccessful_foi_requests": unsuccessful_foi_requests,
+            "recent_foi_requests": recent_foi_requests,
             "foicount": FoiRequest.objects.get_send_foi_requests().count(),
             "pbcount": PublicBody.objects.get_list().count(),
         },
