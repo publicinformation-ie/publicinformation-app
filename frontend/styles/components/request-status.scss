@@ -4,6 +4,7 @@
 .status-badge {
   display: inline-flex;
   align-items: center;
+  align-self: flex-start;
   gap: 0.25rem;
   padding: 0.1875rem 0.625rem;
   border-radius: var(--radius-pill);
