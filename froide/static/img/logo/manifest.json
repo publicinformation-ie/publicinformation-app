@@ -1,15 +1,10 @@
 {
-    "name": "FragDenStaat",
+    "name": "FOI",
     "icons": [
         {
-            "src": "/static/img/logo/android-chrome-192x192.png",
-            "sizes": "192x192",
-            "type": "image/png"
-        },
-        {
-            "src": "/static/img/logo/android-chrome-512x512.png",
-            "sizes": "512x512",
-            "type": "image/png"
+            "src": "/static/img/logo/logo.svg",
+            "sizes": "any",
+            "type": "image/svg+xml"
         }
     ],
     "theme_color": "#ffffff",
