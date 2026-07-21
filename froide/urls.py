@@ -32,6 +32,12 @@ def handler500(request):
     return render(request, "500.html", {"request": request}, status=500)
 
 
+def registration_closed_view(request):
+    from django.shortcuts import render
+
+    return render(request, "account/signup_closed.html", {"request": request})
+
+
 class StaticViewSitemap(Sitemap):
     priority = 1.0
     changefreq = "daily"
@@ -121,6 +127,7 @@ froide_urlpatterns += [
     path(pgettext_lazy("url part", "documents/"), include("froide.document.urls")),
     path(pgettext_lazy("url part", "account/teams/"), include("froide.team.urls")),
     path(pgettext_lazy("url part", "account/proofs/"), include("froide.proof.urls")),
+    path("account/signup/", registration_closed_view, name="account-signup"),
     path(pgettext_lazy("url part", "account/"), include("froide.account.urls")),
     path("", include("froide.account.export_urls")),
     path(
