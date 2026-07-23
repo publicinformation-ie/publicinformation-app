@@ -18,19 +18,7 @@
                 <div class="col-md-6">
                     <ul class="footer__menu footer__menu--flat">
                         {% block footer_menu %}
-                            <li>
-                                <a href="{% content_url 'about' %}">{% trans "About" %}</a>
-                            </li>
                             {% block footer_menu_custom %}{% endblock %}
-                            <li>
-                                <a href="{% content_url 'terms' %}">{% trans "Terms of Use" %}</a>
-                            </li>
-                            <li>
-                                <a href="{% content_url 'privacy' %}">{% trans "Privacy Statement" %}</a>
-                            </li>
-                            <li>
-                                <a href="{% content_url 'help' %}">{% trans "Help" %}</a>
-                            </li>
                         {% endblock %}
                     </ul>
                 </div>
