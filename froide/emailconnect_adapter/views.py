@@ -15,20 +15,15 @@ from .transform import build_mail_bytes_from_payload
 
 logger = logging.getLogger(__name__)
 
-BEARER_PREFIX = "Bearer "
-
-
-def _extract_bearer_token(request):
-    auth_header = request.headers.get("Authorization", "")
-    if not auth_header.startswith(BEARER_PREFIX):
-        return None
-    return auth_header[len(BEARER_PREFIX) :]
-
 
 @csrf_exempt
 @require_POST
 def emailconnect_webhook(request):
-    token = _extract_bearer_token(request)
+    # Token rides in the query string, not a header: emailconnect's free
+    # tier can't attach custom headers to webhook deliveries (only paid
+    # tiers support that), so this mirrors the pre-existing header-auth
+    # contract but reads ?token=... instead of Authorization: Bearer.
+    token = request.GET.get("token")
     if (
         not settings.EMAILCONNECT_WEBHOOK_TOKEN
         or not token
