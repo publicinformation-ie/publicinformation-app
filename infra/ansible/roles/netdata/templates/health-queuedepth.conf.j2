@@ -1,0 +1,15 @@
+# One alarm instance per Celery queue dimension on the celery.queue_depth
+# chart (see queuedepth.chart.sh). Thresholds are a starting point - tune
+# after watching real traffic; the 2026-07 incident that prompted this saw
+# 8000+ messages queued before anyone noticed.
+template: celery_queue_depth
+      on: celery.queue_depth
+  lookup: average -1m unaligned foreach *
+   units: tasks
+   every: 10s
+    warn: $this > 200
+    crit: $this > 1000
+   delay: down 15m multiplier 1.5 max 1h
+ summary: Celery queue ${label:dimension} is backing up
+    info: Pending task count in Celery/Redis queue ${label:dimension}, averaged over the last minute
+      to: sysadmin

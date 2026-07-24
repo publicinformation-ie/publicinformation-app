@@ -1,0 +1,13 @@
+# Queues to monitor for pending-task depth (LLEN of each Redis list, which
+# is the same key as the Celery queue name). Keep in sync with
+# CELERY_TASK_ROUTES in froide/settings.py and the -Q flag in
+# infra/ansible/roles/froide/templates/celery-worker.service.j2 - a queue
+# routed to here but not consumed by any worker will silently grow forever.
+queuedepth_queues=(celery email emailfetch emailsend emailsend_bulk searchindex redact ocr document convert convert_office)
+
+queuedepth_redis_host="127.0.0.1"
+queuedepth_redis_port="6379"
+queuedepth_redis_db="0"
+queuedepth_redis_password="{{ vault_redis_password }}"
+
+queuedepth_update_every=10

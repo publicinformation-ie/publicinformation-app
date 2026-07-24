@@ -12,6 +12,11 @@
       - msmtp-mta
     state: present
 
+- name: Install redis-cli (needed for Celery queue-depth monitoring)
+  ansible.builtin.apt:
+    name: redis-tools
+    state: present
+
 - name: Configure msmtp to relay through Scaleway TEM
   ansible.builtin.template:
     src: msmtprc.j2
@@ -64,4 +69,65 @@
     regexp: '^\s*#?\s*SEND_EMAIL='
     line: 'SEND_EMAIL="YES"'
     create: false
+  notify: restart netdata
+
+# Celery queue-depth monitoring: a charts.d module that runs `redis-cli
+# LLEN <queue>` for each Celery queue and exposes it as a chart dimension,
+# plus a health.d alarm that emails when a queue backs up. This is what
+# would have caught the 8000-message backlog before it was noticed.
+- name: Deploy queuedepth charts.d module
+  # Module scripts (X.chart.sh) live in charts.d.plugin's own stock directory,
+  # not /etc/netdata/charts.d/ - that path is only for the X.conf overrides
+  # (confirmed against /usr/lib/netdata/plugins.d/charts.d.plugin, which
+  # resolves chartsd="$pluginsd/../charts.d" relative to its own location).
+  ansible.builtin.template:
+    src: queuedepth.chart.sh.j2
+    dest: /usr/lib/netdata/charts.d/queuedepth.chart.sh
+    owner: root
+    group: root
+    mode: "0644"
+  notify: restart netdata
+
+- name: Remove queuedepth chart script from wrong path (config-only dir)
+  ansible.builtin.file:
+    path: /etc/netdata/charts.d/queuedepth.chart.sh
+    state: absent
+
+- name: Deploy queuedepth charts.d module config (contains Redis password)
+  ansible.builtin.template:
+    src: queuedepth.conf.j2
+    dest: /etc/netdata/charts.d/queuedepth.conf
+    owner: root
+    group: netdata
+    mode: "0640"
+  notify: restart netdata
+
+# Same seed-then-override pattern as health_alarm_notify.conf above: the
+# stock charts.d.conf only exists under /usr/lib/netdata/conf.d until a
+# local copy is created.
+- name: Seed local override of charts.d.conf if not already customized
+  ansible.builtin.copy:
+    src: /usr/lib/netdata/conf.d/charts.d.conf
+    dest: /etc/netdata/charts.d.conf
+    remote_src: true
+    force: false
+    owner: root
+    group: netdata
+    mode: "0640"
+
+- name: Enable the queuedepth charts.d module
+  ansible.builtin.lineinfile:
+    path: /etc/netdata/charts.d.conf
+    regexp: '^\s*#?\s*queuedepth='
+    line: 'queuedepth="yes"'
+    create: true
+  notify: restart netdata
+
+- name: Deploy queue-depth health alarm
+  ansible.builtin.template:
+    src: health-queuedepth.conf.j2
+    dest: /etc/netdata/health.d/queuedepth.conf
+    owner: root
+    group: netdata
+    mode: "0640"
   notify: restart netdata

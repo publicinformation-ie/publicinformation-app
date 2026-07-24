@@ -1,0 +1,56 @@
+# netdata charts.d module: Celery queue depth via Redis LLEN.
+#
+# Celery (with a Redis broker) stores each queue as a Redis list keyed by
+# the queue name from CELERY_TASK_ROUTES - LLEN on that key is exactly the
+# number of pending (unstarted) tasks. queuedepth_queues and the Redis
+# connection details are set in the sibling queuedepth.conf, which this
+# script does not itself template (it holds the vault Redis password).
+
+queuedepth_redis() {
+    redis-cli -h "${queuedepth_redis_host:-127.0.0.1}" -p "${queuedepth_redis_port:-6379}" \
+        ${queuedepth_redis_password:+-a "$queuedepth_redis_password" --no-auth-warning} \
+        -n "${queuedepth_redis_db:-0}" "$@" 2>/dev/null
+}
+
+queuedepth_check() {
+    if [ -z "${queuedepth_queues[*]}" ]; then
+        error "queuedepth_queues is not configured in queuedepth.conf"
+        return 1
+    fi
+
+    if ! command -v redis-cli >/dev/null 2>&1; then
+        error "redis-cli not found (install redis-tools)"
+        return 1
+    fi
+
+    if [ "$(queuedepth_redis PING)" != "PONG" ]; then
+        error "cannot reach redis at ${queuedepth_redis_host:-127.0.0.1}:${queuedepth_redis_port:-6379}"
+        return 1
+    fi
+
+    return 0
+}
+
+queuedepth_create() {
+    echo "CHART celery.queue_depth '' 'Celery queue depth (pending tasks)' 'tasks' queues celery.queue_depth line 90000 $queuedepth_update_every"
+    local q
+    for q in "${queuedepth_queues[@]}"; do
+        echo "DIMENSION $q $q absolute 1 1"
+    done
+    return 0
+}
+
+queuedepth_update() {
+    local microseconds="$1"
+    echo "BEGIN celery.queue_depth $microseconds"
+    local q depth
+    for q in "${queuedepth_queues[@]}"; do
+        depth="$(queuedepth_redis LLEN "$q")"
+        case "$depth" in
+            ''|*[!0-9]*) depth=0 ;;
+        esac
+        echo "SET $q = $depth"
+    done
+    echo "END"
+    return 0
+}

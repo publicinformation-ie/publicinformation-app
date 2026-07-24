@@ -111,6 +111,17 @@ sent).
       8,726 backlogged `fetch_mail` tasks discovered and safely drained
       (its `expires=60` meant stale ones were auto-discarded, not
       executed).
+- [x] **Celery queue-depth monitoring** — done 2026-07-24, so the backlog
+      above can't recur silently. `infra/ansible/roles/netdata/` deploys a
+      `queuedepth` charts.d module (`redis-cli LLEN <queue>` per Celery
+      queue, chart `celery.queue_depth`) plus a Netdata health alarm
+      (`celery_queue_depth_<queue>`, warn >200 / crit >1000 pending tasks)
+      emailed via the existing `health_alarm_notify.conf` channel.
+      `froide-celery-worker`'s `-Q` flag was also corrected to consume all
+      queues named in `CELERY_TASK_ROUTES` (`emailsend_bulk`, `ocr`,
+      `document`, `convert`, `convert_office` were routed-to but never
+      subscribed). Thresholds are a starting guess — revisit after a week
+      of real traffic.
 - [ ] Phase P.C backups (restic to Hetzner Storage Box) + restore drill —
       **not done.** This is a known, accepted gap: the decision was made to
       flip the real-body-sending gate without backups in place first,
