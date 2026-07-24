@@ -41,6 +41,14 @@ def emailconnect_webhook(request):
         return HttpResponse(status=401)
 
     if payload.get("type") == "webhook_verification":
+        # emailconnect's free tier has no way to confirm our JSON response
+        # was received correctly, so it also expects this token pasted
+        # manually into its dashboard -- log it so an operator can retrieve
+        # it. Low-sensitivity: a single-use nonce, not a reusable credential.
+        logger.warning(
+            "emailconnect webhook: verification_token=%r",
+            payload.get("verification_token"),
+        )
         return JsonResponse({"verification_token": payload.get("verification_token")})
 
     if "message" not in payload:
