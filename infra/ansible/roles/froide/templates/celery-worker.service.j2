@@ -7,7 +7,7 @@ User=froide
 Group=froide
 WorkingDirectory={{ data_dir }}/froide/app
 EnvironmentFile={{ data_dir }}/froide/app/.env
-ExecStart=/usr/local/bin/uv run celery -A froide worker --loglevel=info
+ExecStart=/usr/local/bin/uv run celery -A froide worker --loglevel=info -Q celery,email,emailfetch,redact,searchindex,emailsend
 Restart=on-failure
 RestartSec=5
 
