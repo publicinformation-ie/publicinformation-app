@@ -97,13 +97,20 @@ sent).
 - [x] Phase P.A base infra deployed, HTTPS smoke test passing
 - [x] Phase P.B email cutover deployed (Scaleway TEM SMTP + FOI email domain
       configured, merged to `main` at `da910c6d0`)
-- [ ] **Phase P.B deliverability spike** (SPF/DKIM pass, lands in inbox not
-      spam) — **no evidence found that this was actually run.** The
-      phaseP-b plan defines it as Task 5 with explicit pass criteria, and
-      `.superpowers/sdd/progress.md` / the email-cutover commit range
-      (`8918cb4e0`..`da910c6d0`) contain no record of it executing. Treat
-      this as an open gap, not a completed step, until it's actually run
-      and its result recorded here.
+- [x] **Phase P.B deliverability spike** — done 2026-07-24 (plan
+      `docs/superpowers/plans/2026-07-24-email-inbound-outbound-verification.md`).
+      Outbound: `send_foi_mail` from prod to a `gingertechie.com` sandbox
+      address — arrived, `Received-SPF: pass`, DKIM `dkim=pass`. Inbound
+      round trip: reply → emailconnect.eu webhook (query-string token auth,
+      since emailconnect's free tier can't send custom headers) → Celery
+      `process_mail` → landed as `DeferredMessage` (expected, since the
+      test address isn't a real `FoiRequest`). Also found and fixed along
+      the way: `froide-celery-worker` was only consuming Celery's default
+      queue, so everything routed to a named queue (`process_mail`,
+      `fetch_mail`, etc.) was piling up unconsumed since initial deploy —
+      8,726 backlogged `fetch_mail` tasks discovered and safely drained
+      (its `expires=60` meant stale ones were auto-discarded, not
+      executed).
 - [ ] Phase P.C backups (restic to Hetzner Storage Box) + restore drill —
       **not done.** This is a known, accepted gap: the decision was made to
       flip the real-body-sending gate without backups in place first,
