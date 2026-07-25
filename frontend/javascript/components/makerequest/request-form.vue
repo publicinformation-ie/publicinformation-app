@@ -18,9 +18,19 @@
           <strong v-if="publicBodies.length === 0" class="text-danger">{{
             i18n.none
           }}</strong>
-          <strong v-else>{{
-            publicBodies.map((pb) => pb.name).join(', ')
-          }}</strong>
+          <strong v-else>
+            <PbTruncatedList :public-bodies="publicBodies" :i18n="i18n">
+              <template #default="{ pb, index }">
+                <template v-if="index > 0">, </template>
+                <a v-if="pb" :href="pb.site_url" target="_blank">{{
+                  pb.name
+                }}</a>
+              </template>
+              <template #truncation="{ count }">
+                , … ({{ i18n._('publicBodiesCount', { count }) }})
+              </template>
+            </PbTruncatedList>
+          </strong>
           <!-- setStep won't work in froide-campaign, but hidePublicbodyChooser always applies there;
               and Pb choosing is handled by <CampaignChoosePublicbody> -->
           <button
@@ -391,6 +401,7 @@ import {
 import ProofForm from '../proofupload/proof-form.vue'
 import UserAddress from './user-address.vue'
 import UserConfirm from './user-confirm.vue'
+import PbTruncatedList from '../publicbody/pb-truncated-list.vue'
 
 function erx(text) {
   return text.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, '\\$&')
@@ -410,7 +421,8 @@ export default {
   components: {
     ProofForm,
     UserAddress,
-    UserConfirm
+    UserConfirm,
+    PbTruncatedList
   },
   emits: [
     'stepNext',
