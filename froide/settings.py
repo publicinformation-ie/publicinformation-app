@@ -962,9 +962,17 @@ class Production(SSLSite, Base):
 
     ALLOWED_HOSTS = values.TupleValue(("example.com",))
     CELERY_TASK_ALWAYS_EAGER = values.BooleanValue(False)
-    STATICFILES_STORAGE = (
-        "django.contrib.staticfiles.storage.ManifestStaticFilesStorage"
-    )
+    # Django 5.1 removed STATICFILES_STORAGE in favour of STORAGES; setting the
+    # old name is silently ignored, which left production serving unhashed
+    # static filenames with no cache busting.
+    STORAGES = {
+        "default": {
+            "BACKEND": "django.core.files.storage.FileSystemStorage",
+        },
+        "staticfiles": {
+            "BACKEND": "django.contrib.staticfiles.storage.ManifestStaticFilesStorage",
+        },
+    }
 
     # Base.SECRET_KEY is a hardcoded placeholder shared by every checkout,
     # fine for Dev/Test but not safe in production. SecretValue requires

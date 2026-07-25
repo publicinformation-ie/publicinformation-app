@@ -21,6 +21,26 @@ VITE_CONFIG = Path(settings.BASE_DIR) / "vite.config.ts"
 PUBLIC_DIR_RE = re.compile(r"^\s*publicDir\s*:\s*(?P<value>[^,\n]+)", re.MULTILINE)
 
 
+def test_production_hashes_static_filenames():
+    """Production must configure ManifestStaticFilesStorage via STORAGES.
+
+    Django 5.1 removed STATICFILES_STORAGE. Setting the old name is silently
+    ignored rather than raising, so production served unhashed filenames --
+    with a 30-day CDN cache and no cache busting -- while the settings file
+    read as though hashing were enabled.
+    """
+    from froide.settings import Production
+
+    assert not hasattr(Production, "STATICFILES_STORAGE"), (
+        "STATICFILES_STORAGE was removed in Django 5.1 and is ignored; "
+        "configure the staticfiles backend through STORAGES instead."
+    )
+    backend = Production.STORAGES["staticfiles"]["BACKEND"]
+    assert backend == (
+        "django.contrib.staticfiles.storage.ManifestStaticFilesStorage"
+    ), f"Production staticfiles backend is {backend}; static URLs would not be hashed."
+
+
 def test_static_root_is_not_a_static_source():
     """STATIC_ROOT must not be reachable through STATICFILES_DIRS."""
     static_root = Path(settings.STATIC_ROOT).resolve()
