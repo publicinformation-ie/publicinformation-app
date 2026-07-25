@@ -151,7 +151,11 @@ def make_handler(conn, config, mailer):
                 self._respond(404, {"status": "not_found"})
                 return
 
-            length = int(self.headers.get("Content-Length") or 0)
+            try:
+                length = int(self.headers.get("Content-Length") or 0)
+            except (TypeError, ValueError):
+                self._respond(400, {"status": "bad_request"})
+                return
             if length > 25 * 1024 * 1024:
                 self._respond(413, {"status": "too_large"})
                 return
