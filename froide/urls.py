@@ -107,6 +107,7 @@ froide_urlpatterns += [
     # Translators: URL part
     path("", include("froide.foirequest.urls")),
     path("api/emailconnect-webhook/", include("froide.emailconnect_adapter.urls")),
+    path("practice/", include("froide.practice.urls")),
 ]
 
 if len(settings.LANGUAGES) > 1:

@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}
+    {% trans "You have used your practice requests" %}
+{% endblock %}
+{% block body %}
+    <div class="container my-5">
+        <div class="row justify-content-center">
+            <div class="col-md-8">
+                <h1>{% trans "You have used your practice requests" %}</h1>
+                <p class="lead">
+                    {% blocktrans %}You have sent all {{ limit }} of your practice requests.
+        Practice requests exist so you can learn how the site works before
+        contacting a real public body — and you have.{% endblocktrans %}
+                </p>
+                <p>
+                    {% trans "You can review the replies you received on your practice requests at any time, and you are ready to make a real request." %}
+                </p>
+                <p class="mt-4">
+                    <a class="btn btn-primary" href="{% url 'foirequest-make_request' %}">{% trans "Make a real request" %}</a>
+                    <a class="btn btn-link" href="{% url 'account-requests' %}">{% trans "See my requests" %}</a>
+                </p>
+            </div>
+        </div>
+    </div>
+{% endblock %}
