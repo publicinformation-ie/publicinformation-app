@@ -9,6 +9,12 @@ const outputDir = resolve(__dirname, 'build')
 // https://vitejs.dev/config/
 export default defineConfig({
   base: '/static/',
+  // Vite's default publicDir is "<root>/public", which is also Django's
+  // STATIC_ROOT. Leaving it enabled copies collectstatic's own output into
+  // the build directory, which is the first STATICFILES_DIRS entry and so
+  // shadows froide/static/ -- pinning every static file to its first-ever
+  // collected version. There are no Vite public assets in this project.
+  publicDir: false,
   resolve: {
     alias: {
       '~froide': resolve(__dirname)
