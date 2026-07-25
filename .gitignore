@@ -6,6 +6,7 @@
 local_*.py
 data/
 files/
+seed-data/
 froide/tests/testdata/*/
 .coverage*
 */_build/
