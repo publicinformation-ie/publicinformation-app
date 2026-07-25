@@ -1,0 +1,228 @@
+# Upstream alignment design
+
+**Status:** approved, not yet implemented
+**Date:** 2026-07-25
+**Scope:** how this fork stays aligned with [okfde/froide](https://github.com/okfde/froide)
+
+## Problem
+
+This repo is a fork of Froide, cloned via Codeberg, with no direct link to the
+upstream GitHub repository. Two capabilities are missing:
+
+1. **Receiving upstream commits** — there is no `upstream` remote, so upstream
+   fixes and security patches cannot be pulled in.
+2. **Submitting fixes upstream** — Irish work has produced at least one genuine
+   upstream bugfix, with no route to contribute it back.
+
+### Current state
+
+- Full upstream ancestry is present. The repo has two root commits: `8e12b3d80`
+  (this project, 2026-07-15) and `b5d92c27f` (Froide, 2011). Commit `7f4c832ff`
+  merged Froide's history in. Git can therefore compute a merge base, so merge,
+  rebase and cherry-pick against upstream all work.
+- Fork point is `248571bd6` (2026-07-14). Upstream `main` was `6e855bdd1` at the
+  time of writing — roughly ten days of drift.
+- Divergence in `froide/` and `frontend/`: 46 files added, 12 deleted, 54
+  modified. The modified files split into two populations:
+
+  | Type | Approx. count | Upstreamable | Conflict risk |
+  |---|---|---|---|
+  | Theming and branding (templates, SCSS, logos) | ~40 | No | High |
+  | Behaviour (`account/forms.py`, `helper/spam.py`, `helper/date_utils.py`, `foirequest/smtp.py`, `foirequest/foi_mail.py`, `problem/*`) | ~14 | Some | Medium |
+
+## Constraints
+
+- **EU sovereignty.** `docs/Goal.md:7` requires that no US-owned or US-hosted
+  service be used. Codeberg remains origin and remains the deploy source.
+  GitHub is used only to *fetch public upstream code* and to *push public PR
+  branches* — okfde accepts contributions only there, so this contact is
+  unavoidable. GitHub must not enter the production deploy path.
+- **No history rewriting.** `main` is published to Codeberg and is the source
+  Ansible deploys from (`infra/ansible/roles/froide/tasks/main.yml:138`, via
+  `froide_git_repo`). Upstream must therefore be integrated by **merge**, never
+  rebase.
+- **Solo, part-time maintainer.** Prefer a small amount of work now over a
+  correct-but-unfinished restructuring.
+
+## Goals
+
+**In scope**
+
+- Ability to fetch and merge upstream changes on a repeatable, documented basis.
+- One real upstream sync performed while drift is still small.
+- A commit convention that keeps future contributions cherry-pickable.
+- Optional GitHub mirror for off-site backup and public visibility.
+
+**Out of scope for now** (see *Deferred decisions*)
+
+- Theme isolation into a dedicated Django app.
+- The upstreamable-fix audit and first PR.
+
+## Design
+
+### 1. Remotes
+
+| Name | URL | Role |
+|---|---|---|
+| `origin` | `codeberg.org/publicinformation-ie/froide` | Source of truth. Unchanged. Prod deploys from here. |
+| `upstream` | `github.com/okfde/froide` | Fetch only. |
+
+`upstream` is configured push-disabled so an accidental push cannot fire:
+
+```bash
+git remote add upstream https://github.com/okfde/froide.git
+git remote set-url --push upstream no_push
+```
+
+### 2. Sync workflow
+
+Documented as a runbook in `docs/UPSTREAM_SYNC.md`:
+
+```bash
+git fetch upstream
+git switch -c sync/upstream-$(date +%F) main
+git merge upstream/main            # resolve conflicts here, never on main
+make test                          # ruff + pytest
+pnpm run build                     # catches SCSS and manifest breakage
+python manage.py migrate --check   # flags new upstream migrations
+git switch main
+git merge --no-ff sync/upstream-YYYY-MM-DD
+```
+
+Two rules the runbook states explicitly, because both fail silently:
+
+- **Never resolve a conflict with a blanket `--ours`.** Discarding upstream's
+  side hides the change rather than rejecting it, and the same conflict then
+  recurs on every later sync.
+- **New upstream migrations are the real risk, not templates.** Run
+  `migrate --check` before merging to `main`; production applies migrations on
+  deploy.
+
+**Cadence:** monthly, and ad hoc before starting significant feature work — it
+is cheaper to absorb upstream before building on top of it than afterwards.
+
+### 3. Commit hygiene
+
+From now on, a change that is a **generic Froide fix** is committed separately
+from Ireland-specific work, even when both are made in the same session.
+
+This is the one rule with a genuinely irreversible cost. Setting up a GitHub
+fork later takes minutes; un-mixing a commit that contains both a generic
+bugfix and Irish theming means hand-re-authoring the fix against a clean
+upstream base.
+
+Where practical, prefix such commits `fix(upstream):` so they are greppable when
+the contribution backlog is compiled.
+
+### 4. Mirror (optional)
+
+A Codeberg push mirror to a **plain** GitHub repository
+(`github.com/<user>/publicinformation-app`) for off-site backup and public
+visibility.
+
+The mirror target must **not** be a fork of `okfde/froide`. A push mirror
+overwrites all refs on its target, so pointing it at the fork would churn or
+clobber hand-pushed PR branches. Keeping the two repositories separate removes
+the collision entirely.
+
+The mirror is independent of everything else here and can be added or dropped at
+any time at identical cost.
+
+## Deferred decisions
+
+Both are deliberately deferred, each with a stated trigger.
+
+### Theme isolation
+
+**Deferred.** The ~40 themed files (templates, SCSS, logos) are permanent
+conflict generators: upstream edits them, this fork edits them, and the two can
+never converge.
+
+The intended eventual design, recorded here so the option stays open:
+
+- **Templates** — a `froide/publicinformation_theme/` app holding the modified
+  HTML at its original relative paths, registered as the **first** entry in
+  `TEMPLATES["DIRS"]` in `froide/settings.py`. Note that adding it merely as an
+  installed app would not work: `froide/settings.py:249` sets `DIRS` to
+  `PROJECT_ROOT / "templates"`, and `filesystem.Loader` runs before
+  `app_directories.Loader`, so `froide/templates/base.html` would still win.
+  Static branding moves to the theme app's `static/`, which
+  `AppDirectoriesFinder` already covers.
+- **SCSS** — Sass resolves imports lexically and has no app-registry
+  equivalent, so theming here can be *reduced* but not isolated. Irish values
+  move to `_pi-variables.scss`, imported from `main.scss` before
+  `@import 'variables'` (Bootstrap's `!default` means first assignment wins);
+  component overrides move to `components/_pi-overrides.scss`, imported last so
+  the cascade applies them. `main.scss` retains a two-line diff and the upstream
+  component files return to pristine.
+- Files such as `request-status.scss` and `maps.scss` appear to be rewrites
+  rather than additive overrides. Those need per-file triage and some may
+  legitimately stay forked.
+
+**Trigger:** decide after the first real sync (phase 2), based on what actually
+conflicted rather than on estimate. If theming conflicts are trivial, defer
+again; if they are painful or risk dropping upstream changes, schedule the work.
+
+### Upstreamable-fix audit and first PR
+
+**Deferred.** When there is a fix worth sending, add the fork and use it:
+
+```bash
+# one-off: fork okfde/froide on GitHub
+git remote add fork git@github.com:<user>/froide.git
+
+# per contribution
+git fetch upstream
+git switch -c fix/<topic> upstream/main   # NOT off main
+git cherry-pick <sha>
+git push fork fix/<topic>
+gh pr create --repo okfde/froide --base main --head <user>:fix/<topic>
+```
+
+PR branches must be cut from `upstream/main`. A GitHub PR diff is computed
+against the merge base with `okfde/froide:main`, so a branch cut from this
+fork's `main` would carry every Irish commit and be unmergeable.
+
+Upstream will also expect a test demonstrating the bug, and a diff free of
+Ireland-specific coupling.
+
+Known candidate: the missing `super()` call in `ExplicitRegistrationMixin.clean()`
+(`froide/account/forms.py`), fixed in `8795ba128` — a genuine upstream defect.
+
+Two caveats to note when the fork is created. A GitHub fork shares object
+storage with the upstream network, so anything pushed to it remains retrievable
+via `okfde/froide` permanently, even after branch deletion. Only clean,
+purpose-built PR branches should be pushed there. Separately, this repo carries
+upstream's `.github/workflows/`, which is currently inert on Codeberg.
+
+**Trigger:** the first time a fix is identified as generically useful. At that
+point, compile the backlog of the ~14 behaviour-modified files into
+`docs/UPSTREAM_CONTRIBUTIONS.md`, classifying each as upstream bugfix,
+Ireland-specific, or generic-but-opinionated.
+
+## Implementation phases
+
+| Phase | Work | Done when |
+|---|---|---|
+| **1** | Add `upstream` remote (push-disabled); write `docs/UPSTREAM_SYNC.md`; adopt commit-hygiene rule; optionally configure the mirror | `git fetch upstream` succeeds; runbook committed |
+| **2** | Perform the first real sync against `upstream/main` | Merged to `main`, `make test` green, `pnpm run build` clean, `migrate --check` clean |
+| **3** | Review what phase 2 conflicted on; record the theme-isolation decision | Decision appended to this document |
+
+Phase 2 is the phase that validates the design. Phase 1 alone delivers no
+verified capability.
+
+## Risks
+
+- **Conflict volume is estimated, not measured.** Phase 2 may surface more
+  theming conflict than expected. Mitigation: the sync happens on a branch and
+  can be abandoned without touching `main` or production.
+- **Upstream migrations may require data or config work** beyond a clean merge.
+  Mitigation: `migrate --check` gates the merge to `main`.
+- **Deferral compounds.** Drift is ~10 days now; theming conflicts recur on
+  every sync until isolated. Mitigation: phase 3 forces an explicit decision
+  rather than allowing silent deferral.
+
+## Notes
+
+This document lives in `docs/` rather than `docs/superpowers/specs/` because the
+latter is gitignored (`.gitignore:34`), and this design needs to be tracked.

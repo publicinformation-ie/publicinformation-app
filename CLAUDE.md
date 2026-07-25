@@ -10,6 +10,12 @@ Read `docs/Goal.md` for the project's objective/constraints (EU-sovereign only, 
 
 Planning history (specs, phase plans, decisions, spike results) lives in `docs/superpowers/` — check `docs/superpowers/decisions/` and `docs/superpowers/plans/` for *why* something was built a certain way before assuming it's a bug.
 
+### Commit hygiene: keep generic Froide fixes separate
+
+A change that is a **generic Froide fix** (one that would apply to any Froide instance, not just the Irish one) is committed **separately** from Ireland-specific work, even when both are made in the same session. Prefix such commits `fix(upstream):` so they are greppable when a contribution backlog is compiled.
+
+This is the one rule here with an irreversible cost: un-mixing a commit that contains both a generic bugfix and Irish theming means hand-re-authoring the fix against a clean upstream base. An `upstream` remote (fetch-only) tracks `okfde/froide`; see `docs/UPSTREAM_SYNC.md` for the sync runbook and `docs/UPSTREAM_ALIGNMENT.md` for why it is set up this way.
+
 ## Commands
 
 ```bash
