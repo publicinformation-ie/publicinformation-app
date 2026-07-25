@@ -82,6 +82,7 @@ def test_exclude_practice_requests_drops_requests_to_the_practice_body(
         public_body=practice_body,
         public=False,
         site_id=1,
+        secret_address="practice-one-secret",
     )
     FoiRequest.objects.create(
         title="Real one",
@@ -90,6 +91,7 @@ def test_exclude_practice_requests_drops_requests_to_the_practice_body(
         public_body=real_body,
         public=True,
         site_id=1,
+        secret_address="real-one-secret",
     )
     titles = set(
         exclude_practice_requests(FoiRequest.objects.all()).values_list(
