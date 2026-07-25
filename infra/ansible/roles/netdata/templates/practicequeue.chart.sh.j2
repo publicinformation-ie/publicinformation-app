@@ -1,0 +1,56 @@
+# netdata charts.d module: practice-responder reply queue depth.
+#
+# The dangerous failure mode for the practice loop is silent: the
+# acknowledgement lands, the decision letter never does, and the user
+# concludes the platform is broken. "overdue" is the dimension that
+# matters - a pending row whose send_after passed more than 10 minutes
+# ago means the ticker is stuck or TEM is rejecting sends.
+#
+# Because this is a genuine mail round-trip, a stuck queue is also a real
+# signal about the production mail pipeline, not merely about onboarding.
+
+practicequeue_url="${practicequeue_url:-http://127.0.0.1:8090/healthz}"
+
+practicequeue_get() {
+    curl -sf --max-time 5 "$practicequeue_url" 2>/dev/null
+}
+
+practicequeue_field() {
+    # No jq dependency on the host: pull the integer out with sed.
+    echo "$1" | sed -n "s/.*\"$2\"[[:space:]]*:[[:space:]]*\([0-9]\+\).*/\1/p"
+}
+
+practicequeue_check() {
+    if ! command -v curl >/dev/null 2>&1; then
+        error "curl not found"
+        return 1
+    fi
+    if [ -z "$(practicequeue_get)" ]; then
+        error "cannot reach practice-responder at $practicequeue_url"
+        return 1
+    fi
+    return 0
+}
+
+practicequeue_create() {
+    echo "CHART practice.queue_depth '' 'Practice responder reply queue' 'replies' queues practice.queue_depth line 90100 $practicequeue_update_every"
+    echo "DIMENSION pending pending absolute 1 1"
+    echo "DIMENSION overdue overdue absolute 1 1"
+    return 0
+}
+
+practicequeue_update() {
+    local microseconds="$1"
+    local body pending overdue
+    body="$(practicequeue_get)"
+    pending="$(practicequeue_field "$body" pending)"
+    overdue="$(practicequeue_field "$body" overdue)"
+    case "$pending" in ''|*[!0-9]*) pending=0 ;; esac
+    case "$overdue" in ''|*[!0-9]*) overdue=0 ;; esac
+
+    echo "BEGIN practice.queue_depth $microseconds"
+    echo "SET pending = $pending"
+    echo "SET overdue = $overdue"
+    echo "END"
+    return 0
+}

@@ -1,0 +1,15 @@
+# Any reply overdue by more than 10 minutes means a user has an
+# acknowledgement with no decision behind it. That is the exact silent
+# failure this alarm exists for, so warn on one and crit on two - the
+# thresholds are deliberately tight, unlike the Celery ones.
+ alarm: practice_queue_overdue
+    on: practice.queue_depth
+lookup: max -1m unaligned of overdue
+ units: replies
+ every: 30s
+  warn: $this >= 1
+  crit: $this >= 2
+ delay: down 15m multiplier 1.5 max 1h
+summary: Practice responder has an overdue decision letter
+   info: A practice request was acknowledged but its decision letter is more than 10 minutes late
+    to: sysadmin

@@ -131,3 +131,41 @@
     group: netdata
     mode: "0640"
   notify: restart netdata
+
+- name: Deploy practicequeue charts.d module
+  # Same path rule as queuedepth above: module scripts (X.chart.sh) live in
+  # charts.d.plugin's own stock directory under /usr/lib/netdata/charts.d/,
+  # never /etc/netdata/charts.d/, which is only for the X.conf overrides.
+  ansible.builtin.template:
+    src: practicequeue.chart.sh.j2
+    dest: /usr/lib/netdata/charts.d/practicequeue.chart.sh
+    owner: root
+    group: root
+    mode: "0644"
+  notify: restart netdata
+
+- name: Deploy practicequeue charts.d module config
+  ansible.builtin.template:
+    src: practicequeue.conf.j2
+    dest: /etc/netdata/charts.d/practicequeue.conf
+    owner: root
+    group: netdata
+    mode: "0640"
+  notify: restart netdata
+
+- name: Enable the practicequeue charts.d module
+  ansible.builtin.lineinfile:
+    path: /etc/netdata/charts.d.conf
+    regexp: '^\s*#?\s*practicequeue='
+    line: 'practicequeue="yes"'
+    create: true
+  notify: restart netdata
+
+- name: Deploy practice queue health alarm
+  ansible.builtin.template:
+    src: health-practicequeue.conf.j2
+    dest: /etc/netdata/health.d/practicequeue.conf
+    owner: root
+    group: netdata
+    mode: "0640"
+  notify: restart netdata
