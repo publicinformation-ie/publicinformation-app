@@ -8,6 +8,7 @@ from froide.helper.search import (
     get_search_quote_analyzer,
     get_text_analyzer,
 )
+from froide.practice.predicates import is_practice_body
 
 from .models import PublicBody
 
@@ -56,7 +57,11 @@ class PublicBodyDocument(Document):
         )
 
     def should_index_object(self, obj: PublicBody) -> bool:
-        return obj.confirmed
+        # Ireland-specific: the practice/simulation body must never reach
+        # any human-facing listing. The directory, the search page and the
+        # request wizard's body picker are all BaseSearchView instances
+        # over this document, so excluding it here covers all three.
+        return obj.confirmed and not is_practice_body(obj)
 
     def prepare_content(self, obj):
         content = [
