@@ -1,0 +1,42 @@
+"""Predicates for keeping the practice public body out of public surfaces.
+
+Imported by three upstream Froide modules (``publicbody/documents.py``,
+``publicbody/views.py``, ``publicbody/api_views.py``) and by
+``foirequest/models/request.py``. Model imports are therefore deliberately
+lazy - a module-level ``from froide.publicbody.models import PublicBody``
+here would run during app loading in those importers and risk an
+AppRegistryNotReady error.
+"""
+
+from .constants import PRACTICE_BODY_SLUG, PRACTICE_MARKER_KEY
+
+
+def is_practice_body(publicbody) -> bool:
+    """True if this PublicBody is the practice/simulation authority."""
+    if publicbody is None:
+        return False
+    return bool((publicbody.extra_data or {}).get(PRACTICE_MARKER_KEY))
+
+
+def exclude_practice_bodies(queryset):
+    """Drop practice bodies from a PublicBody queryset."""
+    return queryset.exclude(extra_data__contains={PRACTICE_MARKER_KEY: True})
+
+
+def exclude_practice_requests(queryset):
+    """Drop requests addressed to a practice body from a FoiRequest queryset."""
+    return queryset.exclude(
+        public_body__extra_data__contains={PRACTICE_MARKER_KEY: True}
+    )
+
+
+def get_practice_body():
+    """The seeded practice body, or None if seed_practice_body has not run.
+
+    Uses the base manager rather than PublicBody.objects so that a future
+    manager-level exclusion cannot make the practice body unreachable to
+    the code that legitimately needs it.
+    """
+    from froide.publicbody.models import PublicBody
+
+    return PublicBody._base_manager.filter(slug=PRACTICE_BODY_SLUG).first()

@@ -79,6 +79,7 @@ class Base(Configuration):
             "froide.searchalert",
             "froide.upload",
             "froide.emailconnect_adapter",
+            "froide.practice",
             # Semi-external
             "filingcabinet",  # Later in template chain than froide.document
             # API
