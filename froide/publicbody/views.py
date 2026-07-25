@@ -18,6 +18,7 @@ from froide.foirequest.models import FoiRequest
 from froide.helper.auth import can_moderate_object
 from froide.helper.cache import cache_anonymous_page
 from froide.helper.search.views import BaseSearchView
+from froide.practice.predicates import exclude_practice_bodies
 
 from .documents import PublicBodyDocument
 from .filters import PublicBodyFilterSet
@@ -78,7 +79,9 @@ def show_jurisdiction(request, slug):
     jurisdiction = get_object_or_404(Jurisdiction, slug=slug, hidden=False)
     context = {
         "object": jurisdiction,
-        "pb_count": PublicBody.objects.filter(jurisdiction=jurisdiction).count(),
+        "pb_count": exclude_practice_bodies(
+            PublicBody.objects.filter(jurisdiction=jurisdiction)
+        ).count(),
         "laws": FoiLaw.objects.filter(meta=False, jurisdiction=jurisdiction).order_by(
             "-priority"
         ),
@@ -174,7 +177,9 @@ class PublicBodySitemap(Sitemap):
     priority = 0.6
 
     def items(self):
-        return PublicBody.objects.all()
+        # Ireland-specific: never hand the practice/simulation body to a
+        # search engine crawler.
+        return exclude_practice_bodies(PublicBody.objects.all())
 
     def lastmod(self, obj):
         return obj.updated_at

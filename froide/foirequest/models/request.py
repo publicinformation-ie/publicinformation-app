@@ -25,6 +25,7 @@ from froide.helper.email_utils import make_address
 from froide.helper.language import get_default_language, get_language_choices
 from froide.helper.text_diff import CONTENT_CACHE_THRESHOLD, get_differences
 from froide.helper.text_utils import redact_plaintext
+from froide.practice.predicates import exclude_practice_requests
 from froide.publicbody.models import FoiLaw, Jurisdiction, PublicBody
 from froide.team.models import Team
 
@@ -82,7 +83,12 @@ class FoiRequestManager(CurrentSiteManager):
         )
 
     def get_throttle_filter(self, qs, user, extra_filters=None):
-        qs = qs.filter(user=user)
+        # Ireland-specific: practice requests are a learning tool, so they
+        # must not consume the user's real request allowance. Excluding
+        # them here (rather than in the view) is what makes the /practice/
+        # entry point exempt, since MakeRequestView.post() calls
+        # check_throttle unconditionally.
+        qs = exclude_practice_requests(qs.filter(user=user))
         return qs, "created_at"
 
     def delete_private_requests(self, user):

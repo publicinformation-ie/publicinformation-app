@@ -1,10 +1,13 @@
 from django.core.management import call_command
+from django.urls import reverse
 
 import pytest
 
+from froide.foirequest.models import FoiRequest
 from froide.practice.predicates import get_practice_body
 from froide.publicbody.documents import PublicBodyDocument
 from froide.publicbody.models import Jurisdiction, PublicBody
+from froide.publicbody.views import PublicBodySitemap
 
 
 @pytest.fixture
@@ -38,3 +41,67 @@ def test_real_confirmed_body_is_still_indexed(seeded, real_body):
 def test_unconfirmed_real_body_is_still_not_indexed(seeded, real_body):
     real_body.confirmed = False
     assert PublicBodyDocument().should_index_object(real_body) is False
+
+
+def test_homepage_body_count_excludes_the_practice_body(seeded, real_body, client):
+    response = client.get(reverse("index"))
+    assert response.context["pbcount"] == 1
+
+
+def test_jurisdiction_body_count_excludes_the_practice_body(seeded, real_body, client):
+    response = client.get(
+        reverse("publicbody-show_jurisdiction", kwargs={"slug": "ireland"})
+    )
+    assert response.context["pb_count"] == 1
+
+
+def test_sitemap_excludes_the_practice_body(seeded, real_body):
+    slugs = {pb.slug for pb in PublicBodySitemap().items()}
+    assert seeded.slug not in slugs
+    assert real_body.slug in slugs
+
+
+def test_api_list_excludes_the_practice_body(seeded, real_body, client):
+    response = client.get(reverse("api:publicbody-list"))
+    assert response.status_code == 200
+    slugs = {obj["slug"] for obj in response.json()["objects"]}
+    assert seeded.slug not in slugs
+    assert real_body.slug in slugs
+
+
+def test_api_detail_for_the_practice_body_is_404(seeded, client):
+    response = client.get(reverse("api:publicbody-detail", kwargs={"pk": seeded.pk}))
+    assert response.status_code == 404
+
+
+def test_practice_requests_do_not_count_against_the_throttle(
+    seeded, real_body, django_user_model
+):
+    user = django_user_model.objects.create_user(
+        username="learner", email="learner@example.invalid", password="x"
+    )
+    for i in range(3):
+        FoiRequest.objects.create(
+            title=f"Practice {i}",
+            slug=f"practice-{i}",
+            secret_address=f"practice-{i}@example.invalid",
+            user=user,
+            public_body=seeded,
+            public=False,
+            site_id=1,
+        )
+    FoiRequest.objects.create(
+        title="Real one",
+        slug="real-one",
+        secret_address="real-one@example.invalid",
+        user=user,
+        public_body=real_body,
+        public=True,
+        site_id=1,
+    )
+
+    qs, date_param = FoiRequest.objects.get_throttle_filter(
+        FoiRequest.objects.all(), user
+    )
+    assert qs.count() == 1
+    assert date_param == "created_at"

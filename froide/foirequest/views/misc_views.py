@@ -5,6 +5,7 @@ from django.shortcuts import render
 
 from froide.frontpage.models import FeaturedRequest
 from froide.helper.cache import cache_anonymous_page
+from froide.practice.predicates import exclude_practice_bodies
 from froide.publicbody.models import PublicBody
 
 from ..decorators import allow_read_foirequest_authenticated
@@ -24,7 +25,9 @@ def index(request):
             "featured": featured,
             "recent_foi_requests": recent_foi_requests,
             "foicount": FoiRequest.objects.get_send_foi_requests().count(),
-            "pbcount": PublicBody.objects.get_list().count(),
+            # Ireland-specific: the practice/simulation body is not a real
+            # authority and must not inflate the headline body count.
+            "pbcount": exclude_practice_bodies(PublicBody.objects.get_list()).count(),
         },
     )
 

@@ -14,6 +14,7 @@ from froide.helper.api_utils import (
 )
 from froide.helper.search import SearchQuerySetWrapper
 from froide.helper.search.api_views import ESQueryMixin
+from froide.practice.predicates import exclude_practice_bodies
 from froide.publicbody.filters import PublicBodyAPIFilterSet
 
 from .documents import PublicBodyDocument
@@ -279,7 +280,10 @@ class PublicBodyViewSet(
             return PublicBodyListSerializer
 
     def get_queryset(self):
-        return self.optimize_query(PublicBody.objects.all())
+        # Ireland-specific: the practice/simulation body is excluded from
+        # both list and detail, so the API never advertises it as a real
+        # requestable authority.
+        return self.optimize_query(exclude_practice_bodies(PublicBody.objects.all()))
 
     def optimize_query(self, qs):
         return qs.select_related(
