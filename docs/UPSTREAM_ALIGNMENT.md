@@ -1,6 +1,6 @@
 # Upstream alignment design
 
-**Status:** approved, not yet implemented
+**Status:** implemented (phases 1–3), 2026-07-25
 **Date:** 2026-07-25
 **Scope:** how this fork stays aligned with [okfde/froide](https://github.com/okfde/froide)
 
@@ -162,6 +162,92 @@ The intended eventual design, recorded here so the option stays open:
 **Trigger:** decide after the first real sync (phase 2), based on what actually
 conflicted rather than on estimate. If theming conflicts are trivial, defer
 again; if they are painful or risk dropping upstream changes, schedule the work.
+
+#### Phase 3 outcome (2026-07-25)
+
+**Drift absorbed**
+
+| Fact | Measured |
+|---|---|
+| Upstream `main` | `6e855bdd1` (verified via `git ls-remote`, matching `git rev-parse upstream/main`) |
+| Fork point | `248571bd6` |
+| Upstream commits absorbed | 5 |
+| Files changed upstream | 5, all `frontend/javascript/components/**/*.vue` |
+| New upstream migrations | none |
+| Dependency/lockfile changes | none |
+| Files touched by both sides | 0 |
+| `git merge-tree --write-tree main upstream/main` | exit 0 — clean merge, confirmed by the real merge |
+
+The five commits: `6e855bdd1` limit selected public bodies listed ·
+`49aeca7d9` typo · `b151eaf5c` fix public-body links · `a45302551` add info
+links · `eed0722a9` post-upload button positioning.
+
+Merged to `main` as `20f18bd9f` (`--no-ff`), via branch
+`sync/upstream-2026-07-25`. Not pushed to `origin` — deliberately left for
+review, since `origin/main` is the production deploy source.
+
+**Gate results**
+
+- `ruff check` — clean.
+- `python manage.py migrate --check` — clean, no new migrations.
+- `pnpm run build` — succeeds, `build/manifest.json` regenerated.
+- `pytest` — **not green, but unchanged by the merge.** Pre-merge `main` and
+  the merged branch produce a byte-identical failing-test set: 427 passed,
+  59 failed, 1 error, 1 skipped on both, with zero regressions and zero fixes
+  when the failing test-name sets are diffed. The failures are environmental
+  in this local dev setup — 57 are `socket.gaierror` (DNS blocked to the
+  sandboxed test process) and 5 are Playwright live tests. The stated gate
+  "pytest green" is therefore unmeetable locally and was replaced by the
+  stronger equivalent: *no change in the failing set across the merge*.
+
+**The hypothesis was not tested — this is the important part**
+
+The Theme isolation hypothesis is that the ~40 themed files (templates, SCSS,
+logos) are permanent conflict generators. This sync did **not** test it.
+Upstream touched only `.vue` files; this fork's frontend divergence is
+entirely SCSS and status-icon SVGs. Git found zero overlap because there was
+zero overlap to find. **A clean merge here is not evidence that theme
+isolation is unnecessary.**
+
+Consequently: **defer again, but re-arm the trigger.** The decision point is
+no longer "after the first sync" generically — it is after the first sync that
+actually conflicts in `frontend/styles/` or `froide/templates/`.
+
+**Visual verification findings**
+
+Walked the request-creation flow against the running dev stack.
+
+1. **`pb-truncated-list.vue` needs no Irish styling.** The plan anticipated a
+   brand-new component with no styling written for it. It is in fact a
+   *renderless* component — its template contains only `<slot>` elements, so
+   it emits no markup of its own beyond a plain-text fallback. All markup
+   comes from the parent's slot content. There is nothing for SCSS to target.
+   Confirmed rendering live inside `request-form.vue`.
+
+2. **Public body names now render as links, correctly themed.** The real
+   visible change is that names became `<a>` elements. Verified live: colour
+   `rgb(0, 114, 59)` — the Irish theme green, not raw-Bootstrap blue — and the
+   target (`/entity/1/test-department-a/`) resolves 200, confirming
+   `b151eaf5c`'s link fix works against this fork's URLs.
+
+3. **`post-upload.vue` cannot collide with our SCSS.** Its change removes a
+   scoped `min-height: 48rem` at the `xl` breakpoint and adds Bootstrap's
+   `mb-3`. Both live in the component's own scoped style block or Bootstrap
+   utilities; this fork's SCSS contains no `.step-container` rule, so there is
+   no interaction.
+
+**Not verified — carried forward as open items**
+
+- The **truncation path** (more than 5 public bodies) and
+  `review-publicbody.vue`'s **multi-body path** (threshold 20, and gated on
+  the `create_batch` permission) were not exercised. The local dev database
+  holds only 4 public bodies, and the multi-body route requires a
+  superuser/batch-permitted login.
+- Pre-existing, **not caused by this merge**: the public body chooser reports
+  "N public bodies found" but renders no result items. Confirmed identical on
+  pre-merge `main` by switching branches and re-running the same search, so it
+  is a separate local-environment or search-payload bug worth its own
+  investigation.
 
 ### Upstreamable-fix audit and first PR
 
