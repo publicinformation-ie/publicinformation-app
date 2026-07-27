@@ -1,3 +1,4 @@
+from django.core.cache import cache
 from django.core.management import call_command
 from django.urls import reverse
 
@@ -44,11 +45,48 @@ def test_unconfirmed_real_body_is_still_not_indexed(seeded, real_body):
 
 
 def test_homepage_body_count_excludes_the_practice_body(seeded, real_body, client):
+    # index is @cache_anonymous_page'd; clear so an earlier test's hit
+    # doesn't serve a stale response here.
+    cache.clear()
     response = client.get(reverse("index"))
     assert response.context["pbcount"] == 1
 
 
+def test_homepage_foi_count_excludes_practice_requests(
+    seeded, real_body, django_user_model, client
+):
+    user = django_user_model.objects.create_user(
+        username="learner2", email="learner2@example.invalid", password="x"
+    )
+    FoiRequest.objects.create(
+        title="Practice run",
+        slug="practice-run",
+        secret_address="practice-run@example.invalid",
+        user=user,
+        public_body=seeded,
+        public=False,
+        visibility=FoiRequest.VISIBILITY.VISIBLE_TO_REQUESTER,
+        site_id=1,
+    )
+    FoiRequest.objects.create(
+        title="Real request",
+        slug="real-request",
+        secret_address="real-request@example.invalid",
+        user=user,
+        public_body=real_body,
+        public=True,
+        visibility=FoiRequest.VISIBILITY.VISIBLE_TO_PUBLIC,
+        site_id=1,
+    )
+    cache.clear()
+    response = client.get(reverse("index"))
+    assert response.context["foicount"] == 1
+
+
 def test_jurisdiction_body_count_excludes_the_practice_body(seeded, real_body, client):
+    # show_jurisdiction is @cache_anonymous_page'd too; same cache-poisoning
+    # risk as the homepage test above.
+    cache.clear()
     response = client.get(
         reverse("publicbody-show_jurisdiction", kwargs={"slug": "ireland"})
     )

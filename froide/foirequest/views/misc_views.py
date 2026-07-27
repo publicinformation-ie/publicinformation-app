@@ -5,7 +5,10 @@ from django.shortcuts import render
 
 from froide.frontpage.models import FeaturedRequest
 from froide.helper.cache import cache_anonymous_page
-from froide.practice.predicates import exclude_practice_bodies
+from froide.practice.predicates import (
+    exclude_practice_bodies,
+    exclude_practice_requests,
+)
 from froide.publicbody.models import PublicBody
 
 from ..decorators import allow_read_foirequest_authenticated
@@ -24,9 +27,11 @@ def index(request):
         {
             "featured": featured,
             "recent_foi_requests": recent_foi_requests,
-            "foicount": FoiRequest.objects.get_send_foi_requests().count(),
-            # Ireland-specific: the practice/simulation body is not a real
-            # authority and must not inflate the headline body count.
+            # Ireland-specific: practice/simulation requests and the practice
+            # body are not real activity and must not inflate the headline counts.
+            "foicount": exclude_practice_requests(
+                FoiRequest.objects.get_send_foi_requests()
+            ).count(),
             "pbcount": exclude_practice_bodies(PublicBody.objects.get_list()).count(),
         },
     )
