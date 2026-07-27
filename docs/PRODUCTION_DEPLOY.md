@@ -44,10 +44,9 @@ cd infra/ansible
 ansible-playbook --vault-id default@.vault_pass playbook.yml --tags seed-public-bodies
 ```
 
-There is currently no automated backup timer or restore-drill tooling
-deployed (Phase P.C Tasks 1-2 were never started — see Go-live checklist
-below). Once that lands, this section should gain the backup-status/restic
-commands from the phaseP-c plan.
+Nightly backups (Postgres + media, Restic to Hetzner Storage Box) and a
+verified restore drill are deployed — see `docs/BACKUP_RESTORE.md` for the
+restore procedure and drill record.
 
 ## Outbound FOI mail: the sandbox gate
 
@@ -122,10 +121,9 @@ sent).
       `document`, `convert`, `convert_office` were routed-to but never
       subscribed). Thresholds are a starting guess — revisit after a week
       of real traffic.
-- [ ] Phase P.C backups (restic to Hetzner Storage Box) + restore drill —
-      **not done.** This is a known, accepted gap: the decision was made to
-      flip the real-body-sending gate without backups in place first,
-      accepting that risk rather than gating go-live on it.
+- [x] Phase P.C backups (restic to Hetzner Storage Box) + restore drill —
+      done. See `docs/BACKUP_RESTORE.md` for the restore procedure and the
+      dated drill record proving it works.
 - [ ] `FOI_REAL_BODY_SENDING_ENABLED` flipped to `true` in `env.j2` — **the
       single go/no-go gate for real outbound mail.** Still `false` as of
       this writing. Get fresh explicit confirmation before flipping, even
