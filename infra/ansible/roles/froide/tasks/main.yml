@@ -165,7 +165,11 @@
 
 # Must run after the checkout above — practice-responder's build context is
 # {{ data_dir }}/froide/app/practice-responder, which doesn't exist until
-# then. state: present rebuilds the image when the checked-out source changes.
+# then. build: always is required: the default `policy` only builds when
+# the image doesn't exist yet, so a code-only change (no compose file diff)
+# would otherwise silently keep running the stale image forever (caught
+# live during Task 11's prod deploy — a fix landed but the container kept
+# running the pre-fix build for a full redeploy cycle).
 - name: Start practice-responder
   community.docker.docker_compose_v2:
     project_src: "{{ data_dir }}/froide"
@@ -173,6 +177,7 @@
       - compose-prod.yaml
     services:
       - practice-responder
+    build: always
     state: present
 
 - name: Sync Python dependencies
