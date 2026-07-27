@@ -779,6 +779,11 @@ export default {
       })
     },
     reloadCurrentPage() {
+      // Resize events (e.g. from layout reflow) can fire before the PDF
+      // document has finished its initial async load, when this.doc is
+      // still null. Skip the reload in that case; loadPage(1) will run
+      // once loading completes and will use up-to-date sizing anyway.
+      if (!this.doc) return
       this.loadPage(this.currentPage)
     },
     goNext() {
