@@ -21,18 +21,25 @@ def is_practice_recipient(recipient_email: str) -> bool:
     return recipient_email.strip().lower() == PRACTICE_BODY_EMAIL.lower()
 
 
-def forward_to_practice_responder(mail_bytes: bytes) -> bool:
-    """POST the raw mail to the responder. Returns True on a 2xx response.
+def forward_to_practice_responder(payload: dict) -> bool:
+    """POST the emailconnect webhook payload to the responder as JSON.
 
-    Failures are logged, not raised - a practice-responder outage must
-    never take down the real inbound mail webhook it shares a view with.
+    Returns True on a 2xx response. Failures are logged, not raised - a
+    practice-responder outage must never take down the real inbound mail
+    webhook it shares a view with.
+
+    The responder's own payload.py parses the same emailconnect JSON shape
+    this Django view already received, not RFC822 bytes - it was built
+    (Task 8) to parse emailconnect's webhook format directly, before this
+    task's forwarding hop existed. Sending it anything else (e.g. the
+    RFC822 bytes built for the real FoiRequest pipeline's process_mail
+    path) fails responder-side JSON parsing with a 400.
     """
     try:
         response = requests.post(
             settings.PRACTICE_RESPONDER_URL,
             params={"token": settings.PRACTICE_RESPONDER_TOKEN},
-            data=mail_bytes,
-            headers={"Content-Type": "message/rfc822"},
+            json=payload,
             timeout=5,
         )
         response.raise_for_status()

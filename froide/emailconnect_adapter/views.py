@@ -59,14 +59,14 @@ def emailconnect_webhook(request):
         )
         return JsonResponse({"status": "ignored"})
 
-    mail_bytes = build_mail_bytes_from_payload(payload)
-
     recipient = ((payload.get("message") or {}).get("recipient") or {}).get(
         "email"
     ) or ""
     if is_practice_recipient(recipient):
-        forward_to_practice_responder(mail_bytes)
+        forward_to_practice_responder(payload)
         return JsonResponse({"status": "ok"})
+
+    mail_bytes = build_mail_bytes_from_payload(payload)
 
     if is_spam_classified(payload):
         recipient = (payload.get("message") or {}).get("recipient") or {}

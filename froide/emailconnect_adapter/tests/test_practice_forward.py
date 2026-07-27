@@ -41,5 +41,26 @@ def test_practice_recipient_forwards_and_skips_process_mail(
             content_type="application/json",
         )
     assert response.status_code == 200
-    forward.assert_called_once()
+    forward.assert_called_once_with(practice_payload)
     process_mail.delay.assert_not_called()
+
+
+def test_forward_to_practice_responder_posts_the_payload_as_json(settings):
+    from froide.emailconnect_adapter.practice_forward import (
+        forward_to_practice_responder,
+    )
+
+    settings.PRACTICE_RESPONDER_URL = "http://127.0.0.1:8090/inbound"
+    settings.PRACTICE_RESPONDER_TOKEN = "shared-secret"
+    payload = {"message": {"recipient": {"email": PRACTICE_BODY_EMAIL}}}
+
+    with patch("froide.emailconnect_adapter.practice_forward.requests.post") as post:
+        post.return_value.raise_for_status.return_value = None
+        assert forward_to_practice_responder(payload) is True
+
+    post.assert_called_once_with(
+        "http://127.0.0.1:8090/inbound",
+        params={"token": "shared-secret"},
+        json=payload,
+        timeout=5,
+    )
