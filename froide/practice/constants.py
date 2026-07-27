@@ -11,9 +11,10 @@ this, so nothing here may pull in Django models or settings.
 PRACTICE_BODY_SLUG = "practice-authority"
 
 # The address the responder container listens on. Changing this means
-# changing the emailconnect route, the TEM sender identity and the
-# responder's PRACTICE_ADDRESS env var together (see Task 11).
-PRACTICE_BODY_EMAIL = "practice@publicinformation.ie"
+# updating the responder's PRACTICE_ADDRESS env var and re-running
+# seed_practice_body (no DNS/TEM/route changes - same domain as real FOI
+# mail, see Task 11).
+PRACTICE_BODY_EMAIL = "practice@in.publicinformation.ie"
 
 # The extra_data key every exclusion keys on.
 PRACTICE_MARKER_KEY = "is_practice"
