@@ -37,6 +37,7 @@
     content: "{{ vault_storagebox_ssh_key }}"
     dest: /root/.ssh/storagebox
     mode: "0600"
+  no_log: true
 
 - name: Scan and pin Storage Box host key
   ansible.builtin.shell: >
@@ -59,6 +60,7 @@
     owner: root
     group: root
     mode: "0600"
+  no_log: true
 
 - name: Initialize restic repository (idempotent)
   ansible.builtin.command: >
@@ -73,6 +75,7 @@
     ('already initialized' not in restic_init.stderr) and
     ('config file already exists' not in restic_init.stderr)
   changed_when: restic_init.rc == 0
+  no_log: true
 
 - name: Create backup status directory (readable by netdata group)
   ansible.builtin.file:
