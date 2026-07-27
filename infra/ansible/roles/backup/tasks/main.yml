@@ -1,4 +1,8 @@
 ---
+# This role notifies the `restart netdata` handler (defined in
+# roles/netdata/handlers/main.yml) and writes to netdata-owned paths/group.
+# It depends on the netdata role having already run in this play - playbook.yml
+# must list `netdata` before `backup`.
 - name: Install bzip2 (needed to decompress the restic release binary)
   ansible.builtin.apt:
     name: bzip2
@@ -34,16 +38,20 @@
 
 - name: Deploy Storage Box SSH private key
   ansible.builtin.copy:
-    content: "{{ vault_storagebox_ssh_key }}"
+    content: "{{ vault_storagebox_ssh_key | trim }}\n"
     dest: /root/.ssh/storagebox
     mode: "0600"
   no_log: true
 
 - name: Scan and pin Storage Box host key
-  ansible.builtin.shell: >
-    ssh-keyscan -p 23 {{ vault_storagebox_host }} > /root/.ssh/storagebox_known_hosts
+  ansible.builtin.shell: |
+    set -o pipefail
+    ssh-keyscan -p 23 {{ vault_storagebox_host }} > /root/.ssh/storagebox_known_hosts.tmp
+    test -s /root/.ssh/storagebox_known_hosts.tmp
+    mv /root/.ssh/storagebox_known_hosts.tmp /root/.ssh/storagebox_known_hosts
   args:
     creates: /root/.ssh/storagebox_known_hosts
+    executable: /bin/bash
 
 - name: Create root-only restic password directory
   ansible.builtin.file:
@@ -103,6 +111,7 @@
     src: backup.sh.j2
     dest: /usr/local/bin/froide-backup.sh
     mode: "0700"
+  no_log: true
 
 - name: Deploy backup systemd service
   ansible.builtin.template:

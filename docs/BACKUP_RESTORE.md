@@ -23,25 +23,34 @@ ssh root@<server-ip> "RESTIC_PASSWORD_FILE=/root/.config/froide-backup/restic.pa
   -o sftp.args='-i /root/.ssh/storagebox -p 23 -o UserKnownHostsFile=/root/.ssh/storagebox_known_hosts -o StrictHostKeyChecking=yes' \
   snapshots"
 
-# 3. Restore the DB: stream the dump straight into psql (no plaintext file, F5)
+# 3a. Stop app containers so nothing holds a connection, then recreate the database empty
+#     (migrate already ran the schema in step 1 - the dump carries its own schema, so this
+#     must be empty before the restore, not pre-migrated)
+ssh root@<server-ip> "docker compose -f /mnt/data/froide/compose-prod.yaml stop web celery celery-beat"
+ssh root@<server-ip> "docker compose -f /mnt/data/froide/compose-prod.yaml exec -T db \
+  psql -U froide -d postgres -c 'DROP DATABASE froide;' -c 'CREATE DATABASE froide OWNER froide;'"
+
+# 3b. Restore the DB: stream the dump straight into psql (no plaintext file, F5), fail loudly on any error
 ssh root@<server-ip> "RESTIC_PASSWORD_FILE=/root/.config/froide-backup/restic.pass \
   restic -r sftp:<storagebox-user>@<storagebox-host>:froide-prod \
   -o sftp.args='-i /root/.ssh/storagebox -p 23 -o UserKnownHostsFile=/root/.ssh/storagebox_known_hosts -o StrictHostKeyChecking=yes' \
   dump <snap> froide.sql.gz | zcat | \
-  docker compose -f /mnt/data/froide/compose-prod.yaml exec -T db psql -U froide -d froide"
+  docker compose -f /mnt/data/froide/compose-prod.yaml exec -T db psql -U froide -d froide -v ON_ERROR_STOP=1"
 
 # 4. Restore media
 ssh root@<server-ip> "RESTIC_PASSWORD_FILE=/root/.config/froide-backup/restic.pass \
   restic -r sftp:<storagebox-user>@<storagebox-host>:froide-prod \
   -o sftp.args='-i /root/.ssh/storagebox -p 23 -o UserKnownHostsFile=/root/.ssh/storagebox_known_hosts -o StrictHostKeyChecking=yes' \
-  restore <snap> --tag froide-prod-media --target /"
+  restore latest --tag froide-prod-media --target /"
 
 # 5. Elasticsearch is derived, never restored - rebuild it
 ssh root@<server-ip> "sudo -u froide bash -c 'cd /mnt/data/froide/app && \
   DJANGO_SETTINGS_MODULE=froide.settings DJANGO_CONFIGURATION=Production \
   /usr/local/bin/uv run python manage.py search_index --rebuild -f'"
 
-# 6. Verify: homepage request count is nonzero, search returns hits, admin login works.
+# 6. Restart the app containers stopped in step 3a, then verify: homepage request
+#    count is nonzero, search returns hits, admin login works.
+ssh root@<server-ip> "docker compose -f /mnt/data/froide/compose-prod.yaml start web celery celery-beat"
 ```
 
 RPO ~24h (single nightly run); RTO ~30-45 min, dominated by the Ansible run
@@ -52,6 +61,11 @@ and the Elasticsearch rebuild, not data transfer (the dataset is ~28 MB).
 - Any change to the `db` container image or its version.
 - Any change to `infra/ansible/roles/backup/templates/backup.sh.j2`.
 - Any change to the pinned restic version.
+
+Before deploying any change to `backup.sh.j2`, also run
+`bash infra/backup-script-test/run_test.sh` - it includes a reference↔template
+parity check that catches drift between the template and its test double,
+plus the happy-path/failure-mode tests, without needing production access.
 
 ## Drill record
 
