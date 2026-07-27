@@ -85,3 +85,12 @@ python manage.py changepassword dave
 
 To actually see the exception instead of guessing: replay the exact captured payload directly against `froide.foirequest.tasks.process_mail()` (not `.delay()`) in `manage.py shell` — ngrok's local inspector (`http://localhost:4040/api/requests/http`) has the raw request/response for any past delivery, including replays.
 
+## Practice public body
+
+`/practice/` sends a request to a fake public body that auto-replies over the real mail pipeline — see `docs/PRACTICE_BODY.md` for what it is and how it's wired. **The full loop cannot be exercised locally**: it depends on the production emailconnect webhook forwarding to the `practice-responder` container over loopback, which only exists on the VPS. Local work on this feature stops at the test suites:
+
+```bash
+pytest froide/practice
+pytest -c practice-responder/pytest.ini practice-responder/tests
+```
+

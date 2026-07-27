@@ -147,3 +147,13 @@ sent).
 - [ ] Search Console / analytics registration (Phase app-subdomain-migration
       Task 8) — external, human-driven. **Confirmed not done** (maintainer,
       2026-07-20).
+- [x] `seed_practice_body` has been run (`docs/PRACTICE_BODY.md`)
+- [x] `practice-responder` container is up and `curl 127.0.0.1:8090/healthz` (on the host) returns 200
+- [x] `DJANGO_PRACTICE_RESPONDER_URL`/`DJANGO_PRACTICE_RESPONDER_TOKEN` are set and match the responder's `WEBHOOK_TOKEN`
+- [x] One end-to-end practice request has completed both stages
+- [ ] `practice_queue_overdue` alarm is loaded in Netdata — **not yet
+      verified.** Deployed via `infra/ansible/roles/netdata/`, but Task
+      12 Step 2 (stop the responder with a pending row outstanding,
+      confirm the alarm reaches WARN, restart and confirm the queued
+      decision sends) was deliberately deferred, not performed, during
+      the 2026-07-27 verification pass.
