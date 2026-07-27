@@ -1,0 +1,125 @@
+---
+- name: Install bzip2 (needed to decompress the restic release binary)
+  ansible.builtin.apt:
+    name: bzip2
+    state: present
+
+# F3: restic publishes its own SHA256SUMS per release, so (unlike the custom
+# Caddy build) no hand-captured checksum is needed - get_url fails closed if
+# the served bytes don't match this pin.
+- name: Download restic binary (pinned + checksum-verified)
+  ansible.builtin.get_url:
+    url: https://github.com/restic/restic/releases/download/v0.19.1/restic_0.19.1_linux_amd64.bz2
+    dest: /root/restic_0.19.1_linux_amd64.bz2
+    checksum: sha256:f415415624dcc452f2a02b8c33641791a8c6d6d3b65bbb3543fcf9a25151585c
+    mode: "0644"
+
+- name: Decompress restic binary
+  ansible.builtin.command: bunzip2 -k -f /root/restic_0.19.1_linux_amd64.bz2
+  args:
+    creates: /root/restic_0.19.1_linux_amd64
+
+- name: Install restic to /usr/local/bin
+  ansible.builtin.copy:
+    src: /root/restic_0.19.1_linux_amd64
+    dest: /usr/local/bin/restic
+    remote_src: true
+    mode: "0755"
+
+- name: Create root .ssh directory
+  ansible.builtin.file:
+    path: /root/.ssh
+    state: directory
+    mode: "0700"
+
+- name: Deploy Storage Box SSH private key
+  ansible.builtin.copy:
+    content: "{{ vault_storagebox_ssh_key }}"
+    dest: /root/.ssh/storagebox
+    mode: "0600"
+
+- name: Scan and pin Storage Box host key
+  ansible.builtin.shell: >
+    ssh-keyscan -p 23 {{ vault_storagebox_host }} > /root/.ssh/storagebox_known_hosts
+  args:
+    creates: /root/.ssh/storagebox_known_hosts
+
+- name: Create root-only restic password directory
+  ansible.builtin.file:
+    path: /root/.config/froide-backup
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: Write restic password to a root-only file (F4 - no inline secret)
+  ansible.builtin.copy:
+    content: "{{ vault_restic_password }}\n"
+    dest: /root/.config/froide-backup/restic.pass
+    owner: root
+    group: root
+    mode: "0600"
+
+- name: Initialize restic repository (idempotent)
+  ansible.builtin.command: >
+    restic -r sftp:{{ vault_storagebox_user }}@{{ vault_storagebox_host }}:froide-prod
+    -o sftp.args='-i /root/.ssh/storagebox -p 23 -o UserKnownHostsFile=/root/.ssh/storagebox_known_hosts -o StrictHostKeyChecking=yes'
+    init
+  environment:
+    RESTIC_PASSWORD: "{{ vault_restic_password }}"
+  register: restic_init
+  failed_when: >
+    restic_init.rc != 0 and
+    ('already initialized' not in restic_init.stderr) and
+    ('config file already exists' not in restic_init.stderr)
+  changed_when: restic_init.rc == 0
+
+- name: Create backup status directory (readable by netdata group)
+  ansible.builtin.file:
+    path: /var/lib/froide-backup
+    state: directory
+    owner: root
+    group: netdata
+    mode: "0750"
+
+# Seeded once so the charts.d module's check() passes from first boot, even
+# before the timer has run for the first time - epoch 0 correctly reads as
+# "very stale" until a real backup completes. force: false means a real run's
+# status is never clobbered by a later playbook re-run.
+- name: Seed initial backup status file
+  ansible.builtin.copy:
+    dest: /var/lib/froide-backup/status
+    content: "0 0\n"
+    owner: root
+    group: netdata
+    mode: "0640"
+    force: false
+
+- name: Deploy backup script
+  ansible.builtin.template:
+    src: backup.sh.j2
+    dest: /usr/local/bin/froide-backup.sh
+    mode: "0700"
+
+- name: Deploy backup systemd service
+  ansible.builtin.template:
+    src: froide-backup.service.j2
+    dest: /etc/systemd/system/froide-backup.service
+    mode: "0644"
+  notify: reload systemd
+
+- name: Deploy backup systemd timer
+  ansible.builtin.template:
+    src: froide-backup.timer.j2
+    dest: /etc/systemd/system/froide-backup.timer
+    mode: "0644"
+  notify: reload systemd
+
+- name: Flush handlers so the timer unit is registered before enabling it
+  ansible.builtin.meta: flush_handlers
+
+- name: Enable and start backup timer
+  ansible.builtin.systemd:
+    name: froide-backup.timer
+    enabled: true
+    state: started

@@ -1,0 +1,6 @@
+[Unit]
+Description=Froide production backup (Postgres dump + media -> Restic)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/froide-backup.sh
