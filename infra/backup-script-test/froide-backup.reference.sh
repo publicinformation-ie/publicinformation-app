@@ -44,9 +44,9 @@ restic -r "$REPO" -o sftp.args="$SFTP_ARGS" backup \
 # Prove the dump is complete and retrievable from the repository, not merely
 # that pg_dump | gzip | restic all happened to exit 0. `-- PostgreSQL database
 # dump complete` is a marker pg_dump emits only when it finishes cleanly.
-last_line="$(restic -r "$REPO" -o sftp.args="$SFTP_ARGS" dump latest \
-  --tag froide-prod-db froide.sql.gz | zcat | tail -1)"
-if [ "$last_line" != "-- PostgreSQL database dump complete" ]; then
+last_lines="$(restic -r "$REPO" -o sftp.args="$SFTP_ARGS" dump latest \
+  --tag froide-prod-db froide.sql.gz | zcat | tail -5)"
+if ! printf '%s\n' "$last_lines" | grep -qx -- '-- PostgreSQL database dump complete'; then
   echo "backup verification failed: dump readback missing completion marker" >&2
   exit 1
 fi

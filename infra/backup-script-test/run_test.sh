@@ -72,11 +72,11 @@ echo "=== test: happy path (F4/F5 + read-back succeeds) ==="
 work="$(mktemp -d)"; mkdir -p "$work/bin"
 export ARGV_LOG="$work/argv.log"
 export DUMP_REPLAY_FILE="$work/dump-replay.gz"
-printf 'PLAINTEXT-DUMP-BYTES\n-- PostgreSQL database dump complete\n' | gzip > "$DUMP_REPLAY_FILE"
+printf 'PLAINTEXT-DUMP-BYTES\n--\n-- PostgreSQL database dump complete\n--\n' | gzip > "$DUMP_REPLAY_FILE"
 cat > "$work/bin/docker" <<'STUB'
 #!/bin/bash
 echo "docker $*" >> "$ARGV_LOG"
-printf 'PLAINTEXT-DUMP-BYTES\n-- PostgreSQL database dump complete\n'
+printf 'PLAINTEXT-DUMP-BYTES\n--\n-- PostgreSQL database dump complete\n--\n'
 STUB
 chmod +x "$work/bin/docker"
 make_restic_stub "$work"
