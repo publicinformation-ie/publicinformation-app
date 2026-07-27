@@ -17,7 +17,6 @@
     - "{{ data_dir }}/froide"
     - "{{ data_dir }}/postgres"
     - "{{ data_dir }}/redis"
-    - "{{ data_dir }}/practice-responder"
 
 # The elasticsearch:8.14.3 image's entrypoint drops privileges to a fixed
 # internal user (uid=1000, gid=0 — verified via `docker run --rm
@@ -34,6 +33,20 @@
     state: directory
     owner: "1000"
     group: "0"
+    mode: "0770"
+
+# practice-responder's Dockerfile creates a fixed non-root user (uid 10001,
+# `useradd --uid 10001 responder`) and runs as it (USER responder) — same
+# shape as Elasticsearch above, not Postgres/Redis (which run as container
+# root). owner:froide mode:0750 left this unwritable by the container,
+# crash-looping on `sqlite3.OperationalError: unable to open database file`
+# (caught live during Task 11's prod deploy). Chown to the matching uid.
+- name: Create practice-responder data directory (separate ownership — container runs as uid 10001)
+  ansible.builtin.file:
+    path: "{{ data_dir }}/practice-responder"
+    state: directory
+    owner: "10001"
+    group: "10001"
     mode: "0770"
 
 - name: Deploy Postgres/Elasticsearch/Redis compose file
