@@ -6,6 +6,7 @@ from the emailconnect payload spike.
 """
 
 import hashlib
+import re
 from dataclasses import dataclass
 
 from .guard import normalise_address
@@ -20,6 +21,25 @@ class InboundMail:
     text: str
 
 
+# Froide sends outbound FOI mail with DJANGO_FOI_EMAIL_FIXED_FROM_ADDRESS=true:
+# the visible From/sender is always foi@in.publicinformation.ie, and the
+# per-request secret reply address only lives in the Reply-To header
+# (froide/foirequest/foi_mail.py). The emailconnect free-tier webhook
+# payload has no headers/replyTo field at all (confirmed live and via
+# docs/superpowers/spikes/emailconnect-payload/RESULTS.md) - so
+# message.sender.email is useless as a reply target. Froide's own outbound
+# template (froide/foirequest/templates/foirequest/emails/
+# mail_with_userinfo.txt) embeds "Reply To: <secret-address>" in the body
+# text specifically so mail systems that drop Reply-To still work; this is
+# the only place that address survives the emailconnect translation.
+_REPLY_TO_RE = re.compile(r"(?im)^\s*Reply\s*To:\s*(\S+@\S+)\s*$")
+
+
+def _extract_body_reply_to(text: str) -> str:
+    match = _REPLY_TO_RE.search(text or "")
+    return normalise_address(match.group(1)) if match else ""
+
+
 def is_verification(body: dict) -> bool:
     return (body or {}).get("type") == "webhook_verification"
 
@@ -29,10 +49,12 @@ def parse_inbound(body: dict):
     if not message:
         return None
 
-    sender = normalise_address((message.get("sender") or {}).get("email"))
+    text = (message.get("content") or {}).get("text") or ""
+    sender = _extract_body_reply_to(text) or normalise_address(
+        (message.get("sender") or {}).get("email")
+    )
     recipient = normalise_address((message.get("recipient") or {}).get("email"))
     subject = message.get("subject") or ""
-    text = (message.get("content") or {}).get("text") or ""
 
     message_id = ((body or {}).get("envelope") or {}).get("messageId")
     if not message_id:
