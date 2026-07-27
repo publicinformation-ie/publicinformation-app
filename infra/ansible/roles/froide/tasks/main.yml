@@ -44,11 +44,19 @@
     group: root
     mode: "0600"
 
+# Scoped to services with no build context: db/elasticsearch/redis pull
+# prebuilt images, so they can start before the app checkout below exists.
+# practice-responder builds from {{ data_dir }}/froide/app/practice-responder
+# and is started separately, after the checkout task provides that context.
 - name: Start Postgres/Elasticsearch/Redis
   community.docker.docker_compose_v2:
     project_src: "{{ data_dir }}/froide"
     files:
       - compose-prod.yaml
+    services:
+      - db
+      - elasticsearch
+      - redis
     state: present
 
 - name: Install build prerequisites
@@ -141,6 +149,18 @@
     version: "{{ froide_git_ref | default('main') }}"
   become_user: froide
   notify: reload systemd and restart froide services
+
+# Must run after the checkout above — practice-responder's build context is
+# {{ data_dir }}/froide/app/practice-responder, which doesn't exist until
+# then. state: present rebuilds the image when the checked-out source changes.
+- name: Start practice-responder
+  community.docker.docker_compose_v2:
+    project_src: "{{ data_dir }}/froide"
+    files:
+      - compose-prod.yaml
+    services:
+      - practice-responder
+    state: present
 
 - name: Sync Python dependencies
   ansible.builtin.command: /usr/local/bin/uv sync --no-dev
