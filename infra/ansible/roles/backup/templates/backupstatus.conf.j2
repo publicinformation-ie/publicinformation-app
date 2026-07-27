@@ -1,0 +1,6 @@
+# Status file written by /usr/local/bin/froide-backup.sh. No secrets in this
+# module (unlike queuedepth.conf, which holds the Redis password), so this
+# file could be world-readable, but it's kept root:netdata 0640 for
+# consistency with the other charts.d module configs in this role.
+backupstatus_status_file="/var/lib/froide-backup/status"
+backupstatus_update_every=300

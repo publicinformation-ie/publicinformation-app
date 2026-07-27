@@ -123,3 +123,40 @@
     name: froide-backup.timer
     enabled: true
     state: started
+
+- name: Deploy backupstatus charts.d module
+  # Module scripts (X.chart.sh) live in charts.d.plugin's own stock directory,
+  # not /etc/netdata/charts.d/ - see the netdata role for the same rule.
+  ansible.builtin.template:
+    src: backupstatus.chart.sh.j2
+    dest: /usr/lib/netdata/charts.d/backupstatus.chart.sh
+    owner: root
+    group: root
+    mode: "0644"
+  notify: restart netdata
+
+- name: Deploy backupstatus charts.d module config
+  ansible.builtin.template:
+    src: backupstatus.conf.j2
+    dest: /etc/netdata/charts.d/backupstatus.conf
+    owner: root
+    group: netdata
+    mode: "0640"
+  notify: restart netdata
+
+- name: Enable the backupstatus charts.d module
+  ansible.builtin.lineinfile:
+    path: /etc/netdata/charts.d.conf
+    regexp: '^\s*#?\s*backupstatus='
+    line: 'backupstatus="yes"'
+    create: true
+  notify: restart netdata
+
+- name: Deploy backup status health alarm
+  ansible.builtin.template:
+    src: health-backupstatus.conf.j2
+    dest: /etc/netdata/health.d/backupstatus.conf
+    owner: root
+    group: netdata
+    mode: "0640"
+  notify: restart netdata

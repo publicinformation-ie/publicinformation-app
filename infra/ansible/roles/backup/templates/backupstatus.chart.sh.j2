@@ -1,0 +1,40 @@
+# netdata charts.d module: froide-backup status (last-success age + last exit
+# code).
+#
+# Reads /var/lib/froide-backup/status, written by froide-backup.sh's EXIT trap
+# on every run (success or failure) - see the backup role's backup.sh.j2.
+# Format is a single line: "<last_success_epoch> <last_exit_code>".
+
+backupstatus_status_file="${backupstatus_status_file:-/var/lib/froide-backup/status}"
+
+backupstatus_check() {
+    if [ ! -r "$backupstatus_status_file" ]; then
+        error "cannot read $backupstatus_status_file"
+        return 1
+    fi
+    return 0
+}
+
+backupstatus_create() {
+    echo "CHART backup.status '' 'Froide backup status' 'value' backup backup.status line 90001 $backupstatus_update_every"
+    echo "DIMENSION age_hours 'hours since last success' absolute 1 1"
+    echo "DIMENSION exit_code 'last run exit code' absolute 1 1"
+    return 0
+}
+
+backupstatus_update() {
+    local microseconds="$1"
+    local last_success_epoch last_exit_code now age_hours
+
+    read -r last_success_epoch last_exit_code < "$backupstatus_status_file"
+    last_success_epoch="${last_success_epoch:-0}"
+    last_exit_code="${last_exit_code:-0}"
+    now=$(date +%s)
+    age_hours=$(( (now - last_success_epoch) / 3600 ))
+
+    echo "BEGIN backup.status $microseconds"
+    echo "SET age_hours = $age_hours"
+    echo "SET exit_code = $last_exit_code"
+    echo "END"
+    return 0
+}

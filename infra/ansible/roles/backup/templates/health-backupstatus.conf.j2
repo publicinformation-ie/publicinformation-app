@@ -1,0 +1,27 @@
+# Two alarms on the backup.status chart's two dimensions (see
+# backupstatus.chart.sh) - one for staleness, one for the last run's exit
+# code. Thresholds per the design doc: alert when the last successful backup
+# is more than 26h old (24h nightly cadence + 2h grace), or when the most
+# recent run did not exit 0.
+alarm: backup_age_stale
+      on: backup.status
+  lookup: average -1m unaligned of age_hours
+   units: hours
+   every: 300s
+    warn: $this > 26
+    crit: $this > 48
+   delay: down 15m multiplier 1.5 max 1h
+ summary: Nightly froide backup is stale
+    info: Hours since the last successful froide-backup.sh run completed
+      to: sysadmin
+
+alarm: backup_run_failed
+      on: backup.status
+  lookup: average -1m unaligned of exit_code
+   units: code
+   every: 300s
+    warn: $this != 0
+   delay: down 15m multiplier 1.5 max 1h
+ summary: Last froide-backup run failed
+    info: Exit code of the most recent froide-backup.sh run (0 = success)
+      to: sysadmin
