@@ -17,6 +17,7 @@
     - "{{ data_dir }}/froide"
     - "{{ data_dir }}/postgres"
     - "{{ data_dir }}/redis"
+    - "{{ data_dir }}/practice-responder"
 
 # The elasticsearch:8.14.3 image's entrypoint drops privileges to a fixed
 # internal user (uid=1000, gid=0 — verified via `docker run --rm

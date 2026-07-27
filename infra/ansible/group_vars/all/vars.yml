@@ -6,3 +6,6 @@ froide_git_repo: https://codeberg.org/publicinformation-ie/froide.git
 # these are public identifiers (not secrets), safe to commit.
 statcounter_project_id: "13337415"
 statcounter_security_code: "60d667f5"
+
+practice_responder_port: 8090
+practice_body_email: "practice@in.publicinformation.ie"   # must match froide/practice/constants.py

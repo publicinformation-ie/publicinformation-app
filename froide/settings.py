@@ -753,6 +753,11 @@ class Base(Configuration):
     # header and not a URL path segment). See Phase 1 plan for context.
     EMAILCONNECT_WEBHOOK_TOKEN = values.Value("")
 
+    # Loopback URL and shared secret for forwarding practice-body mail from
+    # emailconnect_adapter to the practice-responder container. See Task 11.
+    PRACTICE_RESPONDER_URL = values.Value("http://127.0.0.1:8090/inbound")
+    PRACTICE_RESPONDER_TOKEN = values.Value("")
+
     BOUNCE_EMAIL_HOST_IMAP = values.Value("")
     BOUNCE_EMAIL_PORT_IMAP = values.Value(143)
     BOUNCE_EMAIL_ACCOUNT_NAME = values.Value("")

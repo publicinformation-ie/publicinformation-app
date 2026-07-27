@@ -44,3 +44,36 @@ services:
     command: ["redis-server", "--appendonly", "yes", "--requirepass", "{{ vault_redis_password }}"]
     ports:
       - 127.0.0.1:6379:6379
+
+  # The practice responder is a separate container so it fails
+  # independently — a practice request that never gets answered is a
+  # real signal about the mail pipeline, not a symptom of the app being
+  # down. It is NOT internet-reachable: Froide forwards to it internally
+  # from emailconnect_adapter/practice_forward.py over loopback. There is
+  # no Caddy route and no DNS record for it — see Task 11's rewritten
+  # rationale for why that's no longer needed.
+  #
+  # Bound to 127.0.0.1 only, same constraint as db/redis/elasticsearch
+  # above: Docker's iptables rules can bypass UFW for published ports,
+  # so NEVER change this to 0.0.0.0.
+  practice-responder:
+    build:
+      context: {{ data_dir }}/froide/app/practice-responder
+    image: practice-responder:latest
+    restart: unless-stopped
+    volumes:
+      - {{ data_dir }}/practice-responder:/data
+    environment:
+      WEBHOOK_TOKEN: "{{ vault_practice_responder_token }}"
+      PRACTICE_ADDRESS: "{{ practice_body_email }}"
+      FROM_ADDRESS: "{{ practice_body_email }}"
+      REPLY_DOMAIN: "in.publicinformation.ie"
+      SMTP_HOST: "smtp.tem.scw.cloud"
+      SMTP_PORT: "587"
+      SMTP_USER: "{{ vault_tem_smtp_auth_user }}"
+      SMTP_PASSWORD: "{{ vault_tem_smtp_password }}"
+      DECISION_DELAY_SECONDS: "180"
+      HOURLY_SEND_LIMIT: "60"
+    ports:
+      - 127.0.0.1:{{ practice_responder_port | default(8090) }}:8090
+    mem_limit: 128m

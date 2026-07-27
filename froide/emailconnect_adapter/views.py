@@ -11,6 +11,7 @@ from froide.foirequest.foi_mail import create_deferred
 from froide.foirequest.tasks import process_mail
 
 from .classification import is_spam_classified
+from .practice_forward import forward_to_practice_responder, is_practice_recipient
 from .transform import build_mail_bytes_from_payload
 
 logger = logging.getLogger(__name__)
@@ -59,6 +60,13 @@ def emailconnect_webhook(request):
         return JsonResponse({"status": "ignored"})
 
     mail_bytes = build_mail_bytes_from_payload(payload)
+
+    recipient = ((payload.get("message") or {}).get("recipient") or {}).get(
+        "email"
+    ) or ""
+    if is_practice_recipient(recipient):
+        forward_to_practice_responder(mail_bytes)
+        return JsonResponse({"status": "ok"})
 
     if is_spam_classified(payload):
         recipient = (payload.get("message") or {}).get("recipient") or {}
