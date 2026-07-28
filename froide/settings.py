@@ -80,6 +80,7 @@ class Base(Configuration):
             "froide.upload",
             "froide.emailconnect_adapter",
             "froide.practice",
+            "froide.seeding",
             # Semi-external
             "filingcabinet",  # Later in template chain than froide.document
             # API

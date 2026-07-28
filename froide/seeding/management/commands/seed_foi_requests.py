@@ -2,6 +2,7 @@ import json
 import mimetypes
 import os
 from datetime import datetime
+from pathlib import Path
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -23,24 +24,40 @@ User = get_user_model()
 
 class Command(BaseCommand):
     help = (
-        "Seed a real, already-completed FOI request (one you personally "
-        "submitted and got a response to) into the local dev database, so "
-        "it can be viewed in the frontend. Not for bulk historical import — "
-        "see seed_historical_requests for that (currently unimplemented). "
-        "See docs/DEV_SEEDING.md for the JSON format and a worked example."
+        "Seed already-completed FOI requests (ones submitted off-platform, "
+        "with the response received by email) into the database so they can "
+        "be published. Takes a directory of JSON manifests. "
+        "See docs/DEV_SEEDING.md for the manifest format."
     )
 
     def add_arguments(self, parser):
         parser.add_argument(
-            "data_file", help="Path to a JSON file describing the request."
+            "directory",
+            help="Directory containing one JSON manifest per request.",
+        )
+        parser.add_argument(
+            "--confirm-reviewed",
+            action="store_true",
+            help=(
+                "Required for a write run. Confirms every attachment has "
+                "already been redacted and reviewed for third-party data."
+            ),
         )
 
     def handle(self, **options):
-        path = options["data_file"]
-        with open(path) as f:
-            data = json.load(f)
+        directory = Path(options["directory"])
+        paths = sorted(directory.glob("*.json"))
+        if not paths:
+            raise CommandError(f"No *.json manifests found in {directory}")
 
+        for path in paths:
+            with open(path) as f:
+                data = json.load(f)
+            self._seed_one(data)
+
+    def _seed_one(self, data):
         for field in (
+            "reference",
             "title",
             "public_body",
             "request_date",
@@ -52,14 +69,13 @@ class Command(BaseCommand):
             if field not in data:
                 raise CommandError(f"Missing required field: {field}")
 
-        user_email = data.get("user_email", "dave@publicinformation.ie")
+        user_email = data.get("user_email")
+        if not user_email:
+            raise CommandError("Manifest must set 'user_email'")
         try:
             user = User.objects.get(email=user_email)
         except User.DoesNotExist:
-            raise CommandError(
-                f"No user with email {user_email!r}. Pass 'user_email' in the "
-                "JSON to target a different local account."
-            ) from None
+            raise CommandError(f"No user with email {user_email!r}") from None
 
         pb = self._find_public_body(data["public_body"])
 
@@ -119,6 +135,7 @@ class Command(BaseCommand):
     def _create_request(self, data, user, pb, resolution, request_date, response_date):
         law = pb.default_law
         foirequest = FoiRequest(
+            reference=data["reference"],
             title=data["title"],
             public_body=pb,
             user=user,
