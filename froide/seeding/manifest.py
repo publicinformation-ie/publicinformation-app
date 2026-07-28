@@ -97,7 +97,7 @@ def parse_dt(value, context: str = "datetime") -> datetime:
 
 
 def resolve_public_body(ident) -> PublicBody:
-    qs = PublicBody.objects.all()
+    qs = PublicBody.non_filtered_objects.all()
     if str(ident).isdigit():
         try:
             return qs.get(pk=int(ident))
