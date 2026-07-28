@@ -47,3 +47,15 @@ def test_resolve_public_body_is_unambiguous_or_fails(seed_world):
     assert resolve_public_body("Department of Health") == seed_world["body"]
     with pytest.raises(ManifestError, match="No PublicBody matching"):
         resolve_public_body("Department of Nothing")
+
+
+def test_resolve_public_body_prefers_exact_match_over_substring(seed_world):
+    """'Meath County Council' is a substring of 'Westmeath County Council' —
+    an exact match must win instead of raising Ambiguous."""
+    assert resolve_public_body("Meath County Council") == seed_world["meath"]
+    assert resolve_public_body("Westmeath County Council") == seed_world["westmeath"]
+
+
+def test_resolve_public_body_still_reports_genuine_ambiguity(seed_world):
+    with pytest.raises(ManifestError, match="Ambiguous public_body"):
+        resolve_public_body("County Council")

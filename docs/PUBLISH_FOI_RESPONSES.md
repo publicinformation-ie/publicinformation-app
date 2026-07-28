@@ -23,21 +23,47 @@ for why it works this way.
 
 ```bash
 ssh prod
-sudo -u froide /srv/froide/venv/bin/python /srv/froide/app/manage.py \
-  seed_foi_requests /srv/froide/seed-data/ --dry-run
+sudo -u froide bash -c '
+  cd /mnt/data/froide/app &&
+  set -a && source .env && set +a &&
+  exec .venv/bin/python manage.py seed_foi_requests \
+    /mnt/data/froide/seed-data/foi-requests --dry-run
+'
 ```
 
-Fix everything it reports before continuing. Expect it to reject: ambiguous
-public body names, PDFs with no extractable text, missing files.
+`DATABASE_URL` and the rest of the app config live in
+`/mnt/data/froide/app/.env` (mode `0600`, owned by `froide` — see
+`infra/ansible/roles/froide/tasks/main.yml` around the "Deploy .env" task).
+Only the systemd units load it automatically via `EnvironmentFile=`; run
+by hand, nothing sources it for you. Two failure modes to avoid:
+
+- Sourcing `.env` in your own (root) shell and then `sudo -u froide python
+  manage.py ...` does **not** work — `sudo` resets the environment for the
+  target user by default, so the exported vars don't survive the switch.
+  Source `.env` *inside* the `sudo -u froide bash -c '...'` subshell, as
+  above, so export and execution happen in the same process.
+- Without `DATABASE_URL` set at all, Django's `DatabaseURLValue` doesn't
+  error — it silently falls back to its literal default
+  `postgis://froide:froide@127.0.0.1:5432/froide`, which fails with
+  `password authentication failed for user "froide"`. That error means the
+  env wasn't loaded, not that the real password is wrong.
+
+Fix everything the dry run reports before continuing. Expect it to reject:
+ambiguous public body names, PDFs with no extractable text, missing files.
 
 ## Write run
 
 ```bash
-sudo -u froide /srv/froide/venv/bin/python /srv/froide/app/manage.py \
-  seed_foi_requests /srv/froide/seed-data/ --confirm-reviewed
+sudo -u froide bash -c '
+  cd /mnt/data/froide/app &&
+  set -a && source .env && set +a &&
+  exec .venv/bin/python manage.py seed_foi_requests \
+    /mnt/data/froide/seed-data/foi-requests --confirm-reviewed
+'
 ```
 
-Record the request URLs it prints.
+Add `--user someone@example.com` to either command to override the
+manifest's `user_email` for that run. Record the request URLs it prints.
 
 ## Verify
 

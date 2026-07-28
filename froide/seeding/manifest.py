@@ -103,6 +103,10 @@ def resolve_public_body(ident) -> PublicBody:
             return qs.get(pk=int(ident))
         except PublicBody.DoesNotExist:
             pass
+    exact = list(qs.filter(name__iexact=ident)[:2])
+    if len(exact) == 1:
+        return exact[0]
+
     matches = list(qs.filter(name__icontains=ident)[:10])
     if len(matches) == 1:
         return matches[0]

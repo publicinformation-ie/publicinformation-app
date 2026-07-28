@@ -39,10 +39,16 @@ def test_running_the_command_twice_produces_one_request(seed_world, manifest_dir
 def test_an_ambiguous_public_body_fails_before_any_write(seed_world, manifest_dir):
     from froide.foirequest.tests.factories import PublicBodyFactory
 
+    # Neither candidate is an exact match for "Department of Health" — an
+    # exact match would resolve unambiguously (see test_manifest.py), so this
+    # exercises genuine ambiguity between two partial matches.
     PublicBodyFactory.create(
         jurisdiction=seed_world["jurisdiction"], name="Department of Health and Care"
     )
-    directory = manifest_dir(public_body="Department of Health")
+    PublicBodyFactory.create(
+        jurisdiction=seed_world["jurisdiction"], name="Department of Health and Welfare"
+    )
+    directory = manifest_dir(public_body="Department of Health and")
 
     with pytest.raises(Exception, match="Ambiguous public_body"):
         call_command("seed_foi_requests", str(directory), "--confirm-reviewed")

@@ -23,8 +23,21 @@ def seed_world(db):
     body = PublicBodyFactory.create(
         site=site, jurisdiction=jurisdiction, name="Department of Health"
     )
+    meath = PublicBodyFactory.create(
+        site=site, jurisdiction=jurisdiction, name="Meath County Council"
+    )
+    westmeath = PublicBodyFactory.create(
+        site=site, jurisdiction=jurisdiction, name="Westmeath County Council"
+    )
     user = UserFactory.create(username="seeder", email="seeder@example.com")
-    return {"jurisdiction": jurisdiction, "law": law, "body": body, "user": user}
+    return {
+        "jurisdiction": jurisdiction,
+        "law": law,
+        "body": body,
+        "meath": meath,
+        "westmeath": westmeath,
+        "user": user,
+    }
 
 
 def manifest_payload(**overrides):
