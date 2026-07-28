@@ -18,6 +18,9 @@
                 <div class="col-md-6">
                     <ul class="footer__menu footer__menu--flat">
                         {% block footer_menu %}
+                            <li>
+                                <a href="{% url 'takedown' %}">{% trans "Report a problem with a record" %}</a>
+                            </li>
                             {% block footer_menu_custom %}{% endblock %}
                         {% endblock %}
                     </ul>

@@ -6,6 +6,7 @@ from django.contrib.sitemaps import views as sitemaps_views
 from django.template.response import TemplateResponse
 from django.urls import include, path, reverse
 from django.utils.translation import pgettext_lazy
+from django.views.generic import TemplateView
 
 from drf_spectacular.views import SpectacularJSONAPIView, SpectacularSwaggerView
 
@@ -108,6 +109,11 @@ froide_urlpatterns += [
     path("", include("froide.foirequest.urls")),
     path("api/emailconnect-webhook/", include("froide.emailconnect_adapter.urls")),
     path("practice/", include("froide.practice.urls")),
+    path(
+        "takedown/",
+        TemplateView.as_view(template_name="takedown.html"),
+        name="takedown",
+    ),
 ]
 
 if len(settings.LANGUAGES) > 1:
