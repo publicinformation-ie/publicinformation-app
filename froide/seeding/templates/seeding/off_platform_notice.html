@@ -1,0 +1,13 @@
+{% load i18n %}
+<div class="container">
+    <div class="alert alert-info d-flex my-3" role="note">
+        <i class="fa fa-info-circle mt-1 me-2" aria-hidden="true"></i>
+        <div>
+            <strong>{% trans "This request was not made through this site" %}</strong>
+            <p class="mb-1">
+                {% blocktrans %}This FOI request was submitted to the public body outside publicinformation.ie, and the response was received by email. The correspondence and records shown here were supplied by the requester and published on their behalf. No message on this page was sent or received by publicinformation.ie.{% endblocktrans %}
+            </p>
+            <a href="{% url 'takedown' %}">{% trans "Report a problem with this record" %}</a>
+        </div>
+    </div>
+</div>

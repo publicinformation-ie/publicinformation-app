@@ -1,5 +1,6 @@
 {% load i18n %}
 {% load foirequest_tags %}
+{% load seeding_tags %}
 {% load form_helper %}
 {% load problemreport_tags %}
 {% load guidance_tags %}
@@ -49,9 +50,9 @@
                     {% endif %}
                     {% if message.is_not_email %}
                         {% if message.is_response %}
-                            {% blocktrans with kind=message.get_kind_display asvar kind_display %}received via {{ kind }}{% endblocktrans %}
+                            {% blocktrans with kind=message|message_kind_label asvar kind_display %}received via {{ kind }}{% endblocktrans %}
                         {% else %}
-                            {% blocktrans with kind=message.get_kind_display asvar kind_display %}sent via {{ kind }}{% endblocktrans %}
+                            {% blocktrans with kind=message|message_kind_label asvar kind_display %}sent via {{ kind }}{% endblocktrans %}
                         {% endif %}
                         <span class="alpha-message__badge alpha-message__badge--kind"
                               data-bs-toggle="tooltip"

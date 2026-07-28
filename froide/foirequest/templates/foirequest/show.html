@@ -8,6 +8,7 @@
 {% load block_helper %}
 {% load frontendbuild %}
 {% load humanize %}
+{% load seeding_tags %}
 {% block title %}{{ object.title }}{% endblock %}
 {% block metadescription %}{{ object.get_description }}{% endblock %}
 {% block extra_head %}
@@ -72,6 +73,9 @@
             {% include "foirequest/header/header.html" %}
             {% include "foirequest/header/tabs.html" %}
         </div>
+        {% if object|is_off_platform %}
+            {% include "seeding/off_platform_notice.html" %}
+        {% endif %}
         {% if show_withdrawal_popup %}
             {% include "foirequest/snippets/withdrawal_popup.html" %}
         {% endif %}

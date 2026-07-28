@@ -1,6 +1,7 @@
 {% load i18n %}
 {% load foirequest_tags %}
 {% load permission_helper %}
+{% load seeding_tags %}
 <div class="alpha-message__meta-container alpha-message__wrap">
     {% block before_meta %}
     {% endblock before_meta %}
@@ -101,7 +102,7 @@
         {% if message.is_not_email %}
             <dt class="col-sm-3">{% translate "Via" %}</dt>
             <dd class="col-sm-9">
-                {{ message.get_kind_display }}
+                {{ message|message_kind_label }}
             </dd>
         {% endif %}
         <dt class="col-sm-3">{% blocktrans %}Subject{% endblocktrans %}</dt>
