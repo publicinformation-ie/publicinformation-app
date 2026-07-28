@@ -79,3 +79,15 @@ request in the admin and re-seed.
 
 Keep manifests and record files out of the repo (e.g. a gitignored
 `seed-data/`) — they contain real correspondence.
+
+## Text-extraction pre-check
+
+Before writing anything, every PDF named in a manifest is tested for
+extractable text with `pypdf` — the same extractor filingcabinet uses. Any PDF
+that yields none is listed by filename and the whole run aborts with nothing
+written.
+
+There is no override flag. A scanned PDF would publish as a document page with
+no text: invisible to site search and to search engines, and indistinguishable
+from a working page. Remove it from its manifest and keep a note of it; OCR is
+a later phase.

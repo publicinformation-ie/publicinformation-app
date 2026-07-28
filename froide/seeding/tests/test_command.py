@@ -3,6 +3,7 @@ from django.core.management import call_command
 import pytest
 
 from froide.foirequest.models import FoiRequest
+from froide.seeding.tests.pdfs import PDF_WITH_TEXT, PDF_WITHOUT_TEXT
 
 
 def test_command_seeds_a_request_from_a_manifest_directory(seed_world, manifest_dir):
@@ -111,3 +112,47 @@ def test_user_flag_overrides_the_manifest(seed_world, manifest_dir):
     )
 
     assert FoiRequest.objects.get(reference="own-2026-001").user == other
+
+
+def test_a_pdf_without_text_aborts_the_run(seed_world, manifest_dir):
+    directory = manifest_dir(attachments=["scan.pdf"])
+    (directory / "scan.pdf").write_bytes(PDF_WITHOUT_TEXT)
+
+    with pytest.raises(Exception, match="scan.pdf"):
+        call_command("seed_foi_requests", str(directory), "--confirm-reviewed")
+
+    assert not FoiRequest.objects.exists()
+
+
+def test_the_textless_pdf_check_names_every_offending_file(seed_world, manifest_dir):
+    directory = manifest_dir(attachments=["good.pdf", "scan-a.pdf", "scan-b.pdf"])
+    (directory / "good.pdf").write_bytes(PDF_WITH_TEXT)
+    (directory / "scan-a.pdf").write_bytes(PDF_WITHOUT_TEXT)
+    (directory / "scan-b.pdf").write_bytes(PDF_WITHOUT_TEXT)
+
+    with pytest.raises(Exception) as excinfo:
+        call_command("seed_foi_requests", str(directory), "--confirm-reviewed")
+
+    message = str(excinfo.value)
+    assert "scan-a.pdf" in message
+    assert "scan-b.pdf" in message
+    assert "good.pdf" not in message
+
+
+def test_a_missing_attachment_aborts_the_run(seed_world, manifest_dir):
+    directory = manifest_dir(attachments=["absent.pdf"])
+
+    with pytest.raises(Exception, match="absent.pdf"):
+        call_command("seed_foi_requests", str(directory), "--confirm-reviewed")
+
+    assert not FoiRequest.objects.exists()
+
+
+def test_a_pdf_with_text_seeds_normally(seed_world, manifest_dir):
+    directory = manifest_dir(attachments=["good.pdf"])
+    (directory / "good.pdf").write_bytes(PDF_WITH_TEXT)
+
+    call_command("seed_foi_requests", str(directory), "--confirm-reviewed")
+
+    req = FoiRequest.objects.get(reference="own-2026-001")
+    assert req.messages[1].foiattachment_set.count() == 1

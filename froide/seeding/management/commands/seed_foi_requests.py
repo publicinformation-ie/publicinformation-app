@@ -6,6 +6,7 @@ from django.core.management.base import BaseCommand, CommandError
 
 from froide.foirequest.models import FoiRequest
 from froide.seeding.manifest import ManifestError, load_manifests, resolve_public_body
+from froide.seeding.pdf_text import has_extractable_text
 from froide.seeding.seeder import seed_request
 
 User = get_user_model()
@@ -67,6 +68,8 @@ class Command(BaseCommand):
                 raise CommandError(f"{manifest.path.name}: {exc}") from None
             plan.append((manifest, user, public_body))
 
+        self._check_attachments(plan)
+
         if dry_run:
             self._report_plan(plan)
             return
@@ -115,3 +118,25 @@ class Command(BaseCommand):
         self.stdout.write(
             self.style.WARNING(f"Dry run: {len(plan)} manifest(s), no changes written.")
         )
+
+    def _check_attachments(self, plan):
+        missing = []
+        textless = []
+        for manifest, _user, _public_body in plan:
+            for path in manifest.attachment_paths:
+                if not path.exists():
+                    missing.append(f"{manifest.reference}: {path}")
+                elif not has_extractable_text(path):
+                    textless.append(f"{manifest.reference}: {path.name}")
+
+        if missing:
+            raise CommandError("Attachment not found:\n  " + "\n  ".join(missing))
+
+        if textless:
+            raise CommandError(
+                "These PDFs yield no extractable text and would publish as "
+                "empty document pages:\n  "
+                + "\n  ".join(textless)
+                + "\n\nThere is no override. Remove them from their manifests "
+                "and defer them to a later phase that has OCR."
+            )
