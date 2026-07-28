@@ -1,3 +1,46 @@
 {% extends "base.html" %}
-{% block title %}Report a problem with a record{% endblock %}
-{% block body %}{% endblock %}
+{% load i18n %}
+{% block title %}
+    {% trans "Report a problem with a published record" %}
+{% endblock %}
+{% block metadescription %}
+    {% trans "How to ask publicinformation.ie to correct or remove information in a published FOI record." %}
+{% endblock %}
+{% block body %}
+    <div class="container my-5">
+        <div class="row">
+            <div class="col-lg-8">
+                <h1>{% trans "Report a problem with a published record" %}</h1>
+                <p class="lead">
+                    {% blocktrans %}publicinformation.ie publishes records released under the Freedom of Information Act 2014. If something published here should not be, tell us and we will act on it.{% endblocktrans %}
+                </p>
+                <h2>{% trans "What to report" %}</h2>
+                <ul>
+                    <li>
+                        {% trans "Personal information about you or someone else that should have been redacted before release or before publication." %}
+                    </li>
+                    <li>{% trans "Information that is inaccurate, out of date, or misattributed." %}</li>
+                    <li>{% trans "A record you believe was published here in error." %}</li>
+                </ul>
+                <h2>{% trans "How to report it" %}</h2>
+                <p>
+                    {% blocktrans %}Email us at{% endblocktrans %}
+                    <a href="mailto:{{ SITE_EMAIL }}">{{ SITE_EMAIL }}</a>.
+                    {% blocktrans %}Include the address (URL) of the page, and say what is wrong with it. You do not need to explain why it matters to you.{% endblocktrans %}
+                </p>
+                <h2>{% trans "What we will do" %}</h2>
+                <p>
+                    {% blocktrans %}We will acknowledge your report within five working days and tell you what we intend to do about it. Where a report concerns personal data, we will remove the material from public view while we look at it, rather than after.{% endblocktrans %}
+                </p>
+                <p>
+                    {% blocktrans %}Removing a page from this site does not remove it from search engine caches immediately. We will ask the major search engines to drop it, but that can take time.{% endblocktrans %}
+                </p>
+                <h2>{% trans "If you are not satisfied" %}</h2>
+                <p>
+                    {% blocktrans %}You can complain to the Data Protection Commission about how we handle personal data.{% endblocktrans %}
+                    <a href="https://www.dataprotection.ie/">dataprotection.ie</a>
+                </p>
+            </div>
+        </div>
+    </div>
+{% endblock body %}
