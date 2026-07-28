@@ -48,6 +48,19 @@ http://app.publicinformation.ie, app.publicinformation.ie {
     file_server
   }
 
+  # Public filingcabinet document pages/thumbnails (froide.MEDIA_URL=/files/,
+  # FILINGCABINET_MEDIA_PUBLIC_PREFIX="docs"). Django's SERVE_MEDIA is False
+  # in Production by design (see settings.py) -- the web server must serve
+  # this directly, and until now nothing had exercised the path in prod, so
+  # its absence went unnoticed until the first real seeded document 404'd.
+  # Scoped to the public "docs" prefix only: private docs never generate a
+  # /files/... URL (see AbstractDocument.get_file_url) -- they route through
+  # /protected/* below instead, so docs-private/* stays unreachable here.
+  handle_path /files/docs/* {
+    root * {{ data_dir }}/froide/app/files/docs
+    file_server
+  }
+
   reverse_proxy 127.0.0.1:8000 {
     # Honor Django's X-Accel-Redirect: when the upstream returns an empty
     # response carrying this header (permission check already passed), serve
