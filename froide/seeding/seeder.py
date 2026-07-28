@@ -135,7 +135,7 @@ def _attach_file(message, path):
     name = os.path.basename(path)
     filetype = mimetypes.guess_type(name)[0]
     with open(path, "rb") as fh:
-        return FoiAttachment.objects.create(
+        attachment = FoiAttachment.objects.create(
             belongs_to=message,
             name=name,
             file=File(fh, name=name),
@@ -145,3 +145,7 @@ def _attach_file(message, path):
             can_approve=True,
             approved=True,
         )
+    # Queues filingcabinet conversion so the PDF gets a paginated, text-indexed
+    # public document page. No-ops for non-PDFs.
+    attachment.create_document()
+    return attachment

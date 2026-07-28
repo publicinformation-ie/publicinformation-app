@@ -34,7 +34,8 @@ For each manifest the command creates:
 - a `FoiRequest` with `status=resolved`, tied to the manifest's user
 - the outgoing request message (`kind=import`)
 - the incoming response message (`kind=import`)
-- the attachments named in the manifest
+- the attachments named in the manifest, approved and queued for filingcabinet
+  conversion so each PDF becomes a paginated, text-searchable document page
 
 It sends no email — messages are built directly and saved, bypassing
 `FoiMessage.send()`. It does not synthesize `FoiEvent` timeline entries, so the
@@ -91,3 +92,14 @@ There is no override flag. A scanned PDF would publish as a document page with
 no text: invisible to site search and to search engines, and indistinguishable
 from a working page. Remove it from its manifest and keep a note of it; OCR is
 a later phase.
+
+## Document conversion
+
+Each PDF attachment is queued for filingcabinet conversion via
+`FoiAttachment.create_document()`. In production that runs on the Celery
+`document` queue — check it drained before announcing anything (see
+`docs/PUBLISH_FOI_RESPONSES.md`).
+
+Page *thumbnails* need ImageMagick on the host (via `wand`); page *text* does
+not. A host without ImageMagick still produces searchable documents, just
+without page previews.
