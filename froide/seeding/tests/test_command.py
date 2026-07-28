@@ -47,3 +47,67 @@ def test_an_ambiguous_public_body_fails_before_any_write(seed_world, manifest_di
         call_command("seed_foi_requests", str(directory), "--confirm-reviewed")
 
     assert not FoiRequest.objects.filter(reference="own-2026-001").exists()
+
+
+def test_omitting_confirm_reviewed_refuses_to_run(seed_world, manifest_dir):
+    directory = manifest_dir()
+
+    with pytest.raises(Exception, match="--confirm-reviewed"):
+        call_command("seed_foi_requests", str(directory))
+
+    assert not FoiRequest.objects.exists()
+
+
+def test_running_as_a_superuser_refuses(seed_world, manifest_dir):
+    user = seed_world["user"]
+    user.is_superuser = True
+    user.save()
+    directory = manifest_dir()
+
+    with pytest.raises(Exception, match="superuser"):
+        call_command("seed_foi_requests", str(directory), "--confirm-reviewed")
+
+    assert not FoiRequest.objects.exists()
+
+
+def test_dry_run_writes_nothing_and_needs_no_confirmation(seed_world, manifest_dir):
+    directory = manifest_dir()
+
+    call_command("seed_foi_requests", str(directory), "--dry-run")
+
+    assert not FoiRequest.objects.exists()
+
+
+def test_dry_run_reports_what_would_be_created(seed_world, manifest_dir, capsys):
+    directory = manifest_dir()
+
+    call_command("seed_foi_requests", str(directory), "--dry-run")
+
+    out = capsys.readouterr().out
+    assert "own-2026-001" in out
+    assert "Department of Health" in out
+    assert "no changes written" in out
+
+
+def test_dry_run_still_fails_on_an_unresolvable_body(seed_world, manifest_dir):
+    directory = manifest_dir(public_body="Department of Nothing")
+
+    with pytest.raises(Exception, match="No PublicBody matching"):
+        call_command("seed_foi_requests", str(directory), "--dry-run")
+
+
+def test_user_flag_overrides_the_manifest(seed_world, manifest_dir):
+    from froide.foirequest.tests.factories import UserFactory
+
+    other = UserFactory.create(username="other", email="other@example.com")
+    directory = manifest_dir()
+
+    call_command(
+        "seed_foi_requests",
+        str(directory),
+        "--confirm-reviewed",
+        "--user",
+        "other@example.com",
+    )
+
+    assert FoiRequest.objects.get(reference="own-2026-001").user == other

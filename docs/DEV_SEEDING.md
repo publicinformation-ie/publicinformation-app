@@ -18,6 +18,18 @@ search-index update.
 `seed-data/` holds one JSON manifest per request, plus that request's record
 files alongside them. Manifests are processed in filename order.
 
+## Flags
+
+- `--dry-run` — resolves every manifest, user and public body and prints what
+  would be created or updated, writing nothing. Run this first, always.
+- `--confirm-reviewed` — required for a write run. It is your assertion that
+  every attachment has already been redacted offline and reviewed for
+  third-party personal data. There is no way to un-publish an indexed page.
+- `--user EMAIL` — overrides `user_email` in every manifest.
+
+The command refuses to run as a superuser: seeded requests are publicly
+attributed to their owning account, so use a dedicated publishing account.
+
 For each manifest the command creates:
 - a `FoiRequest` with `status=resolved`, tied to the manifest's user
 - the outgoing request message (`kind=import`)
