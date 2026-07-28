@@ -16,8 +16,15 @@ def message_kind_label(message):
 
 @register.filter
 def is_off_platform(foirequest):
-    """True when every message on the request was imported, not exchanged here."""
+    """True when the request's correspondence originated off-platform.
+
+    Provenance is sticky: this keys on the *first* message only. Seeded
+    requests get a real, live secret_address, so they can and do accrue
+    genuine on-platform messages later (a reply, a follow-up) -- that must
+    not make the off-platform disclosure disappear, since the page still
+    mixes off-platform and on-platform correspondence at that point.
+    """
     messages = foirequest.messages
     if not messages:
         return False
-    return all(m.kind == MessageKind.IMPORT for m in messages)
+    return messages[0].kind == MessageKind.IMPORT

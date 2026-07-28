@@ -10,7 +10,7 @@ from froide.foirequest.models.request import Status
 from froide.foirequest.services import generate_unique_secret_address
 from froide.helper.db_utils import save_obj_with_slug
 
-from .manifest import Manifest, parse_dt
+from .manifest import Manifest, ManifestError, parse_dt
 
 # Fields refreshed when a manifest is re-seeded. Messages and attachments are
 # deliberately absent: once seeded they may have published Document pages, and
@@ -32,6 +32,7 @@ def seed_request(manifest: Manifest, user, public_body) -> tuple[FoiRequest, boo
 
     existing = FoiRequest.objects.filter(reference=manifest.reference).first()
     if existing is not None:
+        _check_seeded_ownership(existing, user, manifest.reference)
         with transaction.atomic():
             _update_request(existing, data)
         return existing, False
@@ -49,6 +50,29 @@ def seed_request(manifest: Manifest, user, public_body) -> tuple[FoiRequest, boo
     return foirequest, True
 
 
+def _check_seeded_ownership(existing: FoiRequest, user, reference: str) -> None:
+    """Guard against `reference` colliding with an unrelated request.
+
+    FoiRequest.reference is a plain, non-unique CharField also used
+    elsewhere in upstream Froide (campaign/external refs). A manifest
+    reusing a reference that happens to match a real user's unrelated
+    request must not silently overwrite it -- fail loudly instead so the
+    operator picks a different reference.
+    """
+    matched_this_pipeline = (
+        existing.user_id == user.pk
+        and bool(existing.messages)
+        and all(m.kind == MessageKind.IMPORT for m in existing.messages)
+    )
+    if not matched_this_pipeline:
+        raise ManifestError(
+            f"Reference {reference!r} matches FoiRequest #{existing.pk}, which "
+            "was not created by this seeding pipeline for this user (owner "
+            f"user_id={existing.user_id}, expected {user.pk}). Refusing to "
+            "overwrite it -- pick a different reference."
+        )
+
+
 def _update_request(foirequest: FoiRequest, data: dict) -> None:
     foirequest.title = data["title"]
     foirequest.description = data["request_text"]
@@ -58,6 +82,26 @@ def _update_request(foirequest: FoiRequest, data: dict) -> None:
     foirequest.resolution = data["resolution"]
     foirequest.costs = data.get("costs", 0.0)
     foirequest.save(update_fields=[*UPDATABLE_FIELDS, "visibility"])
+    _sync_document_visibility(foirequest)
+
+
+def _sync_document_visibility(foirequest: FoiRequest) -> None:
+    """Propagate FoiRequest.public to attached filingcabinet Documents.
+
+    Documents created via `create_document()` carry their own independent
+    `public` flag, set once at creation time from the request's public-ness
+    at that moment. Re-seeding with a changed "public" value must keep the
+    document (and its indexed page text) in sync, or a re-seeded-private
+    request can leave a previously-published PDF page reachable.
+    """
+    attachments = FoiAttachment.objects.filter(
+        belongs_to__request=foirequest, document__isnull=False
+    ).select_related("document")
+    for attachment in attachments:
+        document = attachment.document
+        if document.public != foirequest.public:
+            document.public = foirequest.public
+            document.save()
 
 
 def _create_request(data, user, pb, request_date, response_date, reference):

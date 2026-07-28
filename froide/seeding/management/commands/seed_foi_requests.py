@@ -75,7 +75,10 @@ class Command(BaseCommand):
             return
 
         for manifest, user, public_body in plan:
-            foirequest, created = seed_request(manifest, user, public_body)
+            try:
+                foirequest, created = seed_request(manifest, user, public_body)
+            except ManifestError as exc:
+                raise CommandError(f"{manifest.path.name}: {exc}") from None
             verb = "Seeded" if created else "Updated"
             self.stdout.write(
                 self.style.SUCCESS(

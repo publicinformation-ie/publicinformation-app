@@ -1,4 +1,7 @@
+from datetime import timedelta
+
 from django.template import Context, Template
+from django.utils import timezone
 
 import pytest
 
@@ -42,10 +45,34 @@ def test_a_request_whose_messages_are_all_imports_is_off_platform():
 
 
 @pytest.mark.django_db
-def test_a_request_with_any_real_message_is_not_off_platform():
+def test_a_request_whose_first_message_is_an_import_stays_off_platform():
+    """Provenance is sticky: a later real message (e.g. a reply landing on
+    the seeded request's live secret_address) must not make the
+    off-platform disclosure disappear."""
     foirequest = FoiRequestFactory.create()
-    FoiMessageFactory.create(request=foirequest, kind=MessageKind.IMPORT)
-    FoiMessageFactory.create(request=foirequest, kind=MessageKind.EMAIL)
+    FoiMessageFactory.create(
+        request=foirequest, kind=MessageKind.IMPORT, timestamp=timezone.now()
+    )
+    FoiMessageFactory.create(
+        request=foirequest,
+        kind=MessageKind.EMAIL,
+        timestamp=timezone.now() + timedelta(days=1),
+    )
+
+    assert is_off_platform(foirequest) is True
+
+
+@pytest.mark.django_db
+def test_a_request_whose_first_message_is_not_an_import_is_never_off_platform():
+    foirequest = FoiRequestFactory.create()
+    FoiMessageFactory.create(
+        request=foirequest, kind=MessageKind.EMAIL, timestamp=timezone.now()
+    )
+    FoiMessageFactory.create(
+        request=foirequest,
+        kind=MessageKind.IMPORT,
+        timestamp=timezone.now() + timedelta(days=1),
+    )
 
     assert is_off_platform(foirequest) is False
 
