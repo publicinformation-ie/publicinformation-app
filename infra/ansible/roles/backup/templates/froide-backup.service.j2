@@ -3,4 +3,9 @@ Description=Froide production backup (Postgres dump + media -> Restic)
 
 [Service]
 Type=oneshot
+# systemd oneshot units don't populate $HOME unless User= is set, so restic
+# (which needs $HOME or $XDG_CACHE_HOME to locate its cache dir) fails
+# immediately - breaking the pg_dump | gzip | restic pipe before the script
+# ever reaches the healthchecks.io ping at the end.
+Environment=HOME=/root
 ExecStart=/usr/local/bin/froide-backup.sh
