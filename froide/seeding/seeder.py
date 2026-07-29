@@ -1,14 +1,19 @@
 import mimetypes
 import os
+import uuid
+from datetime import date as date_cls
+from datetime import datetime, time
 
 from django.core.files import File
 from django.db import transaction
+from django.utils import timezone
 
 from froide.foirequest.models import FoiAttachment, FoiMessage, FoiRequest
 from froide.foirequest.models.message import MessageKind
 from froide.foirequest.models.request import Status
 from froide.foirequest.services import generate_unique_secret_address
 from froide.helper.db_utils import save_obj_with_slug
+from froide.helper.storage import make_unique_filename
 
 from .manifest import Manifest, ManifestError, parse_dt
 
@@ -23,6 +28,151 @@ UPDATABLE_FIELDS = (
     "resolution",
     "costs",
 )
+
+
+# Requests created through the web UI get a generated reference; a web user
+# does not hand-write the manifest-style one the CLI required.
+WEB_REFERENCE_PREFIX = "web-"
+
+
+def to_datetime(value):
+    """Normalise a form's date to an aware datetime.
+
+    The forms ask for a date, not a timestamp: nobody remembers the minute a
+    letter arrived. Noon local time keeps the stored timestamp on the intended
+    calendar day under any display timezone.
+    """
+    if isinstance(value, datetime):
+        return value if timezone.is_aware(value) else timezone.make_aware(value)
+    if isinstance(value, date_cls):
+        return timezone.make_aware(datetime.combine(value, time(12, 0)))
+    return value
+
+
+def create_draft_request(
+    *, user, public_body, title, request_text, request_date
+) -> FoiRequest:
+    """Step 1: a hidden request with only its outgoing message.
+
+    Hidden (public=False) because nothing is worth publishing until the
+    response is attached in step 2.
+    """
+    request_date = to_datetime(request_date)
+    law = public_body.default_law
+    with transaction.atomic():
+        foirequest = FoiRequest(
+            title=title,
+            reference=f"{WEB_REFERENCE_PREFIX}{uuid.uuid4()}",
+            public_body=public_body,
+            user=user,
+            description=request_text,
+            description_redacted=request_text,
+            public=False,
+            visibility=1,
+            status=Status.AWAITING_RESPONSE,
+            checked=True,
+            is_foi=True,
+            law=law,
+            jurisdiction=law.jurisdiction if law else public_body.jurisdiction,
+            secret_address=generate_unique_secret_address(user),
+            created_at=request_date,
+            last_message=request_date,
+            site_id=1,
+        )
+        save_obj_with_slug(foirequest)
+        _create_outgoing_message(
+            foirequest, user, public_body, request_text, request_date
+        )
+    foirequest._messages = None
+    return foirequest
+
+
+def is_seeded_draft(foirequest: FoiRequest, user) -> bool:
+    """Same IMPORT-only heuristic `_check_seeded_ownership` uses.
+
+    Guards the step-2 URL: a pk in the address bar must not let anyone add a
+    message to a request that is not their own unpublished seeded draft.
+    """
+    return (
+        foirequest.user_id == user.pk
+        and not foirequest.public
+        and bool(foirequest.messages)
+        and all(m.kind == MessageKind.IMPORT for m in foirequest.messages)
+    )
+
+
+def attach_upload(message, upload, names: set) -> FoiAttachment:
+    """Copy a finished TUS upload into a FoiAttachment, synchronously.
+
+    Upstream's postal flow defers this to `move_upload_to_attachment` because
+    it also handles conversion and redaction. Here the bytes are already on
+    local disk and we need `create_document()` called with the request in its
+    final published state, so doing it inline is both simpler and correct.
+    """
+    name = make_unique_filename(upload.filename, names)
+    names.add(name)
+
+    fh = upload.get_file()
+    try:
+        attachment = FoiAttachment.objects.create(
+            belongs_to=message,
+            name=name,
+            file=File(fh, name=name),
+            size=upload.size,
+            filetype=upload.content_type or "application/octet-stream",
+            format=os.path.splitext(name)[1].lstrip(".").lower(),
+            can_approve=True,
+            approved=True,
+        )
+    finally:
+        if fh is not None:
+            fh.close()
+
+    # Deletes the temporary file too; the bytes now live in Django storage.
+    upload.delete()
+
+    # Queues filingcabinet conversion. No-ops for non-PDFs.
+    attachment.create_document()
+    return attachment
+
+
+def publish_response(
+    *, foirequest, response_text, response_date, resolution, uploads
+) -> FoiMessage:
+    """Step 2: add the response message, attach files, go public."""
+    response_date = to_datetime(response_date)
+    with transaction.atomic():
+        message = _create_response_message(
+            foirequest, foirequest.public_body, response_text, response_date
+        )
+
+        # Flip public before attaching: create_document() copies the request's
+        # public flag onto the filingcabinet Document at creation time.
+        foirequest.public = True
+        foirequest.visibility = 2
+        foirequest.status = Status.RESOLVED
+        foirequest.resolution = resolution
+        foirequest.resolved_on = response_date
+        foirequest.last_message = response_date
+        foirequest.save(
+            update_fields=[
+                "public",
+                "visibility",
+                "status",
+                "resolution",
+                "resolved_on",
+                "last_message",
+            ]
+        )
+
+        names: set = set()
+        for upload in uploads:
+            attach_upload(message, upload, names)
+
+        _sync_document_visibility(foirequest)
+
+    foirequest._messages = None
+    return message
 
 
 def seed_request(manifest: Manifest, user, public_body) -> tuple[FoiRequest, bool]:
