@@ -41,9 +41,11 @@ def seed_request(manifest: Manifest, user, public_body) -> tuple[FoiRequest, boo
         foirequest = _create_request(
             data, user, public_body, request_date, response_date, manifest.reference
         )
-        _create_outgoing_message(foirequest, user, public_body, data, request_date)
+        _create_outgoing_message(
+            foirequest, user, public_body, data["request_text"], request_date
+        )
         response_message = _create_response_message(
-            foirequest, public_body, data, response_date
+            foirequest, public_body, data["response_text"], response_date
         )
         for path in manifest.attachment_paths:
             _attach_file(response_message, path)
@@ -132,7 +134,7 @@ def _create_request(data, user, pb, request_date, response_date, reference):
     return foirequest
 
 
-def _create_outgoing_message(foirequest, user, pb, data, request_date):
+def _create_outgoing_message(foirequest, user, pb, request_text: str, request_date):
     subject = f"{foirequest.title} [#{foirequest.pk}]"
     return FoiMessage.objects.create(
         request=foirequest,
@@ -148,13 +150,13 @@ def _create_outgoing_message(foirequest, user, pb, data, request_date):
         timestamp=request_date,
         subject=subject,
         subject_redacted=subject,
-        plaintext=data["request_text"],
-        plaintext_redacted=data["request_text"],
+        plaintext=request_text,
+        plaintext_redacted=request_text,
         status="",
     )
 
 
-def _create_response_message(foirequest, pb, data, response_date):
+def _create_response_message(foirequest, pb, response_text: str, response_date):
     subject = f"Re: {foirequest.title} [#{foirequest.pk}]"
     return FoiMessage.objects.create(
         request=foirequest,
@@ -169,8 +171,8 @@ def _create_response_message(foirequest, pb, data, response_date):
         timestamp=response_date,
         subject=subject,
         subject_redacted=subject,
-        plaintext=data["response_text"],
-        plaintext_redacted=data["response_text"],
+        plaintext=response_text,
+        plaintext_redacted=response_text,
         status="",
     )
 
