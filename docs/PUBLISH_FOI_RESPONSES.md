@@ -12,10 +12,13 @@ path, on production as everywhere else.
 - [ ] The takedown page is live at `https://app.publicinformation.ie/takedown/`
       and linked from the footer. **Nothing is published before this is true.**
 - [ ] A dedicated publishing account exists with `is_trusted` set — not the
-      admin/superuser account, which the `/seed/` views refuse to use. Its
-      display name and `private` setting are publicly visible on every request
-      page it owns; decide both deliberately before seeding, because changing
-      the display name later does not change pages already indexed.
+      admin/superuser account. This is convention, not enforced by the
+      `/seed/` views (they only check `is_trusted`, an independent field a
+      superuser account could also have set) — keeping the two separate is
+      your responsibility. Its display name and `private` setting are
+      publicly visible on every request page it owns; decide both
+      deliberately before seeding, because changing the display name later
+      does not change pages already indexed.
 - [ ] Every PDF has been redacted offline. Once a page is indexed it cannot be
       fully unpublished.
 - [ ] ImageMagick is present on the host (page thumbnails). Check with
