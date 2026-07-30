@@ -1,69 +1,36 @@
 # Publishing off-platform FOI responses to production
 
 Phase 1: the maintainer's own already-answered requests. See
-`docs/DEV_SEEDING.md` for the manifest format and `docs/superpowers/specs/2026-07-28-publish-foi-response-design.md`
-for why it works this way.
+`docs/DEV_SEEDING.md` for the two-step web UI (`/seed/`) and
+`docs/superpowers/specs/2026-07-28-publish-foi-response-design.md`
+for why it works this way. The `seed_foi_requests` management command and its
+JSON manifest format were removed on 2026-07-29; the web UI is now the only
+path, on production as everywhere else.
 
 ## Before you start
 
 - [ ] The takedown page is live at `https://app.publicinformation.ie/takedown/`
       and linked from the footer. **Nothing is published before this is true.**
-- [ ] A dedicated publishing account exists — not the admin account, which the
-      command refuses to use. Its display name and `private` setting are
-      publicly visible on every request page it owns; decide both deliberately
-      before seeding, because changing the display name later does not change
-      pages already indexed.
+- [ ] A dedicated publishing account exists with `is_trusted` set — not the
+      admin/superuser account, which the `/seed/` views refuse to use. Its
+      display name and `private` setting are publicly visible on every request
+      page it owns; decide both deliberately before seeding, because changing
+      the display name later does not change pages already indexed.
 - [ ] Every PDF has been redacted offline. Once a page is indexed it cannot be
       fully unpublished.
 - [ ] ImageMagick is present on the host (page thumbnails). Check with
       `ansible prod -m shell -a 'convert -version'`. Missing means documents
       still get text and search, only previews are lost — not a blocker.
 
-## Dry run
+## Publish
 
-```bash
-ssh prod
-sudo -u froide bash -c '
-  cd /mnt/data/froide/app &&
-  set -a && source .env && set +a &&
-  exec .venv/bin/python manage.py seed_foi_requests \
-    /mnt/data/froide/seed-data/foi-requests --dry-run
-'
-```
-
-`DATABASE_URL` and the rest of the app config live in
-`/mnt/data/froide/app/.env` (mode `0600`, owned by `froide` — see
-`infra/ansible/roles/froide/tasks/main.yml` around the "Deploy .env" task).
-Only the systemd units load it automatically via `EnvironmentFile=`; run
-by hand, nothing sources it for you. Two failure modes to avoid:
-
-- Sourcing `.env` in your own (root) shell and then `sudo -u froide python
-  manage.py ...` does **not** work — `sudo` resets the environment for the
-  target user by default, so the exported vars don't survive the switch.
-  Source `.env` *inside* the `sudo -u froide bash -c '...'` subshell, as
-  above, so export and execution happen in the same process.
-- Without `DATABASE_URL` set at all, Django's `DatabaseURLValue` doesn't
-  error — it silently falls back to its literal default
-  `postgis://froide:froide@127.0.0.1:5432/froide`, which fails with
-  `password authentication failed for user "froide"`. That error means the
-  env wasn't loaded, not that the real password is wrong.
-
-Fix everything the dry run reports before continuing. Expect it to reject:
-ambiguous public body names, PDFs with no extractable text, missing files.
-
-## Write run
-
-```bash
-sudo -u froide bash -c '
-  cd /mnt/data/froide/app &&
-  set -a && source .env && set +a &&
-  exec .venv/bin/python manage.py seed_foi_requests \
-    /mnt/data/froide/seed-data/foi-requests --confirm-reviewed
-'
-```
-
-Add `--user someone@example.com` to either command to override the
-manifest's `user_email` for that run. Record the request URLs it prints.
+Log in to `https://app.publicinformation.ie/` as the trusted publishing
+account, then use `/seed/new/` (step 1: title, public body, request date,
+request text) followed by `/seed/<pk>/response/` (step 2: response date,
+response text, outcome, PDFs, attestation checkbox). See `docs/DEV_SEEDING.md`
+for the full flow and the requirements on uploaded files (PDF only, must have
+selectable text). An unfinished step-1 draft is listed at `/seed/` for
+resuming later.
 
 ## Verify
 
