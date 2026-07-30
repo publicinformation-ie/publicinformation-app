@@ -54,11 +54,17 @@ class MyDraftsView(TrustedUserRequiredMixin, ListView):
     template_name = "seeding/drafts.html"
 
     def get_queryset(self):
-        return (
+        candidates = (
             FoiRequest.objects.filter(user=self.request.user, public=False)
             .select_related("public_body")
             .order_by("-created_at")
         )
+        # `public=False` alone also matches a trusted user's real embargoed/
+        # private requests, not just seeded drafts (see determine_visibility()
+        # in froide.foirequest.models.request). Narrow to the same IMPORT-only
+        # heuristic is_seeded_draft() uses so this list only ever shows
+        # requests this pipeline created.
+        return [fr for fr in candidates if is_seeded_draft(fr, self.request.user)]
 
 
 class ResponseUploadView(TrustedUserRequiredMixin, FormView):

@@ -6,7 +6,11 @@ from django.urls import reverse
 import pytest
 
 from froide.foirequest.models import FoiRequest
-from froide.foirequest.tests.factories import UserFactory
+from froide.foirequest.tests.factories import (
+    FoiMessageFactory,
+    FoiRequestFactory,
+    UserFactory,
+)
 from froide.seeding.seeder import create_draft_request
 from froide.seeding.tests.pdfs import PDF_WITH_TEXT, PDF_WITHOUT_TEXT
 
@@ -116,6 +120,23 @@ def test_drafts_view_lists_only_the_requesting_users_own_drafts(
 def test_drafts_view_excludes_published_requests(client, seed_world, trusted_user):
     published = make_draft(trusted_user, seed_world, title="Already out")
     FoiRequest.objects.filter(pk=published.pk).update(public=True, visibility=2)
+    client.force_login(trusted_user)
+
+    response = client.get(reverse("seeding-drafts"))
+
+    assert list(response.context["object_list"]) == []
+
+
+def test_drafts_view_excludes_real_private_requests_not_made_by_this_pipeline(
+    client, trusted_user
+):
+    """`public=False` alone also matches a trusted user's genuine embargoed or
+    private FOI requests, not just seeded drafts (see `determine_visibility()`
+    in `froide.foirequest.models.request`). Only requests matching the
+    IMPORT-only heuristic `is_seeded_draft()` uses should show up here — else
+    the "Add response" link would 403 via `is_seeded_draft` if clicked."""
+    private_request = FoiRequestFactory.create(user=trusted_user, public=False)
+    FoiMessageFactory.create(request=private_request, sender_user=trusted_user)
     client.force_login(trusted_user)
 
     response = client.get(reverse("seeding-drafts"))
