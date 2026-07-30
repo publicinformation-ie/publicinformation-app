@@ -25,6 +25,11 @@
                         <a href="{% if menu != 'drafts' %}{% url 'account-drafts' %}{% endif %}"
                            class="nav-link{% if menu == 'drafts' %} active{% endif %}">{% trans "Request drafts" %}</a>
                     </li>
+                    {% if request.user.is_trusted %}
+                        <li class="nav-item">
+                            <a href="{% url 'seeding-drafts' %}" class="nav-link">{% trans "Publish an off-platform request" %}</a>
+                        </li>
+                    {% endif %}
                     <li class="nav-item">
                         <a href="{% if menu != 'following' %}{% url 'account-following' %}{% endif %}"
                            class="nav-link{% if menu == 'following' %} active{% endif %}">

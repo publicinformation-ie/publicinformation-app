@@ -240,3 +240,16 @@ def test_step_two_403s_on_an_already_published_request(
     url = reverse("seeding-upload_response", kwargs={"pk": draft.pk})
 
     assert client.get(url).status_code == 403
+
+
+def test_the_account_page_links_to_seeding_only_for_trusted_users(
+    client, seed_world, trusted_user
+):
+    account_url = reverse("account-show")
+    seeding_url = reverse("seeding-drafts")
+
+    client.force_login(trusted_user)
+    assert seeding_url in client.get(account_url, follow=True).content.decode()
+
+    client.force_login(seed_world["user"])
+    assert seeding_url not in client.get(account_url, follow=True).content.decode()
