@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}
+    {% trans "My unpublished drafts" %}
+{% endblock title %}
+{% block body %}
+    <div class="container my-5">
+        <div class="row">
+            <div class="col-lg-8">
+                <h1>{% trans "My unpublished drafts" %}</h1>
+                <p class="text-muted">
+                    {% trans "Requests you have recorded but not yet published. They are not visible to anyone else." %}
+                </p>
+                {% if object_list %}
+                    <ul class="list-group mb-4">
+                        {% for foirequest in object_list %}
+                            <li class="list-group-item d-flex justify-content-between align-items-center">
+                                <span>
+                                    <strong>{{ foirequest.title }}</strong>
+                                    <br>
+                                    <small class="text-muted">{{ foirequest.public_body.name }} — {{ foirequest.created_at|date:"j F Y" }}</small>
+                                </span>
+                                <a class="btn btn-sm btn-outline-primary"
+                                   href="{% url 'seeding-upload_response' pk=foirequest.pk %}">{% trans "Add response" %}</a>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                {% else %}
+                    <p>{% trans "You have no unpublished drafts." %}</p>
+                {% endif %}
+                <a href="{% url 'seeding-create_request' %}" class="btn btn-primary">{% trans "Record a new request" %}</a>
+            </div>
+        </div>
+    </div>
+{% endblock body %}

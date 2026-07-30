@@ -114,6 +114,7 @@ froide_urlpatterns += [
         TemplateView.as_view(template_name="takedown.html"),
         name="takedown",
     ),
+    path("seed/", include("froide.seeding.urls")),
 ]
 
 if len(settings.LANGUAGES) > 1:

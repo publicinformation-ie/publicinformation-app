@@ -6,14 +6,19 @@ back empty. run_ocr_on_image() returns "" rather than raising when pytesseract
 is absent, so on a host without OCR a scanned PDF becomes a silently empty
 document page. Checking with the same extractor here is therefore exactly
 predictive: if this returns False, the published page would have no text.
+
+`filename` exists because TUS uploads are stored at extensionless temporary
+paths; the browser-supplied filename is the only thing that says whether the
+bytes are meant to be a PDF.
 """
 
 from pathlib import Path
 
 
-def has_extractable_text(path) -> bool:
+def has_extractable_text(path, filename: str | None = None) -> bool:
     path = Path(path)
-    if path.suffix.lower() != ".pdf":
+    name = filename if filename is not None else path.name
+    if not name.lower().endswith(".pdf"):
         return True
 
     try:

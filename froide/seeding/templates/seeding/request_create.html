@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% load form_helper %}
+{% load frontendbuild %}
+{% block title %}
+    {% trans "Publish a request: step 1" %}
+{% endblock title %}
+{% block body %}
+    <div class="container my-5">
+        <div class="row">
+            <div class="col-lg-8">
+                <h1>{% trans "Publish an off-platform request" %}</h1>
+                <p class="text-muted">
+                    {% trans "Step 1 of 2 — record the request you sent. Nothing is published until you attach the response in step 2." %}
+                </p>
+                <form method="post">
+                    {% csrf_token %}
+                    {% render_form form horizontal=False %}
+                    <button type="submit" class="btn btn-primary">{% trans "Continue to response upload" %}</button>
+                    <a href="{% url 'seeding-drafts' %}" class="btn btn-link">{% trans "My drafts" %}</a>
+                </form>
+            </div>
+        </div>
+    </div>
+{% endblock body %}
+{% block scripts %}
+    {{ block.super }}
+    {% addfrontendbuild "publicbody.js" %}
+{% endblock scripts %}
