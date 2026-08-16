@@ -5,6 +5,7 @@ from django.utils.html import escape
 
 from froide.foirequest.models import FoiRequest, RequestDraft
 from froide.foirequest.tests import factories
+from froide.publicbody.factories import PublicBodyFactory
 from froide.publicbody.models import PublicBody
 
 User = get_user_model()
@@ -132,6 +133,56 @@ class RequestDraftTest(TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertTrue(response["Location"].endswith(drafts_url))
         self.assertTrue(RequestDraft.objects.all().count() == 0)
+
+    def test_draft_save_no_email_publicbody(self):
+        no_email_pb = PublicBodyFactory.create(email="", confirmed=True)
+        ok = self.client.login(email="info@fragdenstaat.de", password="froide")
+        self.assertTrue(ok)
+
+        post = {
+            "subject": "Test-Subject",
+            "body": "This is another test body with Ümläut€n",
+            "public": True,
+            "save_draft": "true",
+            "publicbody": str(no_email_pb.pk),
+        }
+        response = self.client.post(
+            reverse(
+                "foirequest-make_request",
+                kwargs={"publicbody_slug": no_email_pb.slug},
+            ),
+            post,
+        )
+        self.assertEqual(response.status_code, 302)
+        drafts_url = reverse("account-drafts")
+        self.assertTrue(response["Location"].endswith(drafts_url))
+
+        user = User.objects.filter(email="info@fragdenstaat.de").get()
+        draft = RequestDraft.objects.get(user=user)
+        self.assertEqual(draft.subject, post["subject"])
+        self.assertEqual(list(draft.publicbodies.all()), [no_email_pb])
+
+    def test_submit_no_email_publicbody_blocked(self):
+        no_email_pb = PublicBodyFactory.create(email="", confirmed=True)
+        ok = self.client.login(email="info@fragdenstaat.de", password="froide")
+        self.assertTrue(ok)
+
+        post = {
+            "subject": "Test-Subject",
+            "body": "This is another test body with Ümläut€n",
+            "public": True,
+            "publicbody": str(no_email_pb.pk),
+        }
+        baseline = FoiRequest.objects.count()
+        response = self.client.post(
+            reverse(
+                "foirequest-make_request",
+                kwargs={"publicbody_slug": no_email_pb.slug},
+            ),
+            post,
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(FoiRequest.objects.count(), baseline)
 
     def test_draft_make_request(self):
         ok = self.client.login(email="info@fragdenstaat.de", password="froide")

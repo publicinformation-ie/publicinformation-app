@@ -24,7 +24,7 @@ The format is quite simple.
 name
   (required) The name of the public body.
 email
-  (optional) If you give no email, users will not be able to make requests to this public body. You can fill in email addresses later through the admin.
+  (optional) If you give no email, users will not be able to submit requests to this public body. They can still select it on the request form and save a draft against it; on submit they get an error asking them to save the request as a draft instead. You can fill in email addresses later through the admin.
 jurisdiction__slug
   (required) Give the slug of the jurisdiction this public body belongs to.
 other_names

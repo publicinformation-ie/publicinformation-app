@@ -538,7 +538,7 @@ class MakeRequestView(FormView):
         if publicbody_ids:
             publicbody_ids = publicbody_ids.split("+")
             try:
-                publicbodies = PublicBody.objects.filter(pk__in=publicbody_ids)
+                publicbodies = PublicBody._default_manager.filter(pk__in=publicbody_ids)
             except ValueError:
                 raise Http404 from None
             if len(publicbody_ids) != len(publicbodies):
@@ -547,8 +547,6 @@ class MakeRequestView(FormView):
                 raise Http404
         elif publicbody_slug is not None:
             publicbody = get_object_or_404(PublicBody, slug=publicbody_slug)
-            if not publicbody.email:
-                raise Http404
             publicbodies = [publicbody]
         return publicbodies
 
@@ -661,6 +659,7 @@ class MakeRequestView(FormView):
                     "request_form": request_form.as_data(),
                     "user_form": user_form.as_data() if user_form else None,
                     "proof_form": proof_form.as_data() if proof_form else None,
+                    "publicbody_form": publicbody_form.as_data(),
                 },
                 status=400,
             )
@@ -712,6 +711,27 @@ class MakeRequestView(FormView):
         data = dict(request_form.cleaned_data)
         data["user"] = user
         data["publicbodies"] = publicbody_form.get_publicbodies()
+
+        law_type = request_form.cleaned_data.get("law_type")
+        responsibility = request_form.cleaned_data.get("responsibility")
+        for publicbody in data["publicbodies"]:
+            if not publicbody.get_email(
+                law_type=law_type, responsibility=responsibility
+            ):
+                publicbody_form.add_error(
+                    "publicbody",
+                    _(
+                        "This authority has no contact email on record, so the "
+                        "request cannot be sent yet. Please save it as a draft "
+                        "instead."
+                    ),
+                )
+                return self.form_invalid(
+                    request_form=request_form,
+                    publicbody_form=publicbody_form,
+                    user_form=user_form,
+                    proof_form=proof_form,
+                )
 
         if not user.is_authenticated:
             data.update(user_form.cleaned_data)

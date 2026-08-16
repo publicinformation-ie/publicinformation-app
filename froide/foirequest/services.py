@@ -1,3 +1,4 @@
+import logging
 import re
 import uuid
 from datetime import timedelta
@@ -39,6 +40,8 @@ from .utils import (
 )
 
 User = get_user_model()
+
+logger = logging.getLogger(__name__)
 
 
 class BaseService(object):
@@ -282,7 +285,13 @@ class CreateRequestService(BaseService):
         FoiRequest.request_created.send(
             sender=foirequest, reference=data.get("reference", "")
         )
-        if send_now:
+        if send_now and not message.recipient_email:
+            logger.warning(
+                "Skipping send for request %s: public body %s has no email address",
+                foirequest.pk,
+                publicbody.pk,
+            )
+        elif send_now:
             message.send(attachments=attachments)
             message.save()
             FoiRequest.message_sent.send(

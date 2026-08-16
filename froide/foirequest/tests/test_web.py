@@ -111,7 +111,7 @@ def test_request_to(world, client):
     response = client.get(
         reverse("foirequest-make_request", kwargs={"publicbody_slug": p.slug})
     )
-    assert response.status_code == 404
+    assert response.status_code == 200
 
 
 @pytest.mark.django_db

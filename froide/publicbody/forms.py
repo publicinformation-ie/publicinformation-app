@@ -34,7 +34,7 @@ from .widgets import PublicBodySelect
 
 class PublicBodyForm(JSONMixin, forms.Form):
     publicbody = forms.ModelChoiceField(
-        queryset=PublicBody.objects.all(),
+        queryset=PublicBody._default_manager.filter(confirmed=True),
         widget=PublicBodySelect,
         label=_("Search for a topic or a public body:"),
     )
@@ -55,7 +55,7 @@ class PublicBodyForm(JSONMixin, forms.Form):
 
 class MultiplePublicBodyForm(PublicBodyForm):
     publicbody = forms.ModelMultipleChoiceField(
-        queryset=PublicBody.objects.all().prefetch_related(
+        queryset=PublicBody._default_manager.filter(confirmed=True).prefetch_related(
             "classification",
             "jurisdiction",
             "categories",

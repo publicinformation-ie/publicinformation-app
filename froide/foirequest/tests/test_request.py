@@ -1690,23 +1690,18 @@ def test_empty_pb_email(world, client, pb):
     response = client.get(
         reverse("foirequest-make_request", kwargs={"publicbody_slug": pb.slug})
     )
-    assert response.status_code == 404
+    assert response.status_code == 200
     post = {
         "subject": "Test-Subject",
         "body": "This is a test body",
         "publicbody": str(pb.pk),
     }
-    response = client.post(reverse("foirequest-make_request"), post)
-    assert response.status_code == 400
-    post = {
-        "subject": "Test-Subject",
-        "body": "This is a test body",
-        "publicbody": str(pb.pk),
-    }
+    baseline = FoiRequest.objects.count()
     response = client.post(reverse("foirequest-make_request"), post)
     assert response.status_code == 400
     assert "publicbody" in response.context["publicbody_form"].errors
     assert len(response.context["publicbody_form"].errors) == 1
+    assert FoiRequest.objects.count() == baseline
 
 
 @mock.patch(
