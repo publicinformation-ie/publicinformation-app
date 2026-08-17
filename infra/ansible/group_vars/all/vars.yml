@@ -1,8 +1,8 @@
 data_dir: /mnt/data
 volume_device: /dev/disk/by-id/scsi-0HC_Volume_106401280
-domain: app.publicinformation.ie
+domain: foi.publicinformation.ie
 froide_git_repo: https://codeberg.org/publicinformation-ie/froide.git
-# Values from statcounter.com for the app.publicinformation.ie project —
+# Values from statcounter.com for the foi.publicinformation.ie project —
 # these are public identifiers (not secrets), safe to commit.
 statcounter_project_id: "13337415"
 statcounter_security_code: "60d667f5"

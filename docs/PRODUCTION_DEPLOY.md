@@ -130,7 +130,7 @@ sent).
       if it was discussed in a prior session — see "Flipping the gate"
       above.
 - [ ] Final smoke test after the flip: submit one real FOI request via
-      `https://app.publicinformation.ie/` to a real public body's actual FOI
+      `https://foi.publicinformation.ie/` to a real public body's actual FOI
       email (one the sender is prepared to have actually contacted).
       Confirm via `journalctl -u froide-celery-worker` that the send
       succeeded with no `FOI_SANDBOX_ALLOWED_RECIPIENT_DOMAINS` drop

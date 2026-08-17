@@ -119,7 +119,7 @@
     dest: /etc/fail2ban/jail.d/caddy-abuse.local
     content: |
       [caddy-abuse]
-      # app.publicinformation.ie is fronted by Bunny CDN. Caddy's trusted_proxies
+      # foi.publicinformation.ie is fronted by Bunny CDN. Caddy's trusted_proxies
       # (see Caddyfile.j2 + bunny-trusted-proxies-refresh.timer) is scoped to
       # Bunny's published edge server IPs and reads the real visitor IP from
       # Bunny's X-Real-Ip header, so client_ip here is the actual visitor, not
@@ -165,7 +165,7 @@
 
 - name: Smoke test - HTTPS homepage responds
   ansible.builtin.uri:
-    url: https://app.publicinformation.ie/
+    url: https://foi.publicinformation.ie/
     status_code: 200
   register: smoke_https
   retries: 10
@@ -174,7 +174,7 @@
 
 - name: F1 acceptance - direct /protected request is refused (no bypass)
   ansible.builtin.uri:
-    url: https://app.publicinformation.ie/protected/foi/does-not-matter.pdf
+    url: https://foi.publicinformation.ie/protected/foi/does-not-matter.pdf
     status_code: [403, 404]
   register: f1_direct
   # A 200 here would mean the file was served off disk with no permission

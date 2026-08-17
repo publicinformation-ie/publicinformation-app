@@ -9,7 +9,7 @@ path, on production as everywhere else.
 
 ## Before you start
 
-- [ ] The takedown page is live at `https://app.publicinformation.ie/takedown/`
+- [ ] The takedown page is live at `https://foi.publicinformation.ie/takedown/`
       and linked from the footer. **Nothing is published before this is true.**
 - [ ] A dedicated publishing account exists with `is_trusted` set — not the
       admin/superuser account. This is convention, not enforced by the
@@ -27,7 +27,7 @@ path, on production as everywhere else.
 
 ## Publish
 
-Log in to `https://app.publicinformation.ie/` as the trusted publishing
+Log in to `https://foi.publicinformation.ie/` as the trusted publishing
 account, then use `/seed/new/` (step 1: title, public body, request date,
 request text) followed by `/seed/<pk>/response/` (step 2: response date,
 response text, outcome, PDFs, attestation checkbox). See `docs/DEV_SEEDING.md`
@@ -56,7 +56,7 @@ resuming later.
       PDF slipped past the pre-check or conversion failed — unpublish it and
       report the gap.
 - [ ] **Pages are reachable logged out.** For each URL:
-      `curl -sS -o /dev/null -w '%{http_code}\n' --resolve app.publicinformation.ie:443:<origin-ip> <url>`
+      `curl -sS -o /dev/null -w '%{http_code}\n' --resolve foi.publicinformation.ie:443:<origin-ip> <url>`
       Use `--resolve` to bypass BunnyCDN and hit the origin, per the
       `phaseP-a-complete` notes.
 - [ ] **Purge Bunny's cache, then re-check every URL through the real CDN
@@ -74,7 +74,7 @@ resuming later.
       `show.html` emits `noindex` when `not object.is_foi`, `object.same_as`, or
       `object.no_index` — the seeder sets `is_foi=True` and neither of the
       others, so this should be clean.
-- [ ] **Pages are in the sitemap.** `curl -sS https://app.publicinformation.ie/sitemap.xml`
+- [ ] **Pages are in the sitemap.** `curl -sS https://foi.publicinformation.ie/sitemap.xml`
       then fetch the `foirequest` section and grep for a seeded slug.
 - [ ] **The off-platform notice renders** on each seeded page, logged out.
 - [ ] **The takedown link works** from both the footer and the notice.

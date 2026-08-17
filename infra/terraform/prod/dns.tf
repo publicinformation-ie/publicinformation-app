@@ -18,9 +18,9 @@ resource "bunnynet_dns_record" "www" {
   ttl   = 300
 }
 
-resource "bunnynet_dns_record" "app" {
+resource "bunnynet_dns_record" "foi" {
   zone  = data.bunnynet_dns_zone.root.id
-  name  = "app"
+  name  = "foi"
   type  = "A"
   value = hcloud_server.vps.ipv4_address
   ttl   = 300
@@ -28,7 +28,7 @@ resource "bunnynet_dns_record" "app" {
   # Explicit so future dashboard toggles show as plan drift instead of
   # silently taking effect — a prior incident where this flag was flipped
   # outside Terraform caused an infinite self-redirect on
-  # app.publicinformation.ie, invisible to `terraform plan` since the
+  # foi.publicinformation.ie, invisible to `terraform plan` since the
   # attribute wasn't declared here at the time.
   #
   # Re-enabled 2026-07-20 for Bunny CDN acceleration/bot-protection; Bunny

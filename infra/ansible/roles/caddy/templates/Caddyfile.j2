@@ -1,5 +1,5 @@
 {
-  # app.publicinformation.ie sits behind Bunny CDN, so the TCP peer Caddy sees
+  # foi.publicinformation.ie sits behind Bunny CDN, so the TCP peer Caddy sees
   # is always a Bunny edge server, not the visitor. This scopes header trust
   # to Bunny's current edge IPs (refreshed by bunny-trusted-proxies-refresh.timer,
   # see infra/ansible/roles/caddy/tasks/main.yml) and reads the real visitor IP
@@ -19,7 +19,7 @@
 # opts this site out of the auto-redirect so :80 serves the app directly,
 # the same as :443 - TLS is already terminated at Bunny's edge for real
 # visitors, so this port is effectively Bunny's private origin-pull channel.
-http://app.publicinformation.ie, app.publicinformation.ie {
+http://foi.publicinformation.ie, foi.publicinformation.ie {
   tls {
     dns bunny {{ vault_bunny_api_key }}
   }
