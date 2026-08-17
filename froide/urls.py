@@ -114,6 +114,21 @@ froide_urlpatterns += [
         TemplateView.as_view(template_name="takedown.html"),
         name="takedown",
     ),
+    path(
+        "about/",
+        TemplateView.as_view(template_name="about.html"),
+        name="about",
+    ),
+    path(
+        "terms/",
+        TemplateView.as_view(template_name="terms.html"),
+        name="terms",
+    ),
+    path(
+        "privacy/",
+        TemplateView.as_view(template_name="privacy.html"),
+        name="privacy",
+    ),
     path("seed/", include("froide.seeding.urls")),
 ]
 

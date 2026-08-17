@@ -912,7 +912,34 @@ def test_footer_grid_and_flat_menu(world, client):
     menu = footer.select_one("ul.footer__menu")
     assert "footer__menu--flat" in menu.get("class", [])
     links = [a.get_text(strip=True) for a in menu.select("a")]
-    assert links == ["About", "Terms of Use", "Privacy Statement", "Help"]
+    for label in ["About", "Terms of Use", "Privacy Statement"]:
+        assert label in links
+    assert links.index("About") < links.index("Terms of Use")
+    assert links.index("Terms of Use") < links.index("Privacy Statement")
+    assert "Help" not in links
+
+    hrefs = {
+        a.get_text(strip=True): a["href"] for a in menu.select("a") if a.get("href")
+    }
+    assert hrefs["About"] == reverse("about")
+    assert hrefs["Terms of Use"] == reverse("terms")
+    assert hrefs["Privacy Statement"] == reverse("privacy")
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "url_name,marker",
+    [
+        ("about", "Freedom of Information"),
+        ("terms", "Terms of Use"),
+        ("privacy", "Privacy"),
+    ],
+)
+def test_informational_pages_load(client, url_name, marker):
+    response = client.get(reverse(url_name))
+
+    assert response.status_code == 200
+    assertContains(response, marker)
 
 
 @pytest.mark.django_db

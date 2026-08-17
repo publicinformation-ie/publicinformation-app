@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% url 'takedown' as takedown_url %}
+{% block title %}
+    {% trans "Terms of Use" %}
+{% endblock %}
+{% block metadescription %}
+    {% trans "The terms of use that apply when you use publicinformation.ie." %}
+{% endblock %}
+{% block body %}
+    <div class="container my-5">
+        <div class="row">
+            <div class="col-lg-8">
+                <h1>{% trans "Terms of Use" %}</h1>
+                <p>
+                    {% blocktrans %}These terms govern your use of publicinformation.ie. By using the site you agree to them. The site is operated by an individual, Dave Anderson, on a non-commercial and best-effort basis, and these terms reflect that.{% endblocktrans %}
+                </p>
+                <h2>{% trans "Using the service" %}</h2>
+                <p>
+                    {% blocktrans %}publicinformation.ie is provided for viewing Freedom of Information records and for submitting FOI requests to public bodies in Ireland. You may use it for these purposes only.{% endblocktrans %}
+                </p>
+                <h2>{% trans "Your responsibilities" %}</h2>
+                <ul>
+                    <li>
+                        {% blocktrans %}You are responsible for the content you submit. Only make a request in your own name, and do not impersonate anyone else.{% endblocktrans %}
+                    </li>
+                    <li>
+                        {% blocktrans %}Keep your request accurate, lawful, and free of defamatory or abusive material. Your request — including your name and its text — is published on this site and may be republished elsewhere.{% endblocktrans %}
+                    </li>
+                    <li>
+                        {% blocktrans %}Do not submit personal data about other people unless it is necessary for the request.{% endblocktrans %}
+                    </li>
+                    <li>
+                        {% blocktrans %}Do not use the site to interfere with other users, to attack public bodies, or for any unlawful purpose.{% endblocktrans %}
+                    </li>
+                </ul>
+                <h2>{% trans "Content on this site" %}</h2>
+                <p>
+                    {% blocktrans %}Records and responses published here come from public bodies and are provided on a best-effort basis. They may be inaccurate, out of date, or incomplete. If you believe something should not be published, please use the <a href="{{ takedown_url }}">Report a problem with a published record</a> page.{% endblocktrans %}
+                </p>
+                <h2>{% trans "No guarantee and no liability" %}</h2>
+                <p>
+                    {% blocktrans %}The service is provided "as is" without warranty of any kind, express or implied. To the maximum extent permitted by law, the operator accepts no liability for any loss or damage arising from your use of the site, from reliance on its content, or from any interruption or unavailability of the service.{% endblocktrans %}
+                </p>
+                <h2>{% trans "Changes to these terms" %}</h2>
+                <p>
+                    {% blocktrans %}These terms may be updated from time to time. Continued use of the site after a change means you accept the updated terms.{% endblocktrans %}
+                </p>
+                <h2>{% trans "Contact" %}</h2>
+                <p>
+                    {% blocktrans %}Questions about these terms can be sent to{% endblocktrans %}
+                    <a href="mailto:{{ SITE_EMAIL }}">{{ SITE_EMAIL }}</a>.
+                </p>
+            </div>
+        </div>
+    </div>
+{% endblock body %}

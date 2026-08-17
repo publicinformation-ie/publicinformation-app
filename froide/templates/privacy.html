@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% url 'takedown' as takedown_url %}
+{% block title %}
+    {% trans "Privacy Statement" %}
+{% endblock %}
+{% block metadescription %}
+    {% trans "How publicinformation.ie handles the personal data it collects and publishes." %}
+{% endblock %}
+{% block body %}
+    <div class="container my-5">
+        <div class="row">
+            <div class="col-lg-8">
+                <h1>{% trans "Privacy Statement" %}</h1>
+                <p>
+                    {% blocktrans %}This statement explains how publicinformation.ie handles personal data. The platform is operated by an individual, Dave Anderson, on a non-commercial and best-effort basis.{% endblocktrans %}
+                </p>
+                <h2>{% trans "Who is responsible for your data" %}</h2>
+                <p>
+                    {% blocktrans %}For the purposes of the General Data Protection Regulation (GDPR), the data controller is the operator of this site, Dave Anderson, reachable at{% endblocktrans %}
+                    <a href="mailto:{{ SITE_EMAIL }}">{{ SITE_EMAIL }}</a>.
+                </p>
+                <h2>{% trans "What data we collect" %}</h2>
+                <ul>
+                    <li>
+                        {% blocktrans %}When you create an account and submit a request, we collect your name and email address.{% endblocktrans %}
+                    </li>
+                    <li>
+                        {% blocktrans %}Your name and the text of your requests are published on this site, as required for Freedom of Information. This is a core function of the service and the legal basis for publishing it.{% endblocktrans %}
+                    </li>
+                    <li>
+                        {% blocktrans %}Records released by public bodies may contain personal data. Where a record includes personal information that should not be published, we will act on reports via the <a href="{{ takedown_url }}">Report a problem with a published record</a> page.{% endblocktrans %}
+                    </li>
+                    <li>
+                        {% blocktrans %}We use technical cookies and session data needed for the site to work, and we keep standard server logs.{% endblocktrans %}
+                    </li>
+                </ul>
+                <h2>{% trans "Who we share data with" %}</h2>
+                <p>
+                    {% blocktrans %}Published requests and responses are visible to everyone on the internet. We use hosting and infrastructure providers to run the site, and email services to send you notifications about your requests. We do not sell or rent personal data, and we do not use advertising.{% endblocktrans %}
+                </p>
+                <h2>{% trans "How long we keep data" %}</h2>
+                <p>
+                    {% blocktrans %}Account data is kept while your account is active. Published FOI correspondence is kept for the public record, consistent with the purpose of the service.{% endblocktrans %}
+                </p>
+                <h2>{% trans "Your rights" %}</h2>
+                <p>
+                    {% blocktrans %}Under the GDPR you have rights to access, rectify, and in some circumstances erase your personal data, and to object to or restrict its processing. Because requests are published as public records, some of these rights are limited by the nature of the service. To exercise your rights, contact{% endblocktrans %}
+                    <a href="mailto:{{ SITE_EMAIL }}">{{ SITE_EMAIL }}</a>.
+                    {% blocktrans %}You also have the right to complain to the Irish Data Protection Commission.{% endblocktrans %}
+                </p>
+            </div>
+        </div>
+    </div>
+{% endblock body %}

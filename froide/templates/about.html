@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% url 'takedown' as takedown_url %}
+{% block title %}
+    {% trans "About" %}
+{% endblock %}
+{% block metadescription %}
+    {% trans "About publicinformation.ie, the portal for viewing and submitting Freedom of Information requests in Ireland." %}
+{% endblock %}
+{% block body %}
+    <div class="container my-5">
+        <div class="row">
+            <div class="col-lg-8">
+                <h1>{% trans "About publicinformation.ie" %}</h1>
+                <p class="lead">
+                    {% blocktrans %}publicinformation.ie is a web portal for viewing and submitting Freedom of Information (FOI) requests. You can search records already released by public bodies, read how others have asked, and send your own request to any Irish public body covered by the Freedom of Information Act 2014.{% endblocktrans %}
+                </p>
+                <h2>{% trans "How it works" %}</h2>
+                <p>
+                    {% blocktrans %}Requests you make through this site are published here so that the correspondence around them is a public record — that is the point of Freedom of Information. Your name and the text of your request become public when you submit it, and public bodies' responses are published too.{% endblocktrans %}
+                </p>
+                <h2>{% trans "Built on open source" %}</h2>
+                <p>
+                    {% blocktrans %}This site runs on <a href="https://froide.org">Froide</a>, the free and open-source platform for Freedom of Information portals, which powers FOI sites in countries around the world. You can find the software and its source code at the <a href="https://github.com/okfde/froide">Froide project on GitHub</a>.{% endblocktrans %}
+                </p>
+                <h2>{% trans "Who runs it" %}</h2>
+                <p>
+                    {% blocktrans %}The platform is managed by an individual, Dave Anderson, on a non-commercial and best-effort basis. There is no organisation behind it and no commercial interest in the data it publishes. It is provided as a public service, with the reliability and support that an individual best-effort project can offer.{% endblocktrans %}
+                </p>
+                <p>
+                    {% blocktrans %}If something published here should not be, tell us via the <a href="{{ takedown_url }}">Report a problem with a published record</a> page, or email us at{% endblocktrans %}
+                    <a href="mailto:{{ SITE_EMAIL }}">{{ SITE_EMAIL }}</a>.
+                </p>
+            </div>
+        </div>
+    </div>
+{% endblock body %}
