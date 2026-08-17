@@ -112,36 +112,6 @@
                         {% endif %}
                     {% endblock nav_account_login %}
                     {% block language_select %}
-                        {% if USER_LANGUAGES|length > 1 %}
-                            <li class="nav-item dropdown">
-                                {% for lang_code, language in USER_LANGUAGES %}
-                                    {% if lang_code == CURRENT_LANGUAGE_CODE %}
-                                        <a class="nav-link dropdown-toggle"
-                                           href="#"
-                                           id="navbarlanguage-link"
-                                           data-bs-toggle="dropdown"
-                                           aria-haspopup="true"
-                                           aria-expanded="false">{{ language }}</a>
-                                    {% endif %}
-                                {% endfor %}
-                                <div class="dropdown-menu dropdown-menu-right"
-                                     aria-labelledby="navbarlanguage-link">
-                                    {% for lang_code, language in USER_LANGUAGES %}
-                                        <form class="dropdown-item d-grid"
-                                              action="{% url 'set_language' %}"
-                                              method="post">
-                                            {% csrf_token %}
-                                            <button class="btn btn-link text-start"
-                                                    name="language"
-                                                    value="{{ lang_code }}">
-                                                {{ language|title }}
-                                                {% if lang_code == CURRENT_LANGUAGE_CODE %}<i class="fa fa-check" aria-hidden="true"></i>{% endif %}
-                                            </button>
-                                        </form>
-                                    {% endfor %}
-                                </div>
-                            </li>
-                        {% endif %}
                     {% endblock language_select %}
                 </ul>
                 {% block nav_secondary %}
