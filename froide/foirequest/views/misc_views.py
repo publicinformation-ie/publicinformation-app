@@ -29,10 +29,14 @@ def index(request):
             "recent_foi_requests": recent_foi_requests,
             # Ireland-specific: practice/simulation requests and the practice
             # body are not real activity and must not inflate the headline counts.
+            # pbcount mirrors the public body directory (all confirmed bodies,
+            # with or without a usable email) so it always matches the search.
             "foicount": exclude_practice_requests(
                 FoiRequest.objects.get_send_foi_requests()
             ).count(),
-            "pbcount": exclude_practice_bodies(PublicBody.objects.get_list()).count(),
+            "pbcount": exclude_practice_bodies(
+                PublicBody.objects.get_directory()
+            ).count(),
         },
     )
 

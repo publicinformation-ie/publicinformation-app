@@ -53,8 +53,13 @@ class PublicBodyManager(CurrentSiteManager):
             .select_related("jurisdiction")
         )
 
+    def get_directory(self):
+        """Public bodies in the public directory: confirmed, regardless of
+        whether a usable email is known."""
+        return self.model._base_manager.filter(confirmed=True)
+
     def get_for_search_index(self):
-        return self.get_queryset()
+        return self.get_directory()
 
 
 class PublicBody(models.Model):

@@ -52,6 +52,42 @@ def test_homepage_body_count_excludes_the_practice_body(seeded, real_body, clien
     assert response.context["pbcount"] == 1
 
 
+def test_homepage_body_count_counts_confirmed_bodies_without_email(
+    seeded, real_body, client
+):
+    # The directory shows every confirmed body, whether or not a usable
+    # email is known, so the homepage stat must count email-less bodies too.
+    jurisdiction = Jurisdiction.objects.get(slug="ireland")
+    PublicBody.objects.create(
+        name="Directory of Unreachable Things",
+        slug="directory-of-unreachable-things",
+        email="",
+        confirmed=True,
+        jurisdiction=jurisdiction,
+        site_id=1,
+    )
+    cache.clear()
+    response = client.get(reverse("index"))
+    assert response.context["pbcount"] == 2
+
+
+def test_search_index_queryset_includes_confirmed_bodies_without_email(
+    seeded, real_body
+):
+    jurisdiction = Jurisdiction.objects.get(slug="ireland")
+    emailless = PublicBody.objects.create(
+        name="Directory of Unreachable Things",
+        slug="directory-of-unreachable-things",
+        email="",
+        confirmed=True,
+        jurisdiction=jurisdiction,
+        site_id=1,
+    )
+    qs = PublicBodyDocument().get_queryset()
+    assert qs.filter(pk=emailless.pk).exists()
+    assert emailless.pk in qs.values_list("pk", flat=True)
+
+
 def test_homepage_foi_count_excludes_practice_requests(
     seeded, real_body, django_user_model, client
 ):
