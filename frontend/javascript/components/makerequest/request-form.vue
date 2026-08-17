@@ -125,12 +125,6 @@
         </div>
       </div>
 
-      <div v-if="fullText && warnFullText" class="alert alert-warning">
-        <p>
-          {{ i18n.warnFullText }}
-        </p>
-      </div>
-
       <div
         v-if="!clearFormErrors && errors.body && errors.body.length > 0"
         class="alert mb-2"
@@ -179,17 +173,10 @@
       </div>
 
       <div class="row">
-        <div
-          :class="
-            savedFullTextBody && savedFullTextBodySidebyside
-              ? 'col-md-8 order-md-1'
-              : 'col'
-          "
-        >
+        <div class="col">
           <div class="mb-4">
             <label for="id_body"> {{ i18n.requestBody }}: </label>
           </div>
-          <div v-if="!fullText" class="body-text" v-text="letterStart" />
           <div v-if="editingDisabled" class="body-text-em mb-3" v-text="body" />
           <textarea
             v-show="!editingDisabled"
@@ -213,90 +200,8 @@
             @change="updateBodyChanged(true)"
           />
 
-          <div class="bg-secondary-subtle px-2 py-1 mb-4 mt-1 border">
-            <div class="d-sm-flex justify-content-end gap-2">
-              <div class="form-check">
-                <input
-                  v-if="!fullText"
-                  id="full_letter_checkbox"
-                  type="checkbox"
-                  class="form-check-input"
-                  v-model="fullLetter"
-                />
-                <input
-                  v-else
-                  id="full_letter_checkbox"
-                  type="checkbox"
-                  class="form-check-input"
-                  disabled
-                  :checked="true"
-                />
-                <label class="form-check-label" for="full_letter_checkbox">
-                  {{ i18n.showEntireMessage }}
-                </label>
-              </div>
-              <input v-model="fullText" type="hidden" name="full_text" />
-              <div v-if="allowFullText && !editingDisabled" class="form-check">
-                <input
-                  id="full_text_checkbox"
-                  class="form-check-input"
-                  v-model="fullText"
-                  type="checkbox"
-                  name="full_text_checkbox"
-                  :disabled="fullTextDisabled"
-                />
-                <label for="full_text_checkbox" class="form-check-label">
-                  <i
-                    v-if="warnFullText"
-                    class="fa fa-exclamation-triangle"
-                    aria-hidden="true"
-                  />
-                  {{ formFields.full_text.label }}
-                </label>
-              </div>
-            </div>
-            <div
-              class="d-flex justify-content-end mt-2"
-              v-if="fullTextDisabled"
-            >
-              <button
-                class="btn btn-outline-secondary btn-sm"
-                @click.prevent="resetFullText"
-              >
-                {{ i18n.resetFullText }}
-              </button>
-            </div>
-            <details
-              v-if="savedFullTextBody && !savedFullTextBodySidebyside"
-              class="text-end mt-2"
-            >
-              <summary>
-                {{ i18n.savedFullTextChanges }}
-              </summary>
-              <textarea
-                v-model="savedFullTextBody"
-                class="saved-body"
-                readonly
-              />
-            </details>
-          </div>
+          <input type="hidden" name="full_text" value="true" />
 
-          <div v-if="!fullText && !fullLetter" class="body-text">
-            […]<br />{{ letterEndShort }}
-          </div>
-
-          <div v-if="!fullText && fullLetter" class="body-text">
-            {{ letterEnd }}
-          </div>
-
-          <div v-if="letterSignature" class="body-text">
-            <em>{{ letterSignature }}</em>
-          </div>
-          <div
-            v-if="!letterSignature && fullText"
-            class="body-text"
-            v-text="letterSignatureName"
-          />
           <div v-if="needles.length > 0" class="alert alert-warning mb-2">
             <ul class="list-unstyled my-0">
               <li v-for="needle in needles" :key="needle">
@@ -304,15 +209,6 @@
               </li>
             </ul>
           </div>
-        </div>
-        <div
-          v-if="savedFullTextBody && savedFullTextBodySidebyside"
-          class="col-md-4 order-md-2"
-        >
-          <h6>
-            {{ i18n.savedFullTextChanges }}
-          </h6>
-          <textarea v-model="savedFullTextBody" class="saved-body" readonly />
         </div>
       </div>
     </div>
@@ -409,11 +305,8 @@ function erx(text) {
 
 const PLACEHOLDER_MARKER = '…'
 const PLACEHOLDER_REPLACEMENT = '...'
-const MAX_BODY_ROWS = 12
-const MIN_BODY_ROWS = 3
-
-// show savedFullTextBody next to the textarea (true), or below in <details> in the "tool bar" (false)
-const savedFullTextBodySidebyside = false
+const MAX_BODY_ROWS = 24
+const MIN_BODY_ROWS = 6
 
 export default {
   name: 'RequestForm',
@@ -471,10 +364,6 @@ export default {
       type: Boolean,
       default: false
     },
-    hideFullText: {
-      type: Boolean,
-      default: true
-    },
     hideEditing: {
       type: Boolean,
       default: false
@@ -490,10 +379,6 @@ export default {
     initialBody: {
       type: String,
       default: ''
-    },
-    initialFullText: {
-      type: Boolean,
-      default: false
     },
     proofRequired: {
       type: Boolean,
@@ -511,17 +396,12 @@ export default {
   data() {
     return {
       bodyRows: MIN_BODY_ROWS,
-      bodyBeforeChange: '',
       bodyValidationErrors: [],
       subjectValidationErrors: [],
-      savedFullTextBody: '',
-      savedFullTextBodySidebyside,
-      fullTextDisabled: false,
       editingDisabled: this.hideEditing,
-      fullLetter: false,
       subjectValue: this.initialSubject || '',
       bodyValue: this.initialBody || '',
-      fullTextValue: this.initialFullText,
+      bodyTemplateValue: '',
       clearFormErrors: false,
       showPlaceholderReplacer: false
     }
@@ -565,36 +445,8 @@ export default {
         this.$emit('update:initialBody', value)
       }
     },
-    allowFullText() {
-      return this.hasUser && !this.hideFullText
-    },
-    warnFullText() {
-      return this.allowFullText && this.multipleLaws
-    },
-    multipleLaws() {
-      return this.defaultLaw === null
-    },
-    fullText: {
-      get() {
-        return this.fullTextValue
-      },
-      set(value) {
-        this.fullTextValue = value
-        this.$emit('update:initialFullText', value)
-        if (value) {
-          this.bodyBeforeChange = this.body
-          this.body = `${this.letterStart}\n${this.body}\n\n${this.letterEndNoName}`
-        } else {
-          if (!this.fullTextDisabled) {
-            this.body = this.bodyBeforeChange
-          }
-        }
-        const newLineCount = (this.body.match(/\n/g) || []).length
-        this.bodyRows = Math.max(
-          MIN_BODY_ROWS,
-          Math.min(newLineCount + 1, MAX_BODY_ROWS)
-        )
-      }
+    templateBody() {
+      return `${this.letterStart.trimEnd()}\n\n${this.letterEndNoName}`
     },
     hasPublicBodies() {
       return this.publicBodies.length > 0
@@ -609,19 +461,7 @@ export default {
     needles() {
       let checks = []
       const positives = []
-      if (!this.fullText) {
-        checks = [
-          ...checks,
-          [
-            new RegExp(erx(this.i18n.greeting), 'gi'),
-            this.i18n.dontAddGreeting
-          ],
-          [
-            new RegExp(erx(this.i18n.kindRegards), 'gi'),
-            this.i18n.dontAddClosing
-          ]
-        ]
-      }
+      checks = []
       if (this.userRegex) {
         checks.push([this.userRegex, this.i18n.dontInsertName])
       }
@@ -667,19 +507,25 @@ export default {
       'addressChanged'
     ])
   },
+  watch: {
+    defaultLaw() {
+      if (this.body === this.bodyTemplateValue) {
+        this.setTemplateBody()
+      }
+    }
+  },
   mounted() {
+    if (!this.body) {
+      this.setTemplateBody()
+    }
     this.updateBody()
   },
   methods: {
-    resetFullText() {
-      this.savedFullTextBody = this.body
-      this.fullTextDisabled = false
-      this.fullText = false
+    setTemplateBody() {
+      this.body = this.templateBody
+      this.bodyTemplateValue = this.body
     },
     updateBody() {
-      if (this.fullText) {
-        this.fullTextDisabled = true
-      }
       const ta = this.$refs.body
       while (ta.scrollHeight > ta.clientHeight && ta.rows < MAX_BODY_ROWS) {
         ta.style.overflow = 'hidden'
@@ -700,9 +546,6 @@ export default {
     enableEditing() {
       this.editingDisabled = false
       this.$emit('enableEditing')
-    },
-    showFullLetter() {
-      this.fullLetter = true
     },
     validateSubject() {
       this.subjectValidationErrors = []

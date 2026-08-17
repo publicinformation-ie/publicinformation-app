@@ -35,27 +35,11 @@
       :step="STEPS.WRITE_REQUEST"
     >
       <template #contents>
-        <div>
-          <div v-if="fullText">
-            <div
-              class="body-text review-body-text"
-              :class="{ 'text-danger': needCorrectionBody }"
-            >
-              <span v-text="body" /><br />
-              <span v-text="letterSignatureName" />
-            </div>
-          </div>
-          <div v-else>
-            <div
-              class="body-text review-body-text"
-              :class="{ 'text-danger': needCorrectionBody }"
-            >
-              <span>{{ letterStart }}</span>
-              <span class="highlight"><br />{{ body }}</span>
-              <span><br /><br />{{ letterEnd }}</span>
-            </div>
-          </div>
-        </div>
+        <div
+          class="body-text review-body-text"
+          :class="{ 'text-danger': needCorrectionBody }"
+          v-text="body"
+        />
       </template>
     </ReviewRequestLine>
 
@@ -209,8 +193,6 @@
 </template>
 
 <script>
-import LetterMixin from './lib/letter-mixin'
-
 import ReviewPublicbody from './review-publicbody.vue'
 import ReviewRequestLine from './review-request-line.vue'
 import UserConfirmation from './user-confirmation'
@@ -221,7 +203,6 @@ import { SET_STEP, STEPS } from '../../store/mutation_types'
 
 export default {
   name: 'ReviewRequest',
-  mixins: [LetterMixin],
   components: {
     ReviewRequestLine,
     ReviewPublicbody,
@@ -258,10 +239,6 @@ export default {
       default: null
     },
     multiRequest: {
-      type: Boolean,
-      required: true
-    },
-    fullText: {
       type: Boolean,
       required: true
     },

@@ -257,6 +257,7 @@ class PublicBodyListSerializer(serializers.HyperlinkedModelSerializer):
     laws = serializers.HyperlinkedRelatedField(
         view_name="api:law-detail", many=True, read_only=True
     )
+    default_law = FoiLawSerializer(read_only=True)
     categories = SimpleCategorySerializer(read_only=True, many=True)
     classification = SimpleClassificationSerializer(read_only=True)
     regions = serializers.HyperlinkedRelatedField(
@@ -293,6 +294,7 @@ class PublicBodyListSerializer(serializers.HyperlinkedModelSerializer):
             "request_note_html",
             "jurisdiction",
             "laws",
+            "default_law",
             "regions",
             "source_reference",
             "alternative_emails",

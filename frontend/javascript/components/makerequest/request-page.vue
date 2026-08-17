@@ -329,7 +329,6 @@
                       :user-form="userForm"
                       :proof-form="proofForm"
                       :hide-publicbody-chooser="hidePublicbodyChooser"
-                      :hide-full-text="hideFullText"
                       :hide-editing="hideEditing"
                       show-next-button
                       :multi-request="multiRequest"
@@ -338,7 +337,6 @@
                       :law-type="lawType"
                       v-model:initial-subject="subject"
                       v-model:initial-body="body"
-                      v-model:initial-full-text="fullText"
                       :submitting="submitting"
                       @step-next="setStep(stepNext)"
                       @step-back="setStep(stepBack)"
@@ -397,7 +395,6 @@
                   :proof-form="proofForm"
                   :default-law="defaultLaw"
                   :multi-request="multiRequest"
-                  :full-text="fullText"
                   :hide-public="hidePublic"
                   :hide-publicbody-chooser="hidePublicbodyChooser"
                   :show-draft="showDraft"
@@ -453,7 +450,6 @@ import {
   SET_STEP_NO_HISTORY,
   STEPS,
   UPDATE_BODY,
-  UPDATE_FULL_TEXT,
   UPDATE_REQUEST_PUBLIC,
   UPDATE_SUBJECT,
   UPDATE_TERMS
@@ -530,10 +526,6 @@ export default {
       type: Boolean,
       default: false
     },
-    hideFullText: {
-      type: Boolean,
-      default: false
-    },
     hideEditing: {
       type: Boolean,
       default: false
@@ -557,9 +549,7 @@ export default {
       pbScope: this.config.draftId
         ? 'make-request-draft-' + this.config.draftId
         : 'make-request',
-      fullTextDisabled: false,
       editingDisabled: this.hideEditing,
-      fullLetter: false,
       showReview: false,
       submitting: false,
       STEPS,
@@ -749,17 +739,6 @@ export default {
       },
       set(value) {
         this.updateBody(value)
-      }
-    },
-    multipleLaws() {
-      return this.defaultLaw === null
-    },
-    fullText: {
-      get() {
-        return this.$store.state.fullText
-      },
-      set(value) {
-        this.updateFullText(value)
       }
     },
     requestPublic: {
@@ -956,7 +935,6 @@ export default {
       setStepNoHistory: SET_STEP_NO_HISTORY,
       updateSubject: UPDATE_SUBJECT,
       updateBody: UPDATE_BODY,
-      updateFullText: UPDATE_FULL_TEXT,
       cachePublicBodies: CACHE_PUBLICBODIES,
       updateRequestPublic: UPDATE_REQUEST_PUBLIC,
       updateTerms: UPDATE_TERMS

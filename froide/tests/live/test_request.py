@@ -47,6 +47,9 @@ async def test_make_not_logged_in_request(
     await page.locator("[name=terms]").click()
     await page.locator("#step_create_account .btn-primary").click()
 
+    await expect(page.locator('[name="body"]')).to_have_value(
+        re.compile("Dear Sir or Madam")
+    )
     await page.fill("[name=subject]", req_title)
     await page.fill("[name=body]", req_body)
     await page.locator("[name=confirm]").click()

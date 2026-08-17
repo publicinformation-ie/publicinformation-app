@@ -158,7 +158,8 @@ export default createStore({
       for (let i = 0; i < pbs.length; i += 1) {
         const pb = pbs[i]
         const laws = getters.getLawsForPublicBody(pb)
-        const bestLaw = selectBestLaw(laws, state.lawType)
+        const bestLaw =
+          selectBestLaw(laws, state.lawType) || pb.default_law || null
         if (bestLaw === null) {
           continue
         }
