@@ -17,6 +17,11 @@ from .transform import build_mail_bytes_from_payload
 logger = logging.getLogger(__name__)
 
 
+def _is_smoketest_recipient(recipient):
+    local_part = recipient.rpartition("@")[0]
+    return local_part.lower().split("+", 1)[0] == "smoketest"
+
+
 @csrf_exempt
 @require_POST
 def emailconnect_webhook(request):
@@ -65,6 +70,12 @@ def emailconnect_webhook(request):
     if is_practice_recipient(recipient):
         forward_to_practice_responder(payload)
         return JsonResponse({"status": "ok"})
+
+    if _is_smoketest_recipient(recipient):
+        # The mail gateway sends a smoke mail after each deploy; acknowledge
+        # it without storing anything (it would otherwise become a
+        # DeferredMessage every time).
+        return JsonResponse({"status": "ok", "smoke": True})
 
     mail_bytes = build_mail_bytes_from_payload(payload)
 
