@@ -16,6 +16,12 @@ from .transform import build_mail_bytes_from_payload
 
 logger = logging.getLogger(__name__)
 
+# The mail gateway's maxPayloadBytes is 19 MiB, so this endpoint must accept
+# up to 20 MiB. The global DATA_UPLOAD_MAX_MEMORY_SIZE (Django default 2.5 MiB)
+# is deliberately not raised: Froide derives its tus upload chunk size from it,
+# and raising it would let every POST on the site buffer that much in memory.
+MAX_WEBHOOK_BODY_BYTES = 20 * 1024 * 1024
+
 
 def _is_smoketest_recipient(recipient):
     local_part = recipient.rpartition("@")[0]
@@ -38,10 +44,17 @@ def emailconnect_webhook(request):
         logger.warning("emailconnect webhook: rejected request with invalid token")
         return HttpResponse(status=401)
 
+    # Django enforces DATA_UPLOAD_MAX_MEMORY_SIZE only when request.body is
+    # accessed, so read the stream directly and apply our own cap.
+    raw = request.read(MAX_WEBHOOK_BODY_BYTES + 1)
+    if len(raw) > MAX_WEBHOOK_BODY_BYTES:
+        logger.warning(
+            "emailconnect webhook: rejected body over %d bytes", MAX_WEBHOOK_BODY_BYTES
+        )
+        return HttpResponse(status=413)
+
     try:
-        # No explicit size cap here — Django's DATA_UPLOAD_MAX_MEMORY_SIZE
-        # already rejects oversized bodies before this view runs.
-        payload = json.loads(request.body)
+        payload = json.loads(raw)
     except json.JSONDecodeError:
         logger.warning("emailconnect webhook: rejected request with invalid JSON body")
         return HttpResponse(status=401)
