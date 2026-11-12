@@ -1,4 +1,5 @@
 import csv
+from io import StringIO
 
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
@@ -412,3 +413,70 @@ def test_seed_public_bodies_rerun_preserves_county_law(tmp_path):
     # import_row clears laws on update, so the seeder must re-attach the
     # national law on every run
     assert list(la.laws.values_list("id", flat=True)) == [1]
+
+
+DEPT_URI = "https://data.publicinformation.ie/body/department-of-health"
+
+
+def dept_row(**overrides):
+    return make_row(
+        id=DEPT_URI,
+        name="Department of Health",
+        type="department",
+        slug="department-of-health",
+        foi_subject="true",
+        nace_section_name="Public administration and defence",
+        **overrides,
+    )
+
+
+def seed_dept(tmp_path, *args, **row_overrides):
+    csv_path = tmp_path / "public-bodies.csv"
+    write_csv(csv_path, [dept_row(**row_overrides)])
+    out = StringIO()
+    call_command("seed_public_bodies", str(csv_path), *args, stdout=out)
+    return out.getvalue()
+
+
+@pytest.fixture
+def seed_env(db):
+    User.objects.create_user(username="test_user", email="test@example.com")
+    JurisdictionFactory(slug="ireland", name="Ireland")
+
+
+@pytest.mark.django_db
+def test_reseed_clears_email_removed_from_csv(tmp_path, seed_env):
+    seed_dept(tmp_path, contact_email="wrong@other.example.invalid")
+
+    seed_dept(tmp_path, contact_email="")
+
+    assert PublicBody.non_filtered_objects.get(source_reference=DEPT_URI).email == ""
+
+
+@pytest.mark.django_db
+def test_reseed_keeps_email_for_keep_email_slug(tmp_path, seed_env):
+    seed_dept(tmp_path, contact_email="foi@health.example.invalid")
+    PublicBody.non_filtered_objects.filter(source_reference=DEPT_URI).update(
+        email="hand-set@health.example.invalid"
+    )
+
+    seed_dept(
+        tmp_path,
+        "--keep-email",
+        "department-of-health",
+        contact_email="",
+    )
+
+    assert (
+        PublicBody.non_filtered_objects.get(source_reference=DEPT_URI).email
+        == "hand-set@health.example.invalid"
+    )
+
+
+@pytest.mark.django_db
+def test_summary_counts_emails_written_by_this_run(tmp_path, seed_env):
+    seed_dept(tmp_path, contact_email="")
+
+    out = seed_dept(tmp_path, contact_email="foi@health.example.invalid")
+
+    assert "1 with a known FOI email" in out

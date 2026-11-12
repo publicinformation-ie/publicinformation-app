@@ -208,9 +208,9 @@ def transform_row(row, la_slug_to_county, gov_dept_id_to_county):
         "classification": classification_name,
         "extra_data": json.dumps(build_extra_data(row)),
     }
-    email = select_email(row)
-    if email:
-        transformed["email"] = email
+    # Always set email, even to "": the CSV is authoritative, so an address
+    # the data repo removes must be cleared rather than left live.
+    transformed["email"] = select_email(row)
     return transformed
 
 
@@ -224,6 +224,16 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument("csv_path", nargs="?", default=str(DEFAULT_SOURCE))
+        parser.add_argument(
+            "--keep-email",
+            action="append",
+            default=[],
+            metavar="SLUG",
+            help=(
+                "Leave this body's existing email untouched (e.g. an address "
+                "set by hand in the admin). Repeatable."
+            ),
+        )
 
     def handle(self, *args, **options):
         ensure_classifications()
@@ -263,6 +273,8 @@ class Command(BaseCommand):
             ).exists()
 
             transformed = transform_row(row, la_slug_to_county, gov_dept_id_to_county)
+            if row["slug"] in options["keep_email"]:
+                del transformed["email"]
             jurisdiction_slug = transformed["jurisdiction__slug"]
             pb = importer.import_row(transformed)
             pb.categories.set([category])
@@ -274,7 +286,9 @@ class Command(BaseCommand):
                 updated += 1
             else:
                 created += 1
-            if pb.email:
+            # import_row returns the instance fetched *before* its queryset
+            # update, so pb.email may be stale; count what this run wrote.
+            if transformed.get("email", pb.email):
                 with_email += 1
 
         for row in rows:
