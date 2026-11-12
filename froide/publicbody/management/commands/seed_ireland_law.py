@@ -2,6 +2,10 @@ from django.core.management.base import BaseCommand
 
 from froide.publicbody.models import FoiLaw, Jurisdiction, PublicBody
 
+# The single national FOI law. Created here with a fixed id; referenced by
+# seed_public_bodies to attach it to county-jurisdiction bodies.
+NATIONAL_LAW_ID = 1
+
 REFUSAL_REASONS = "\n".join(
     [
         "Section 15(1)(a): Record does not exist or cannot be found",
@@ -71,9 +75,9 @@ class Command(BaseCommand):
                 "Created public body: Office of the Information Commissioner"
             )
 
-        if not FoiLaw.objects.filter(id=1).exists():
+        if not FoiLaw.objects.filter(id=NATIONAL_LAW_ID).exists():
             FoiLaw.objects.create(
-                id=1,
+                id=NATIONAL_LAW_ID,
                 name="Freedom of Information Act 2014",
                 slug="freedom-of-information-act-2014",
                 description="Ireland's Freedom of Information Act 2014",

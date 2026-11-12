@@ -8,7 +8,15 @@ from django.utils import timezone
 from froide.helper.search.utils import trigger_search_index_update_qs
 from froide.helper.text_utils import slugify
 from froide.publicbody.csv_import import CSVImporter
-from froide.publicbody.models import Category, Classification, PublicBody
+from froide.publicbody.models import (
+    Category,
+    Classification,
+    FoiLaw,
+    Jurisdiction,
+    PublicBody,
+)
+
+from .seed_ireland_law import NATIONAL_LAW_ID
 
 DEFAULT_SOURCE = (
     settings.BASE_DIR.parent
@@ -80,14 +88,123 @@ def build_extra_data(row):
     return data
 
 
-def transform_row(row):
+def county_jurisdiction_slug(local_authority_slug):
+    """Derive a county jurisdiction slug from a local-authority dataset slug.
+
+    All 31 local authorities in the dataset share the ``-council`` suffix;
+    stripping it yields the county jurisdiction slugs:
+      carlow-county-council -> carlow-county, cork-city-council -> cork-city,
+      cork-county-council -> cork-county, donegal-county-council -> donegal-county,
+      dublin-city-council -> dublin-city, dun-laoghaire-rathdown-county-council
+      -> dun-laoghaire-rathdown-county, fingal-county-council -> fingal-county,
+      galway-city-council -> galway-city, galway-county-council -> galway-county,
+      kerry-county-council -> kerry-county, kildare-county-council -> kildare-county,
+      kilkenny-county-council -> kilkenny-county, laois-county-council -> laois-county,
+      leitrim-county-council -> leitrim-county, limerick-city-and-county-council
+      -> limerick-city-and-county, longford-county-council -> longford-county,
+      louth-county-council -> louth-county, mayo-county-council -> mayo-county,
+      meath-county-council -> meath-county, monaghan-county-council -> monaghan-county,
+      offaly-county-council -> offaly-county, roscommon-county-council
+      -> roscommon-county, sligo-county-council -> sligo-county,
+      south-dublin-county-council -> south-dublin-county,
+      tipperary-county-council -> tipperary-county,
+      waterford-city-and-county-council -> waterford-city-and-county,
+      westmeath-county-council -> westmeath-county,
+      wexford-county-council -> wexford-county, wicklow-county-council
+      -> wicklow-county.
+    """
+    suffix = "-council"
+    if local_authority_slug.endswith(suffix):
+        return local_authority_slug[: -len(suffix)]
+    return local_authority_slug
+
+
+def county_jurisdiction_name(local_authority_name):
+    """Derive a jurisdiction name from a local-authority dataset name.
+
+    Drops the trailing `` Council`` word (e.g. "Carlow County Council" ->
+    "Carlow County", "Limerick City and County Council" -> "Limerick City and
+    County"). All 31 local authorities share the trailing word.
+    """
+    suffix = " Council"
+    name = local_authority_name.strip()
+    if name.endswith(suffix):
+        return name[: -len(suffix)]
+    return name
+
+
+def build_county_jurisdiction_data(rows):
+    """Derive county jurisdiction lookups from the local-authority rows.
+
+    Returns ``(la_slug_to_county, gov_dept_id_to_county, county_names)``:
+      - ``la_slug_to_county``: an LA's dataset slug -> its county slug
+      - ``gov_dept_id_to_county``: an LA's dataset id -> its county slug (for
+        bodies whose ``government_department_id`` is a local authority)
+      - ``county_names``: county slug -> jurisdiction name
+
+    Only FOI-subject local authorities are considered, keeping county
+    jurisdictions aligned with the bodies that are actually seeded.
+    """
+    la_slug_to_county = {}
+    gov_dept_id_to_county = {}
+    county_names = {}
+    for row in rows:
+        if row["type"] != "local_authority" or row["foi_subject"] != "true":
+            continue
+        county_slug = county_jurisdiction_slug(row["slug"])
+        la_slug_to_county[row["slug"]] = county_slug
+        gov_dept_id_to_county[row["id"]] = county_slug
+        county_names[county_slug] = county_jurisdiction_name(row["name"])
+    return la_slug_to_county, gov_dept_id_to_county, county_names
+
+
+def ensure_county_jurisdictions(county_names):
+    """Idempotently create county jurisdictions; returns the number created.
+
+    Called by seed_ireland_jurisdictions and defensively by seed_public_bodies
+    so a standalone run still works without the county-jurisdiction command.
+    """
+    created = 0
+    for slug, name in county_names.items():
+        _, was_created = Jurisdiction.objects.get_or_create(
+            slug=slug, defaults={"name": name, "rank": 2}
+        )
+        if was_created:
+            created += 1
+    return created
+
+
+def select_jurisdiction_slug(row, la_slug_to_county, gov_dept_id_to_county):
+    """Pick a row's jurisdiction: LAs go to their county, bodies whose parent
+    is a local authority follow that county, everything else stays national."""
+    if row["type"] == "local_authority":
+        return la_slug_to_county.get(row["slug"], "ireland")
+    return gov_dept_id_to_county.get(row["government_department_id"], "ireland")
+
+
+def add_national_law(pb):
+    """Attach the national FOI law to a body (county bodies are lawless).
+
+    CSVImporter.import_row clears a body's ``laws`` on update and re-adds only
+    the jurisdiction's laws; county jurisdictions have none, so re-add the
+    national law after every import. Skipped when the law has not been created
+    so seed_public_bodies stays runnable without seed_ireland_law.
+    """
+    law = FoiLaw.objects.filter(pk=NATIONAL_LAW_ID).first()
+    if law is not None:
+        pb.laws.add(law)
+
+
+def transform_row(row, la_slug_to_county, gov_dept_id_to_county):
     classification_name, _slug = TYPE_TO_CLASSIFICATION[row["type"]]
     transformed = {
         "name": row["name"],
         "slug": row["slug"],
         "url": row["website"],
         "source_reference": row["id"],
-        "jurisdiction__slug": "ireland",
+        "jurisdiction__slug": select_jurisdiction_slug(
+            row, la_slug_to_county, gov_dept_id_to_county
+        ),
         "classification": classification_name,
         "extra_data": json.dumps(build_extra_data(row)),
     }
@@ -113,6 +230,11 @@ class Command(BaseCommand):
 
         with open(options["csv_path"], newline="", encoding="utf-8") as f:
             rows = list(csv.DictReader(f))
+
+        la_slug_to_county, gov_dept_id_to_county, county_names = (
+            build_county_jurisdiction_data(rows)
+        )
+        ensure_county_jurisdictions(county_names)
 
         importer = CSVImporter()
         importer.import_time = timezone.now()
@@ -140,8 +262,12 @@ class Command(BaseCommand):
                 source_reference=row["id"]
             ).exists()
 
-            pb = importer.import_row(transform_row(row))
+            transformed = transform_row(row, la_slug_to_county, gov_dept_id_to_county)
+            jurisdiction_slug = transformed["jurisdiction__slug"]
+            pb = importer.import_row(transformed)
             pb.categories.set([category])
+            if jurisdiction_slug != "ireland":
+                add_national_law(pb)
             uri_to_pb_id[row["id"]] = pb.id
 
             if existed:

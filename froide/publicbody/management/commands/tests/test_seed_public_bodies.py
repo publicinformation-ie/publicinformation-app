@@ -6,7 +6,7 @@ from django.core.management import call_command
 import pytest
 
 from froide.publicbody.factories import JurisdictionFactory
-from froide.publicbody.models import Category, Classification, PublicBody
+from froide.publicbody.models import Category, Classification, Jurisdiction, PublicBody
 
 User = get_user_model()
 
@@ -308,3 +308,107 @@ def test_seed_public_bodies_is_idempotent(tmp_path):
         ).count()
         == 1
     )
+
+
+@pytest.mark.django_db
+def test_seed_public_bodies_assigns_county_jurisdictions(tmp_path):
+    User.objects.create_user(username="test_user", email="test@example.com")
+    call_command("seed_ireland_law")
+
+    csv_path = tmp_path / "public-bodies.csv"
+    carlow_id = "https://data.publicinformation.ie/body/carlow-county-council"
+    write_csv(
+        csv_path,
+        [
+            make_row(
+                id=carlow_id,
+                name="Carlow County Council",
+                type="local_authority",
+                website="https://www.carlowcoco.ie",
+                foi_subject="true",
+                slug="carlow-county-council",
+                nace_section_name=(
+                    "Public administration and defence; compulsory social security"
+                ),
+                contact_email="foi@carlow.example.invalid",
+            ),
+            make_row(
+                id="https://data.publicinformation.ie/body/carlow-county-library",
+                name="Carlow County Library",
+                type="public_body",
+                website="https://www.carlowcoco.ie/library",
+                foi_subject="true",
+                slug="carlow-county-library",
+                government_department_id=carlow_id,
+                government_department="Carlow County Council",
+                nace_section_name=(
+                    "Public administration and defence; compulsory social security"
+                ),
+                contact_email="library@carlow.example.invalid",
+            ),
+            make_row(
+                id="https://data.publicinformation.ie/body/department-of-health",
+                name="Department of Health",
+                type="department",
+                website="https://www.gov.ie/health",
+                foi_subject="true",
+                slug="department-of-health",
+                nace_section_name=(
+                    "Public administration and defence; compulsory social security"
+                ),
+                contact_email="foi@health.example.invalid",
+            ),
+        ],
+    )
+
+    call_command("seed_public_bodies", str(csv_path))
+
+    la = PublicBody.non_filtered_objects.get(slug="carlow-county-council")
+    assert la.jurisdiction.slug == "carlow-county"
+    assert la.jurisdiction.rank == 2
+    assert list(la.laws.values_list("id", flat=True)) == [1]
+
+    # a body whose government_department_id is a local authority follows
+    # that council's county jurisdiction
+    child = PublicBody.non_filtered_objects.get(slug="carlow-county-library")
+    assert child.jurisdiction.slug == "carlow-county"
+    assert child.parent_id == la.id
+    assert list(child.laws.values_list("id", flat=True)) == [1]
+
+    dept = PublicBody.non_filtered_objects.get(slug="department-of-health")
+    assert dept.jurisdiction.slug == "ireland"
+
+
+@pytest.mark.django_db
+def test_seed_public_bodies_rerun_preserves_county_law(tmp_path):
+    User.objects.create_user(username="test_user", email="test@example.com")
+    call_command("seed_ireland_law")
+
+    csv_path = tmp_path / "public-bodies.csv"
+    write_csv(
+        csv_path,
+        [
+            make_row(
+                id="https://data.publicinformation.ie/body/carlow-county-council",
+                name="Carlow County Council",
+                type="local_authority",
+                website="https://www.carlowcoco.ie",
+                foi_subject="true",
+                slug="carlow-county-council",
+                nace_section_name=(
+                    "Public administration and defence; compulsory social security"
+                ),
+                contact_email="foi@carlow.example.invalid",
+            ),
+        ],
+    )
+
+    call_command("seed_public_bodies", str(csv_path))
+    call_command("seed_public_bodies", str(csv_path))
+
+    assert Jurisdiction.objects.filter(slug="carlow-county").count() == 1
+    la = PublicBody.non_filtered_objects.get(slug="carlow-county-council")
+    assert la.jurisdiction.slug == "carlow-county"
+    # import_row clears laws on update, so the seeder must re-attach the
+    # national law on every run
+    assert list(la.laws.values_list("id", flat=True)) == [1]
