@@ -14,4 +14,4 @@
 ## 3. Verification
 
 - [x] 3.1 Run `ruff check` and the seeder test files (`test_seed_ireland_jurisdictions.py`, `test_seed_public_bodies.py`, `test_seed_ireland_law.py`)
-- [ ] 3.2 Run `seed_ireland_jurisdictions` then `seed_public_bodies` against the real dataset in the dev DB; confirm 31 county jurisdictions, the 31 local authorities moved out of `ireland` with the FOI law attached, and `ireland` retaining departments/national bodies/OIC
+- [x] 3.2 Run `seed_ireland_jurisdictions` then `seed_public_bodies` against the real dataset in the dev DB; confirm 31 county jurisdictions, the 31 local authorities moved out of `ireland` with the FOI law attached, and `ireland` retaining departments/national bodies/OIC
