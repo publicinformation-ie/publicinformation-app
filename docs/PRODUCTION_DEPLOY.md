@@ -40,6 +40,11 @@ ssh root@<server-ip> "sudo -u froide bash -c 'cd /mnt/data/froide/app && \
 # corrections upstream in the publicinformation-data repo, not in the Froide
 # admin, if they need to survive the next reseed. Idempotent otherwise —
 # safe to run repeatedly, does not send any email.
+# Emails the CSV no longer lists are cleared. A body created outside the
+# CSV with the same slug (e.g. the OIC mediator from seed_ireland_law) is
+# adopted rather than duplicated, so the OIC gets the CSV's real address on
+# prod. In dev, pass --keep-email office-of-the-information-commissioner to
+# keep its non-deliverable placeholder.
 cd infra/ansible
 ansible-playbook --vault-id default@.vault_pass playbook.yml --tags seed-public-bodies
 ```

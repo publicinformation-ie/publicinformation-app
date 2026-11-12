@@ -2,7 +2,9 @@ import csv
 import json
 
 from django.conf import settings
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError
+from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from froide.helper.search.utils import trigger_search_index_update_qs
@@ -195,6 +197,72 @@ def add_national_law(pb):
         pb.laws.add(law)
 
 
+def references_to(pb):
+    """
+    Names of every relation that still points at pb (requests, messages,
+    child bodies, change proposals, ...). Rows of pb's own M2M through
+    tables (laws, categories via taggit, regions, ...) don't count: they
+    belong to pb.
+    """
+    own_through = {
+        getattr(f, "through", None) or f.remote_field.through
+        for f in PublicBody._meta.many_to_many
+    }
+    found = []
+    for rel in PublicBody._meta.related_objects:
+        model = rel.related_model
+        if model in own_through:
+            continue
+        if model._base_manager.filter(**{rel.field.name: pb}).exists():
+            found.append(f"{model._meta.label}.{rel.field.name}")
+    return found
+
+
+@transaction.atomic
+def adopt_hand_made_bodies(rows):
+    """
+    A body created by hand or by another seed (e.g. the OIC mediator from
+    seed_ireland_law) has no source_reference, so import_row would create a
+    second body with the same slug. Adopt the existing body instead by
+    giving it the CSV row's id, deleting any duplicate an earlier seed run
+    already created. Refuses (and changes nothing) if that duplicate has
+    requests or messages attached.
+    """
+    for row in rows:
+        if row["foi_subject"] != "true":
+            continue
+        hand_made = PublicBody.non_filtered_objects.filter(
+            Q(source_reference="") | Q(source_reference__isnull=True),
+            slug=row["slug"],
+        )
+        if not hand_made.exists():
+            continue
+        if hand_made.count() > 1:
+            raise CommandError(
+                f"Several bodies without a source_reference have slug "
+                f"{row['slug']!r}; merge them by hand first."
+            )
+        body = hand_made.get()
+        duplicates = PublicBody.non_filtered_objects.filter(
+            source_reference=row["id"]
+        ).exclude(pk=body.pk)
+        for dup in duplicates:
+            # FoiLaw.mediator is SET_NULL: deleting a duplicate that is a
+            # law's mediator would silently leave the law without one.
+            FoiLaw.objects.filter(mediator=dup).update(mediator=body)
+            refs = references_to(dup)
+            if refs:
+                raise CommandError(
+                    f"Body {dup.pk} ({row['slug']!r}) duplicates hand-made body "
+                    f"{body.pk} but is still referenced by {', '.join(refs)}; "
+                    f"merge them by hand."
+                )
+            dup.delete()
+        PublicBody.non_filtered_objects.filter(pk=body.pk).update(
+            source_reference=row["id"]
+        )
+
+
 def transform_row(row, la_slug_to_county, gov_dept_id_to_county):
     classification_name, _slug = TYPE_TO_CLASSIFICATION[row["type"]]
     transformed = {
@@ -240,6 +308,8 @@ class Command(BaseCommand):
 
         with open(options["csv_path"], newline="", encoding="utf-8") as f:
             rows = list(csv.DictReader(f))
+
+        adopt_hand_made_bodies(rows)
 
         la_slug_to_county, gov_dept_id_to_county, county_names = (
             build_county_jurisdiction_data(rows)

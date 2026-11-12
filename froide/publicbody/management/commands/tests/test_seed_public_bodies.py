@@ -7,7 +7,13 @@ from django.core.management import call_command
 import pytest
 
 from froide.publicbody.factories import JurisdictionFactory
-from froide.publicbody.models import Category, Classification, Jurisdiction, PublicBody
+from froide.publicbody.models import (
+    Category,
+    Classification,
+    FoiLaw,
+    Jurisdiction,
+    PublicBody,
+)
 
 User = get_user_model()
 
@@ -480,3 +486,135 @@ def test_summary_counts_emails_written_by_this_run(tmp_path, seed_env):
     out = seed_dept(tmp_path, contact_email="foi@health.example.invalid")
 
     assert "1 with a known FOI email" in out
+
+
+OIC_SLUG = "office-of-the-information-commissioner"
+OIC_URI = f"https://data.publicinformation.ie/body/{OIC_SLUG}"
+
+
+def seed_oic_csv(tmp_path):
+    csv_path = tmp_path / "public-bodies.csv"
+    write_csv(
+        csv_path,
+        [
+            make_row(
+                id=OIC_URI,
+                name="Office of the Information Commissioner",
+                type="public_body",
+                slug=OIC_SLUG,
+                foi_subject="true",
+                nace_section_name="Public administration and defence",
+                contact_email="info@oic.example.invalid",
+            )
+        ],
+    )
+    call_command("seed_public_bodies", str(csv_path), stdout=StringIO())
+
+
+@pytest.fixture
+def law_env(db):
+    User.objects.create_user(username="test_user", email="test@example.com")
+    call_command("seed_ireland_law", stdout=StringIO())
+    return PublicBody.non_filtered_objects.get(slug=OIC_SLUG)
+
+
+@pytest.mark.django_db
+def test_seed_adopts_hand_made_body_with_same_slug(tmp_path, law_env):
+    seed_oic_csv(tmp_path)
+
+    oic = PublicBody.non_filtered_objects.get(slug=OIC_SLUG)
+    assert oic.pk == law_env.pk
+    assert oic.source_reference == OIC_URI
+    assert oic.email == "info@oic.example.invalid"
+
+
+@pytest.mark.django_db
+def test_seed_merges_existing_csv_duplicate_into_hand_made_body(tmp_path, law_env):
+    PublicBody.non_filtered_objects.create(
+        name="Office of the Information Commissioner",
+        slug=OIC_SLUG,
+        source_reference=OIC_URI,
+        jurisdiction=law_env.jurisdiction,
+    )
+
+    seed_oic_csv(tmp_path)
+
+    oic = PublicBody.non_filtered_objects.get(slug=OIC_SLUG)
+    assert oic.pk == law_env.pk
+    assert oic.source_reference == OIC_URI
+    # seed_ireland_law's get_or_create(slug=...) must work again
+    call_command("seed_ireland_law", stdout=StringIO())
+
+
+@pytest.mark.django_db
+def test_seed_refuses_to_delete_duplicate_with_requests(tmp_path, law_env):
+    from django.core.management import CommandError
+
+    from froide.foirequest.tests.factories import FoiRequestFactory
+
+    dup = PublicBody.non_filtered_objects.create(
+        name="Office of the Information Commissioner",
+        slug=OIC_SLUG,
+        source_reference=OIC_URI,
+        jurisdiction=law_env.jurisdiction,
+    )
+    FoiRequestFactory(public_body=dup)
+
+    with pytest.raises(CommandError, match=OIC_SLUG):
+        seed_oic_csv(tmp_path)
+
+    assert PublicBody.non_filtered_objects.filter(slug=OIC_SLUG).count() == 2
+
+
+@pytest.mark.django_db
+def test_seed_moves_law_mediator_from_duplicate_to_kept_body(tmp_path, law_env):
+    dup = PublicBody.non_filtered_objects.create(
+        name="Office of the Information Commissioner",
+        slug=OIC_SLUG,
+        source_reference=OIC_URI,
+        jurisdiction=law_env.jurisdiction,
+    )
+    FoiLaw.objects.filter(pk=1).update(mediator=dup)
+
+    seed_oic_csv(tmp_path)
+
+    assert FoiLaw.objects.get(pk=1).mediator_id == law_env.pk
+
+
+@pytest.mark.django_db
+def test_seed_refuses_to_delete_duplicate_with_other_references(tmp_path, law_env):
+    from django.core.management import CommandError
+
+    dup = PublicBody.non_filtered_objects.create(
+        name="Office of the Information Commissioner",
+        slug=OIC_SLUG,
+        source_reference=OIC_URI,
+        jurisdiction=law_env.jurisdiction,
+    )
+    PublicBody.non_filtered_objects.create(
+        name="Child body",
+        slug="child-body",
+        parent=dup,
+        jurisdiction=law_env.jurisdiction,
+    )
+
+    with pytest.raises(CommandError, match=OIC_SLUG):
+        seed_oic_csv(tmp_path)
+
+
+@pytest.mark.django_db
+def test_seed_merges_duplicate_created_by_a_real_seed_run(tmp_path, seed_env):
+    seed_oic_csv(tmp_path)  # CSV body, with laws and categories attached
+    hand_made = PublicBody.non_filtered_objects.create(
+        name="Office of the Information Commissioner",
+        slug=OIC_SLUG,
+        jurisdiction=Jurisdiction.objects.get(slug="ireland"),
+    )
+
+    seed_oic_csv(tmp_path)
+
+    assert list(
+        PublicBody.non_filtered_objects.filter(slug=OIC_SLUG).values_list(
+            "pk", flat=True
+        )
+    ) == [hand_made.pk]
