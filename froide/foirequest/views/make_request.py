@@ -652,7 +652,14 @@ class MakeRequestView(FormView):
         if not error:
             return self.form_valid(**form_kwargs)
 
-        if is_fetch(request):
+        return self.form_error_response(**form_kwargs)
+
+    def form_error_response(
+        self, *, request_form, publicbody_form, user_form, proof_form
+    ):
+        """Respond to a rejected submission: JSON for the fetch-based Vue
+        frontend (which parses every 400 as form errors), HTML otherwise."""
+        if is_fetch(self.request):
             return JsonResponse(
                 {
                     # "json serializeable form_kwargs subset"
@@ -663,8 +670,12 @@ class MakeRequestView(FormView):
                 },
                 status=400,
             )
-
-        return self.form_invalid(**form_kwargs)
+        return self.form_invalid(
+            request_form=request_form,
+            publicbody_form=publicbody_form,
+            user_form=user_form,
+            proof_form=proof_form,
+        )
 
     def save_draft(self, *, request_form, publicbody_form, user_form, proof_form):
         user = self.request.user
@@ -726,7 +737,7 @@ class MakeRequestView(FormView):
                         "instead."
                     ),
                 )
-                return self.form_invalid(
+                return self.form_error_response(
                     request_form=request_form,
                     publicbody_form=publicbody_form,
                     user_form=user_form,

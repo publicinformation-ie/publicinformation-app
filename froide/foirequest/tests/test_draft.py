@@ -184,6 +184,34 @@ class RequestDraftTest(TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertEqual(FoiRequest.objects.count(), baseline)
 
+    def test_submit_no_email_publicbody_blocked_fetch_returns_json(self):
+        # The make-request Vue app submits via fetch and parses every 400 as
+        # JSON form errors; an HTML page here surfaces as a JSON SyntaxError.
+        no_email_pb = PublicBodyFactory.create(email="", confirmed=True)
+        ok = self.client.login(email="info@fragdenstaat.de", password="froide")
+        self.assertTrue(ok)
+
+        post = {
+            "subject": "Test-Subject",
+            "body": "This is another test body with Ümläut€n",
+            "public": True,
+            "publicbody": str(no_email_pb.pk),
+        }
+        baseline = FoiRequest.objects.count()
+        response = self.client.post(
+            reverse(
+                "foirequest-make_request",
+                kwargs={"publicbody_slug": no_email_pb.slug},
+            ),
+            post,
+            headers={"x-requested-with": "fetch"},
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response["Content-Type"], "application/json")
+        data = response.json()
+        self.assertIn("publicbody", data["publicbody_form"]["errors"])
+        self.assertEqual(FoiRequest.objects.count(), baseline)
+
     def test_draft_make_request(self):
         ok = self.client.login(email="info@fragdenstaat.de", password="froide")
         self.assertTrue(ok)

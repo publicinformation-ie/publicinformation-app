@@ -63,6 +63,16 @@
                   v-html="error"
                 />
               </div>
+              <!-- publicbody chooser sits on an earlier step, so surface its
+                   submit-time errors (e.g. "no contact email") here -->
+              <div
+                v-if="publicbodyErrors.length > 0"
+                class="alert alert-danger"
+              >
+                <p v-for="error in publicbodyErrors" :key="error">
+                  {{ error }}
+                </p>
+              </div>
               <div v-if="fetchError" class="alert alert-danger">
                 <strong>{{ i18n.error }}</strong>
                 {{ fetchError }}
@@ -570,6 +580,12 @@ export default {
     userForm() {
       return this.fetchedForms?.user_form || this.userFormInitial
     },
+    publicbodyErrors() {
+      const errors = this.fetchedForms?.publicbody_form?.errors || {}
+      return Object.values(errors)
+        .flat()
+        .map((e) => e?.message ?? e)
+    },
     proofForm() {
       if (
         !(
@@ -875,7 +891,10 @@ export default {
             console.error(resp)
             throw new Error('unexpected success response')
           }
-          if (resp.status === 400) {
+          const isJson = (resp.headers.get('content-type') || '').includes(
+            'application/json'
+          )
+          if (resp.status === 400 && isJson) {
             // resp not ok, assume forms have errors...
             return resp.json()
           }
