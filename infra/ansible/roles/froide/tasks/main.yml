@@ -361,6 +361,12 @@
     DJANGO_CONFIGURATION: Production
     DATABASE_URL: "postgis://froide:{{ vault_postgres_password }}@127.0.0.1:5432/froide"
     DJANGO_SECRET_KEY: "{{ vault_django_secret_key }}"
+    # Updated bodies are queued for search re-indexing via Celery. Without
+    # these (normally supplied to the services by .env), the settings fall
+    # back to a passwordless Redis URL and the command crashes on
+    # AuthenticationError after all DB writes. Must match env.j2.
+    DJANGO_CELERY_BROKER_URL: "redis://:{{ vault_redis_password }}@127.0.0.1:6379/0"
+    DJANGO_CELERY_RESULT_BACKEND: "redis://:{{ vault_redis_password }}@127.0.0.1:6379/1"
   register: seed_public_bodies_result
   tags:
     - never
