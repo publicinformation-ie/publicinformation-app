@@ -62,6 +62,12 @@ http://foi.publicinformation.ie, foi.publicinformation.ie {
   }
 
   reverse_proxy 127.0.0.1:8000 {
+    # Caddy's reverse_proxy appends the TCP *peer* (a Bunny edge server) to
+    # X-Forwarded-For even for trusted proxies, and Django's get_client_ip()
+    # reads the LAST entry - so every per-IP defence saw a Bunny IP. Overwrite
+    # the header with the visitor IP resolved via trusted_proxies/X-Real-Ip.
+    header_up X-Forwarded-For {client_ip}
+
     # Honor Django's X-Accel-Redirect: when the upstream returns an empty
     # response carrying this header (permission check already passed), serve
     # the named file from MEDIA_ROOT. The header value is
