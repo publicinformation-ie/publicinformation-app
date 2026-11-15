@@ -47,6 +47,16 @@ ssh root@<server-ip> "sudo -u froide bash -c 'cd /mnt/data/froide/app && \
 # keep its non-deliverable placeholder.
 cd infra/ansible
 ansible-playbook --vault-id default@.vault_pass playbook.yml --tags seed-public-bodies
+
+# One-off manage.py command on prod. Load .env first: the services get their
+# settings (DB, Redis password for Celery, etc.) from it via systemd, and a
+# shell does not. Without it, anything that queues a Celery task fails with a
+# Redis AuthenticationError. The same applies to any ansible task running
+# manage.py, which must pass the needed DJANGO_* vars matching env.j2.
+cd infra/ansible
+ansible all -b --become-user froide --vault-id default@.vault_pass -m shell -a \
+  "cd /mnt/data/froide/app && set -a && . ./.env && set +a && \
+   /usr/local/bin/uv run python manage.py <command>"
 ```
 
 Nightly backups (Postgres + media, Restic to Hetzner Storage Box) and a

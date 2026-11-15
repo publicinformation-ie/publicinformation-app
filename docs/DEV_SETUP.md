@@ -53,6 +53,23 @@ A superuser (`dave@gingertechie.com` / username `dave`) was created in Phase 0. 
 python manage.py changepassword dave
 ```
 
+## Re-seeding public bodies (dev)
+
+Body data (names, FOI emails) comes from the publicinformation-data repo's
+published CSV; fix data there, not in the admin. To re-seed dev from a local
+copy of that CSV:
+
+```bash
+python manage.py seed_ireland_law
+python manage.py seed_public_bodies <path/to/public-bodies.csv> \
+  --keep-email office-of-the-information-commissioner
+```
+
+The CSV is authoritative: emails it no longer lists are cleared. In dev,
+always pass `--keep-email office-of-the-information-commissioner`. Without it,
+the OIC's placeholder `oic-mediator@example.invalid` is replaced with the real
+`info@oic.ie`, and test mail could reach the real office.
+
 ## Known Phase 0 decisions (revisit later)
 
 - **Elasticsearch stays in Docker for now.** `django_elasticsearch_dsl` uses a real-time signal processor — removing the container without disabling that app breaks model saves. The Postgres-FTS-vs-Whoosh call is Phase 3's opening spike.
