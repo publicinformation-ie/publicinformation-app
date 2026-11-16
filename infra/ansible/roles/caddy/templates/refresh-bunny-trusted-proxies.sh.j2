@@ -35,7 +35,19 @@ for pair in "4 $URL4" "6 $URL6"; do
 done
 
 mkdir -p "$STATE_DIR"
-[ -f "$STATE" ] || : > "$STATE"
+if [ ! -f "$STATE" ]; then
+  # First run: bootstrap from the pre-sticky Caddy snippet. Every IP in it came
+  # from an earlier Bunny list, so it is safe to keep. This stops an edge that
+  # left the list recently (but still serves traffic) from being blocked right
+  # after the lockdown is deployed. Entries age out after RETAIN_DAYS as usual.
+  if [ -f "$OUT" ]; then
+    grep -oE '([0-9]{1,3}\.){3}[0-9]{1,3}/[0-9]{1,2}' "$OUT" \
+      | awk -v n="$NOW" '{print $1 "\t" n}' > "$STATE.seed" || true
+    mv "$STATE.seed" "$STATE"
+  else
+    : > "$STATE"
+  fi
+fi
 
 # Validate lists, merge into the state (new file only), emit effective set.
 python3 -I - "$WORK" "$STATE" "$NOW" "$RETAIN_DAYS" "$MIN_ENTRIES" <<'PY' || fail "list validation failed"

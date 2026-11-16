@@ -121,4 +121,17 @@ label="tiny list";      reset_calls; mk 5; expect_fail; check_untouched "$label"
 label="garbage entry";  reset_calls; mk 60; echo '["10.0.0.1","evil"]' > "$T/v6.json"; expect_fail; check_untouched "$label"
 label="not JSON";       reset_calls; mk 60; echo '<html>' > "$T/v4.json"; expect_fail; check_untouched "$label"
 
+echo "== 6. first run bootstraps state from the pre-sticky Caddy snippet =="
+export BUNNY_STATE_DIR="$T/state-seed"
+printf 'trusted_proxies static 192.0.2.9/32 10.0.0.1/32\nclient_ip_headers X-Real-Ip\n' > "$BUNNY_CADDY_OUT"
+reset_calls; mk 60
+BUNNY_NOW=$NOW0 run || bad "seeded run failed: $(cat "$T/err")"
+grep -q '^192.0.2.9/32	' "$BUNNY_STATE_DIR/seen.tsv" || bad "delisted edge from old snippet not seeded"
+[ "$(grep -c '^10.0.0.1/32	' "$BUNNY_STATE_DIR/seen.tsv")" = 1 ] || bad "seeded entry duplicated a fetched one"
+grep -q '192.0.2.9/32' "$BUNNY_CADDY_OUT" || bad "seeded edge missing from new snippet"
+grep -q '192.0.2.9' "$T/rules" || bad "seeded edge has no ufw rule"
+BUNNY_NOW=$((NOW0+31*86400)) run
+grep -q '192.0.2.9' "$BUNNY_STATE_DIR/seen.tsv" && bad "seeded edge not pruned after 31 days"
+ok "seeded from old snippet, deduped, ages out"
+
 echo "PASS: origin-lockdown"
