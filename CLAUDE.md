@@ -4,11 +4,13 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this repo is
 
-A fork of [Froide](https://github.com/okfde/froide) (Django FOI/transparency portal, upstream German/Austrian) being adapted into **publicinformation.ie** — an Irish FOI request platform ("WhatDoTheyKnow.com for Ireland"). The Froide codebase lives under `froide/` largely unmodified from upstream; Irish-specific work is additive (new apps, settings subclasses, infra) rather than rewriting upstream code, to keep future `git pull` from upstream tractable.
+A fork of [Froide](https://github.com/okfde/froide) (Django FOI/transparency portal, upstream German/Austrian) being adapted into **publicinformation.ie** — an Irish FOI request platform ("WhatDoTheyKnow.com for Ireland"). The Froide codebase lives under `froide/` largely unmodified from upstream; Irish-specific work is additive (new apps, settings subclasses, infra) rather than rewriting upstream code, to keep future `git pull` from upstream tractable. The Froide app is served in production at **`https://foi.publicinformation.ie`** (the apex `publicinformation.ie`/`www` is the separate Astro site, CDN-hosted); inbound FOI mail uses `in.publicinformation.ie`.
 
 Read `docs/Goal.md` for the project's objective/constraints (EU-sovereign only, solo/part-time maintainer, small incremental slices) and `docs/DEV_SETUP.md` for this fork's specific dev environment quirks (GDAL/GEOS/ImageMagick env vars on macOS, Vite dev server requirement, emailconnect webhook wiring, common silent-failure modes). Those two files are the primary orientation docs for this fork — read them before `README.md`, which documents upstream Froide's generic setup.
 
-Planning history (specs, phase plans, decisions, spike results) lives in `docs/superpowers/` — check `docs/superpowers/decisions/` and `docs/superpowers/plans/` for *why* something was built a certain way before assuming it's a bug.
+`docs/STATUS.md` is the canonical, tracked index of open/incomplete work — check it first.
+
+Planning history (specs, phase plans, decisions, spike results) lives in `docs/superpowers/`, which is **gitignored (`.gitignore:34`) and exists only on the maintainer's machine** — it is not in the repo, so a fresh clone (or a reviewer) will not have it, and references to `docs/superpowers/...` throughout the tracked docs point at local working notes. Where present, check `docs/superpowers/decisions/` and `docs/superpowers/plans/` for *why* something was built a certain way before assuming it's a bug. Tracked design records live in `docs/*.md` and `openspec/` (current specs in `openspec/specs/`, completed changes in `openspec/changes/archive/`).
 
 ### Commit hygiene: keep generic Froide fixes separate
 
@@ -23,8 +25,9 @@ This is the one rule here with an irreversible cost: un-mixing a commit that con
 python manage.py runserver         # requires `pnpm run dev` running concurrently (see below)
 pytest path/to/test_file.py::TestClass::test_name   # single test
 make test                          # ruff check + pytest --cov froide/
-make testci                        # unit/integration only
-make testui                        # Playwright e2e only
+pytest froide/tests/live           # Playwright e2e only (needs `playwright install chromium`)
+# (there are no `make testci`/`make testui` targets despite upstream README text)
+bash infra/<name>-test/run_test.sh # infra proof harnesses (see Infra below)
 ruff check                         # lint
 ruff format                        # format
 
@@ -45,15 +48,30 @@ Django settings module: `froide.settings`, selected via `DJANGO_CONFIGURATION` (
 
 ## Architecture
 
-**Django app layout**: each `froide/<app>/` is a conventional Django app (models/views/urls/migrations). Upstream apps of note: `foirequest` (the core FOI request/message lifecycle — see `foirequest/tasks.py` for mail processing, `foirequest/foi_mail.py` for deferred-mail handling), `publicbody` (the directory of requestable entities), `foisite` (per-country FOI law config — Ireland's is currently a placeholder, see `docs/DEV_SETUP.md`).
+**Django app layout**: each `froide/<app>/` is a conventional Django app (models/views/urls/migrations). Upstream apps of note: `foirequest` (the core FOI request/message lifecycle — see `foirequest/tasks.py` for mail processing, `foirequest/foi_mail.py` for `send_foi_mail()` and inbound delivery/deferred-mail handling), `publicbody` (the directory of requestable entities, plus `FoiLaw`/`Jurisdiction`; the Irish law, OIC mediator and bodies are seeded by the fork-added `publicbody` management commands `seed_ireland_law`, `seed_public_bodies`, `seed_ireland_jurisdictions`). Irish deadline rules (20 working days, Irish public holidays in `froide/helper/date_utils.py`) are configured in `froide/settings.py`.
 
-**`froide/emailconnect_adapter/`** — the one Irish-specific Django app, bridging emailconnect.eu's JSON webhook payload format to Froide's expected RFC822 mail pipeline:
-- `views.py`: `emailconnect_webhook` — bearer-token-authenticated endpoint at `/api/emailconnect-webhook/<token>/`, handles verification handshake, spam short-circuit, and dispatches to Froide's `process_mail` task.
-- `transform.py`: reconstructs RFC822 bytes from the JSON payload (emailconnect doesn't provide raw mail — see `docs/superpowers/spikes/emailconnect-payload/RESULTS.md` for why).
-- `classification.py`: spam/bounce classification from payload metadata.
+**Fork-only Django apps** (everything else under `froide/` is upstream, possibly patched):
 
-**Mail flow**: inbound → emailconnect.eu webhook → `emailconnect_adapter` transforms to RFC822 → `froide.foirequest.tasks.process_mail` (Celery, eager in Dev) → matches `FoiMessage`/`DeferredMessage` by recipient address (`<secret>@in.publicinformation.ie`, driven by `FOI_EMAIL_DOMAIN`). Outbound FOI mail sends via Scaleway TEM through Froide's own `send_foi_mail()`, using `FOI_EMAIL_*` settings — deliberately separate from Django's general `EMAIL_*`/`EMAIL_BACKEND` settings used for account/notification emails. See `docs/DEV_SETUP.md` for failure modes where these two mail paths get confused (silent `SMTPServerDisconnected`, swallowed exceptions inside the eager Celery + `transaction.atomic()` combination).
+- **`froide/emailconnect_adapter/`** — bridges emailconnect.eu's JSON webhook payload format to Froide's expected RFC822 mail pipeline:
+  - `views.py`: `emailconnect_webhook` at `/api/emailconnect-webhook/`, authenticated by a `?token=<EMAILCONNECT_WEBHOOK_TOKEN>` **query-string** parameter compared in constant time (emailconnect's free tier cannot send custom headers, so there is no `Authorization` header and no URL-path token). Caps bodies at 20 MiB, handles the verification handshake, skips the `smoketest@` recipient, short-circuits spam, forwards practice-body mail, and dispatches everything else to Froide's `process_mail` task.
+  - `transform.py`: reconstructs RFC822 bytes from the JSON payload (emailconnect doesn't provide raw mail — see `docs/superpowers/spikes/emailconnect-payload/RESULTS.md`, local-only, for why).
+  - `classification.py`: spam/bounce classification from payload metadata.
+  - `practice_forward.py`: forwards mail for the practice body to the `practice-responder` container over loopback.
+- **`froide/practice/`** — the practice public body at `/practice/` (login required, per-user cap, `public=False` forced, excluded from search/directory/API/sitemap/counts). Auto-replies come from the standalone `practice-responder/` container (stdlib Python, no Django). See `docs/PRACTICE_BODY.md`.
+- **`froide/seeding/`** — web UI at `/seed/` for publishing FOI requests/responses made off-platform (two-step draft → publish, PDFs must have a text layer, gated on `User.is_trusted`). See `docs/DEV_SEEDING.md` and `docs/PUBLISH_FOI_RESPONSES.md`.
 
-**Infra** (`infra/`): Terraform manages DNS/TEM/email provisioning (`infra/terraform/dev-wiring/` for dev, `infra/terraform/prod/` for production — Bunny.net DNS, Scaleway TEM). Ansible (`infra/ansible/roles/`) provisions the production host: `base` (host hardening), `docker`, `caddy` (TLS via Bunny DNS-01, reverse-proxies to gunicorn), `froide` (app deploy — code sync, migrate, collectstatic, service restart). Ansible role handlers matter here: restart handlers must actually restart the service, not just `daemon_reload` — this has bitten past sessions (see git log for fixes).
+Also fork-added: the takedown/correction page `/takedown/` and the static `/about/`, `/terms/`, `/privacy/` pages (`froide/urls.py`, `froide/templates/`; spec in `openspec/specs/site-content/`).
+
+**Mail flow**: inbound → emailconnect.eu webhook → `emailconnect_adapter` transforms to RFC822 → `froide.foirequest.tasks.process_mail` (Celery, eager in Dev) → matches `FoiMessage`/`DeferredMessage` by recipient address (`<secret>@in.publicinformation.ie`, driven by `FOI_EMAIL_DOMAIN`). Outbound FOI mail sends via Scaleway TEM through Froide's own `send_foi_mail()`, using `FOI_EMAIL_*` settings and the hard-coded `froide.foirequest.smtp.EmailBackend` (which enforces the `FOI_REAL_BODY_SENDING_ENABLED` / `FOI_SANDBOX_ALLOWED_RECIPIENT_DOMAINS` sandbox gate — **enabled (`true`) in the prod `env.j2`**, i.e. real bodies are mailed) — deliberately separate from Django's general `EMAIL_*`/`EMAIL_BACKEND` settings (plain Django SMTP backend) used for account/notification emails. See `docs/DEV_SETUP.md` for failure modes where these two mail paths get confused (silent `SMTPServerDisconnected`, swallowed exceptions inside the eager Celery + `transaction.atomic()` combination).
+
+**Infra** (`infra/`): Terraform (local state, gitignored) — `infra/terraform/prod/` holds the Hetzner VPS + data volume and the apex/`www`/`foi` Bunny DNS records; `infra/terraform/dev-wiring/` holds the FOI mail wiring (Scaleway TEM domain, SPF/DKIM/DMARC, `in.publicinformation.ie` MX + emailconnect verify TXT) that production also uses, despite the name. Ansible (`infra/ansible/playbook.yml`, roles run in this order) provisions the production host:
+- `base` — UFW (22/80/443), fail2ban sshd jail, SSH key-only (`PermitRootLogin prohibit-password`).
+- `docker` — Docker engine.
+- `froide` — Postgres/PostGIS, Elasticsearch, Redis (`requirepass`) and `practice-responder` via `compose-prod.yaml` (all bound to `127.0.0.1`); app checkout from Codeberg, `uv sync`, frontend build, `.env` from `env.j2` + vault, migrate, collectstatic, systemd units `froide-gunicorn`, `froide-celery-worker`, `froide-celery-beat` (app runs on the host, not in Docker); tag `seed-public-bodies` re-seeds bodies.
+- `caddy` — TLS via Bunny DNS-01, reverse proxy to gunicorn, X-Accel protected media, Bunny trusted-proxy refresh timer, fail2ban `caddy-abuse` jail.
+- `netdata` — metrics on `127.0.0.1:19999`, Celery queue-depth and practice-queue alarms, email via msmtp/TEM.
+- `backup` — nightly restic of Postgres + media to a Hetzner Storage Box (`docs/BACKUP_RESTORE.md`).
+
+`infra/*-test/` are local proof harnesses for security-review findings, run with `bash infra/<dir>/run_test.sh`: `caddy-xaccel-test` (F1 protected media), `binary-pinning-test` (F3 checksum-pinned uv/restic), `backup-script-test` (F4/F5 no plaintext dump/no secrets on argv, failure modes, template parity), `redis-auth-test` (F6 Redis `requirepass`). Ansible role handlers matter here: restart handlers must actually restart the service, not just `daemon_reload` — this has bitten past sessions (see git log for fixes).
 
 **Frontend**: Vite + Vue 3 build (`frontend/javascript/`, `frontend/styles/`) feeding Django templates via Froide's own manifest-reading template tags (`froide/helper/templatetags/frontendbuild.py`), which look up `build/manifest.json` (prod) or `build/manifest.dev.json` (Vite dev server, `FRONTEND_DEBUG=True` in `Dev` config). `openapi-ts` generates a typed frontend client from `froide/openapi-schema.yaml` (DRF spectacular) — regenerate both together via `make openapi`.

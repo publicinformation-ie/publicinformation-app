@@ -1,0 +1,92 @@
+# Project status and open work
+
+**Audited 2026-11-16** against code, `infra/` and git history on branch
+`prod-hardening`. This is the canonical, **tracked** index of incomplete
+work. Detailed plans, specs and the July security review live in
+`docs/superpowers/`. That directory is **gitignored**, so it exists only on the
+maintainer's machine; each file there now starts with a
+`Status (audited 2026-11-16)` banner. Anything below that cites a
+`superpowers/` file is summarised here so a reviewer working from a clone
+still sees it.
+
+Status key: ✅ done · 🟡 partial · ❌ open · ⏸️ deferred · ⚠️ needs a maintainer decision
+
+---
+
+## 1. Resolve before the security review
+
+| # | Item | Status | Evidence / action |
+|---|---|---|---|
+| D1 | **Real outbound FOI mail gate is ON.** `DJANGO_FOI_REAL_BODY_SENDING_ENABLED=true` at `infra/ansible/roles/froide/templates/env.j2:31`. It was set in commit `2190538b5` ("Initial LLM-generated version", 2026-08-17, which also added `AGENTS.md`), and no go-live decision is recorded. The comment beside it still describes the `false` state. | ⚠️ | Confirm it was intended and is deployed, then fix the `env.j2` comment. If it was not intended, revert it and redeploy. The controls against bots spamming real bodies (§3, items H3–H5) are not built yet. |
+| D2 | **Webhook token is written to logs (F2 regressed).** The inbound webhook authenticates with `?token=` (`froide/emailconnect_adapter/views.py:37`, commit `2452a6409`). Caddy writes JSON access logs that include the full URI, with no redaction (`infra/ansible/roles/caddy/templates/Caddyfile.j2:29-36`, 14 rolls kept), so the token is on the prod disk and also passes through the CDN. | ❌ | Go back to header auth (the gateway is now self-run) or add a Caddy log filter. Then purge the old logs and rotate the token. This is production-hardening Task 6. |
+| D3 | **Webhook tests are stale.** `froide/emailconnect_adapter/tests/test_views.py` still sends `Authorization: Bearer …`, so these tests fail against the query-string implementation. The `EMAILCONNECT_WEBHOOK_TOKEN` comment in `froide/settings.py` also still describes header auth. | ❌ | Fix together with D2. |
+| D4 | **Hardening work is not merged.** Branch `prod-hardening` (`6210cb8c1`, Caddy X-Forwarded-For overwrite) is deployed to prod but not on `main`. | ⚠️ | Merge it, so the reviewer's `main` matches prod. |
+| D5 | **Security contact.** `SECURITY.md` previously pointed at upstream FragDenStaat. It has been rewritten, but there is still no dedicated security address or `security.txt`. | ❌ | Choose a contact. |
+
+## 2. July 2026 security review (findings F1–F12)
+
+Source: `docs/superpowers/reviews/2026-07-17-phaseP-security-review.md` (local only).
+
+| ID | Sev | Status | Evidence |
+|---|---|---|---|
+| F1 | Critical | ✅ | Direct `/protected/*` gets a 403; protected media is served only via an X-Accel intercept (`Caddyfile.j2`). Test harness: `infra/caddy-xaccel-test/` |
+| F2 | High | ❌ **reopened** | See D2 |
+| F3 | High | ✅ | Downloads of uv, Caddy and restic are checksum-pinned; pnpm is pinned by sha512 in `package.json`. Harness: `infra/binary-pinning-test/` |
+| F4 | Medium | ✅ | `RESTIC_PASSWORD_FILE` (`backup.sh.j2`); no inline secrets |
+| F5 | Medium | ✅ | `pg_dump \| gzip \| restic --stdin`, so no plaintext dump is written to disk. Harness: `infra/backup-script-test/` |
+| F6 | Medium | ✅ | Redis `requirepass`; Elasticsearch is loopback-only (accepted risk). Harness: `infra/redis-auth-test/` |
+| F7 | Low | ❌ | Storage Box host key is trusted on first use via `ssh-keyscan` (`infra/ansible/roles/backup/tasks/main.yml`). The backups spec claims it is "pinned". |
+| F8 | Low | ❌ | A single, broadly-scoped Bunny API key is given to Caddy for DNS-01 (`Caddyfile.j2`) |
+| F9 | Low | ❌ | The `infra/terraform/prod` and `dev-wiring` roots both write to the apex DNS zone, and no ownership boundary is documented |
+| F10 | Low | ❌ | UFW allows SSH from anywhere (`infra/ansible/roles/base/tasks/main.yml`) |
+| F11 | Info | ❌ live | The gate is on (D1), but the sandbox allowlist (`env.j2`) still includes a personal test domain |
+| F12 | Info | ✅ mostly | The runbook is correct; older plan text is stale |
+
+## 3. Production hardening (Nov 2026, in progress)
+
+Source: `docs/superpowers/specs/2026-11-15-production-hardening-design.md` and
+`…/plans/2026-11-15-production-hardening.md` (local only).
+
+| # | Item | Status |
+|---|---|---|
+| H1 | Real visitor IP: Caddy overwrites `X-Forwarded-For` | 🟡 `6210cb8c1`. The header Django actually receives has not yet been observed |
+| H2 | Restrict 80/443 to Bunny edge IPs. Today the origin is reachable directly, including plain HTTP on :80. | ❌ The step that checks where webhook traffic comes from has not been run |
+| H3–H4 | Global outbound FOI circuit breaker, plus throttle alerts | ❌ Not started |
+| H5 | `SpamProtectionMixin` on the request-creation form | ❌ Not started |
+| H6 | Webhook auth: header/HMAC (`X-Webhook-Signature`), and stop logging `verification_token` at WARNING (`emailconnect_adapter/views.py`, `practice-responder/practice_responder/app.py`) | ❌ See D2 |
+| H7 | Security headers: `SecurityMiddleware` is not in `MIDDLEWARE`; no HSTS or CSP; `SESSION_COOKIE_SAMESITE` is `None` | ❌ |
+| H8 | Error tracking (Bugsink), uptime check, cost alarms | ❌ |
+| H9 | fail2ban fixes. Caddy jail: it reads `access.log` while the live file is `access.log.1`, and its regex matches `/accounts/…` while the site uses `/account/…`. Base role: the sshd jail handler restarts `sshd` instead of fail2ban. | ❌ The caddy-abuse jail is effectively inert |
+| — | Automated checks (Forgejo CI, TruffleHog, ruff `S`, pip-audit, pnpm audit, Renovate, axe, ansible-lint/tflint, weekly ZAP), Bunny origin secret header, load testing, stricter HSTS/CSP | ⏸️ Deferred |
+
+## 4. Security-relevant gaps between docs and code (found during this audit)
+
+These are not yet verified by tests. Treat them as leads for the reviewer.
+
+- **Signup bypass:** the signup holding page blocks only `/account/signup/`. Submitting a request anonymously (`NewUserForm` in `froide/foirequest/views/make_request.py`, form in `froide/account/forms.py`) still creates accounts.
+- **Practice body caps (probable):** the practice body is `confirmed=True`, so posting its id to the normal `/make-request/` flow may bypass the per-user cap of 3 and the forced `public=False`. The responder's reply-domain allowlist and hourly limit still apply.
+- **Practice responder reply target:** it is taken from the "Reply To:" line in the message body, but limited to `*@in.publicinformation.ie`.
+- **Publish-response web UI:** it is gated on `is_trusted`. Unlike the retired CLI, it does not refuse superusers; that rule is documented as convention only.
+- **Backups anti-tamper:** the Storage Box snapshot plan is a console setting, and nothing in the repo shows it is enabled.
+- **Netdata** has no auth of its own; access relies on SSH tunnelling.
+- **Upstream lag:** the last upstream sync was 2026-07-25. `upstream/main` is 142 commits ahead, so any upstream security fixes since then are missing (`docs/UPSTREAM_SYNC.md`).
+
+## 5. Other open (non-security) work
+
+- `practice_queue_overdue` Netdata alarm has not been seen to fire in production (`docs/PRACTICE_BODY.md`, `docs/PRODUCTION_DEPLOY.md`).
+- Post-gate-flip smoke test (one real request end to end) is not recorded.
+- Google Search Console registration.
+- Phase 2: "Escalate to mediator" (OIC) has not been verified end to end. Phase 1: logged-out public-thread check.
+- Phase 4: the bounce/spam spike never ran, so `emailconnect_adapter/classification.py` still uses assumed header values.
+- Accessibility follow-ups: the share modal `<h1>` (`share_buttons.html`), and a modal heading convention.
+- Snaglist (`docs/Snaglist.md`): Help page; public bodies without email (data repo); proof-of-identity (`froide.proof`) still enabled; "Propose change" gives a 404.
+- No contributions backlog for the 7 `fix(upstream):` commits (`docs/UPSTREAM_ALIGNMENT.md`).
+- openspec `2026-08-17-show-full-letter-preview` was archived with 0 of 12 tasks done. It was superseded by `1d9a02c39` (the request body is prefilled with the letter template).
+
+## 6. Note on `docs/superpowers/` before ever tracking it
+
+It contains no live tokens or passwords. It does contain the production
+server IP, the maintainer's personal email addresses and domain, a home IP
+(in the ngrok hostname and log), and raw inbound-mail captures with
+third-party addresses (`spikes/emailconnect-payload/captures/`). Scrub these
+before committing any of it.

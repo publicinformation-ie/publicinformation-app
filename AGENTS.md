@@ -4,8 +4,10 @@ Fork of [Froide](https://github.com/okfde/froide) (Django FOI portal) adapted in
 **publicinformation.ie** — Irish FOI ("WhatDoTheyKnow for Ireland"). Upstream code
 under `froide/` is largely unmodified; Irish work is additive (new apps, settings
 subclasses, `infra/`). Read `docs/Goal.md` and `docs/DEV_SETUP.md` first — they are
-the orientation docs, not `README.md`. Planning history lives in
-`docs/superpowers/{decisions,plans}`.
+the orientation docs, not `README.md`. Open/incomplete work is indexed in
+`docs/STATUS.md`. Planning history lives in `docs/superpowers/{decisions,plans}`,
+which is **gitignored and local to the maintainer's machine only** — not in the repo.
+Production app hostname: `foi.publicinformation.ie` (apex is the separate Astro site).
 
 ## Commands
 
@@ -44,9 +46,18 @@ Generic Froide fixes (apply to any instance) commit separately from Ireland work
 
 ## Architecture
 
-- `froide/emailconnect_adapter/` — the one Irish app: emailconnect.eu JSON webhook →
-  RFC822 → `foirequest.tasks.process_mail`; inbound matches by recipient
-  `<secret>@in.publicinformation.ie` (`FOI_EMAIL_DOMAIN`).
+- Fork-only Django apps (see `CLAUDE.md` for detail):
+  - `froide/emailconnect_adapter/` — emailconnect.eu JSON webhook
+    (`/api/emailconnect-webhook/?token=…`, query-string token) → RFC822 →
+    `foirequest.tasks.process_mail`; inbound matches by recipient
+    `<secret>@in.publicinformation.ie` (`FOI_EMAIL_DOMAIN`).
+  - `froide/practice/` — `/practice/` practice public body (replies from the
+    `practice-responder/` container). `docs/PRACTICE_BODY.md`.
+  - `froide/seeding/` — `/seed/` web UI for publishing off-platform FOI responses.
+    `docs/DEV_SEEDING.md`.
+- Infra: `infra/ansible` roles `base`, `docker`, `froide`, `caddy`, `netdata`, `backup`;
+  `infra/terraform/{prod,dev-wiring}`; `infra/*-test/run_test.sh` proof harnesses.
+  See `docs/PRODUCTION_DEPLOY.md`.
 - Frontend: Vite + Vue 3 (`frontend/`) feeding templates via manifest tags.
 
 ## Test quirks

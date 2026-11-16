@@ -12,8 +12,11 @@ not merely about onboarding.
 
 ## Flow
 
-    emailconnect.eu  ->  POST /inbound?token=…
-      guard: recipient == PRACTICE_ADDRESS, sender matches *@REPLY_DOMAIN
+    emailconnect.eu -> app's emailconnect_adapter webhook
+      -> (loopback, practice address only) POST 127.0.0.1:8090/inbound?token=…
+      guard: recipient == PRACTICE_ADDRESS, reply target matches *@REPLY_DOMAIN
+        (reply target = the "Reply To: <secret address>" line Froide embeds in
+        the body text, falling back to the sender; see payload.py)
       dedupe on emailconnect's message id (SQLite UNIQUE)
       stage 1: acknowledgement sent inline
       row queued with send_after = now + DECISION_DELAY_SECONDS
@@ -25,7 +28,9 @@ no header manipulation.
 
 ## Endpoints
 
-- `POST /inbound?token=…` — the emailconnect webhook target.
+- `POST /inbound?token=…` — called by `froide/emailconnect_adapter/practice_forward.py`
+  (token = `DJANGO_PRACTICE_RESPONDER_TOKEN` on the app side, `WEBHOOK_TOKEN` here).
+  Bound to `127.0.0.1` only; emailconnect never calls it directly.
 - `GET /healthz` — `{"status", "pending", "overdue"}`.
 
 ## Configuration

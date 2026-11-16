@@ -1,11 +1,43 @@
 # Production Deploy & Operations
 
-Infra-as-code lives in `infra/terraform/prod/` (VPS, apex/www DNS),
-`infra/terraform/dev-wiring/` (the actual FOI email/DNS wiring — DNS +
-Scaleway TEM resources, despite the "dev-wiring" name), and `infra/ansible/`
-(host provisioning and app deploy). Secrets/config for the running app are
+The app is served at `https://foi.publicinformation.ie` (behind Bunny CDN;
+apex/`www` point at the separate Astro site's pullzone).
+
+Infra-as-code lives in `infra/terraform/prod/` (Hetzner VPS + data volume,
+apex/`www`/`foi` DNS), `infra/terraform/dev-wiring/` (the actual FOI email/DNS
+wiring — DNS + Scaleway TEM resources, despite the "dev-wiring" name), and
+`infra/ansible/` (host provisioning and app deploy; roles `base`, `docker`,
+`froide`, `caddy`, `netdata`, `backup` — see `infra/ansible/README.md`).
+Terraform state is local-only (gitignored). Secrets/config for the running app are
 templated from `infra/ansible/roles/froide/templates/env.j2` combined with
-`infra/ansible/group_vars/all/vault.yml` (Ansible Vault-encrypted).
+`infra/ansible/group_vars/all/vault.yml` (Ansible Vault-encrypted) and, for the
+Celery Redis URLs, the `.env` task in `infra/ansible/roles/froide/tasks/main.yml`.
+
+## What runs where
+
+- **Host systemd units** (env from `/mnt/data/froide/app/.env` via
+  `EnvironmentFile=`): `froide-gunicorn`, `froide-celery-worker` (consumes
+  every queue in `CELERY_TASK_ROUTES` via `-Q`), `froide-celery-beat`, `caddy`,
+  `netdata`, `froide-backup.timer`, `bunny-trusted-proxies-refresh.timer`.
+- **Docker compose** (`/mnt/data/froide/compose-prod.yaml`): `db`
+  (Postgres/PostGIS), `elasticsearch`, `redis`, `practice-responder` — every
+  port bound to `127.0.0.1` only (Docker's iptables rules bypass UFW, so never
+  `0.0.0.0`).
+- **Redis requires a password** (`--requirepass`, vault `vault_redis_password`);
+  the Celery broker/result URLs in `.env` carry it, as does the Netdata
+  queue-depth module config. Any ad-hoc `manage.py` or ansible task that queues
+  a Celery task must load `.env` (see below). Proof harness:
+  `infra/redis-auth-test/run_test.sh`.
+- **Caddy** terminates TLS (Bunny DNS-01), serves `:80` without redirect as
+  Bunny's origin-pull channel, trusts `X-Real-Ip` only from Bunny edge IPs
+  (list refreshed by timer), **overwrites** `X-Forwarded-For` to gunicorn with
+  the resolved visitor IP, refuses direct `/protected/*` requests and serves
+  protected media only via Django's X-Accel redirect
+  (`infra/caddy-xaccel-test/run_test.sh`). Access log: JSON file at
+  `/mnt/data/caddy/access.log` (rolled at 100 MB, 14 kept) feeding the
+  `caddy-abuse` fail2ban jail.
+- **Netdata** on `127.0.0.1:19999` only (SSH tunnel), alarms emailed via msmtp
+  through TEM: Celery queue depth, practice queue overdue, backup age/failure.
 
 See `docs/superpowers/plans/2026-07-17-phaseP-{a,b,c}-*.md` and
 `docs/superpowers/plans/2026-07-20-phaseP-c-remaining-handoff.md` for the
@@ -21,15 +53,17 @@ ansible-playbook --vault-id default@.vault_pass playbook.yml
 # App service status
 ssh root@<server-ip> "systemctl status caddy froide-gunicorn froide-celery-worker froide-celery-beat"
 
-# Tail logs for a service — there is no file-based logging anywhere in this
-# stack; journald is the only log store
+# Tail logs for a service — app/service logs go to journald only; the one
+# file-based log is Caddy's JSON access log at /mnt/data/caddy/access.log
 ssh root@<server-ip> "journalctl -u froide-celery-worker -f"
 ssh root@<server-ip> "journalctl -u froide-gunicorn -f"
 ssh root@<server-ip> "journalctl -u caddy -f"
+ssh root@<server-ip> "docker compose -f /mnt/data/froide/compose-prod.yaml logs practice-responder --tail 200"
 
-# Rebuild the Elasticsearch index from Postgres (it is never backed up directly)
+# Rebuild the Elasticsearch index from Postgres (it is never backed up directly).
+# Loads .env for DB/ES credentials — see the one-off manage.py note below.
 ssh root@<server-ip> "sudo -u froide bash -c 'cd /mnt/data/froide/app && \
-  DJANGO_SETTINGS_MODULE=froide.settings DJANGO_CONFIGURATION=Production \
+  set -a && . ./.env && set +a && \
   /usr/local/bin/uv run python manage.py search_index --rebuild -f'"
 
 # Reseed the public-body directory from the latest published dataset
@@ -65,30 +99,39 @@ restore procedure and drill record.
 
 ## Outbound FOI mail: the sandbox gate
 
-Outbound FOI mail (`froide.foirequest.smtp.EmailBackend`, wired via
-`DJANGO_EMAIL_BACKEND` in `env.j2`) is gated by
-`DJANGO_FOI_REAL_BODY_SENDING_ENABLED` (currently `false` in
-`infra/ansible/roles/froide/templates/env.j2:19`, a plain tracked template
-value — **not** an Ansible Vault secret). While `false`,
+Outbound FOI mail (`froide.foirequest.smtp.EmailBackend`, hard-coded as the
+backend in `send_foi_mail()` at `froide/foirequest/foi_mail.py:57` and as
+`CELERY_EMAIL_BACKEND` in `froide/settings.py` — `DJANGO_EMAIL_BACKEND` in
+`env.j2` is the plain Django SMTP backend for account/notification mail and is
+**not** gated) is gated by `DJANGO_FOI_REAL_BODY_SENDING_ENABLED`
+(`infra/ansible/roles/froide/templates/env.j2:31`, a plain tracked template
+value — **not** an Ansible Vault secret). **It is currently `true`** — see the
+go-live checklist below. While `false`,
 `EmailBackend._filter_recipients` (`froide/foirequest/smtp.py:26-44`) drops
 any recipient whose domain isn't in
 `DJANGO_FOI_SANDBOX_ALLOWED_RECIPIENT_DOMAINS` (currently
-`gingertechie.com`, `env.j2:20`), logging a warning for each drop; if every
+`gingertechie.com,in.publicinformation.ie`, `env.j2:36` — the second entry
+lets the practice body be mailed), logging a warning for each drop; if every
 recipient on a message gets dropped, the send is silently treated as
 successful with nothing actually delivered. Flipping the gate to `true`
 returns all recipients unfiltered — the domain allowlist is bypassed
 entirely, and every outbound FOI message goes to its real recipient.
 
 The FOI email domain (used for the request's reply-to address) is
-`DJANGO_FOI_EMAIL_DOMAIN=in.publicinformation.ie` (`env.j2:16`); the reply-to
-format is `request-<id>@in.publicinformation.ie`.
+`DJANGO_FOI_EMAIL_DOMAIN=in.publicinformation.ie` (`env.j2:28`); the reply-to
+(per-request secret address) format is
+`<username>.<random-10-chars>@in.publicinformation.ie`
+(`froide/foirequest/utils.py:generate_secret_address`, no `FOI_EMAIL_TEMPLATE`
+set). The visible From is the fixed `foi@in.publicinformation.ie`.
 
 ### Flipping the gate (go-live)
 
-This is a plain edit to a tracked file, not a vault operation:
+`env.j2` currently says `true`, but no go-live decision is recorded for it
+(see the checklist below). To roll back, apply the same
+procedure with `true` → `false`. This is a plain edit to a tracked file, not a vault operation:
 
 ```bash
-# In infra/ansible/roles/froide/templates/env.j2, line 19:
+# In infra/ansible/roles/froide/templates/env.j2, line 31:
 #   DJANGO_FOI_REAL_BODY_SENDING_ENABLED=false
 # change to:
 #   DJANGO_FOI_REAL_BODY_SENDING_ENABLED=true
@@ -139,27 +182,34 @@ sent).
 - [x] Phase P.C backups (restic to Hetzner Storage Box) + restore drill —
       done. See `docs/BACKUP_RESTORE.md` for the restore procedure and the
       dated drill record proving it works.
-- [ ] `FOI_REAL_BODY_SENDING_ENABLED` flipped to `true` in `env.j2` — **the
-      single go/no-go gate for real outbound mail.** Still `false` as of
-      this writing. Get fresh explicit confirmation before flipping, even
-      if it was discussed in a prior session — see "Flipping the gate"
-      above.
+- [ ] ⚠️ **UNCONFIRMED** `FOI_REAL_BODY_SENDING_ENABLED` is `true` in `env.j2` — **the
+      single go/no-go gate for real outbound mail.** It was set to `true` in commit
+      `2190538b5` (2026-08-17, commit message "Initial LLM-generated
+      version", bundled with the creation of `AGENTS.md`). The comment
+      beside it in `env.j2` still describes the `false` state.
+> **OPEN:** the maintainer has not confirmed this was intended. Whether it is
+> deployed to the VPS, and the final smoke test below, are not recorded
+> anywhere in the repo. Note that the controls aimed at the "bots spamming
+> real public bodies" threat (production-hardening Tasks 3–5: outbound
+> breaker, request-form bot friction) are not yet built.
 - [ ] Final smoke test after the flip: submit one real FOI request via
       `https://foi.publicinformation.ie/` to a real public body's actual FOI
       email (one the sender is prepared to have actually contacted).
       Confirm via `journalctl -u froide-celery-worker` that the send
       succeeded with no `FOI_SANDBOX_ALLOWED_RECIPIENT_DOMAINS` drop
-      warning, that the reply-to address is
-      `request-<id>@in.publicinformation.ie`, and that the request's public
-      thread renders correctly.
-- [ ] Historical request seeding remains deferred — see the
-      `seed_historical_requests` management command
-      (`froide/foirequest/management/commands/seed_historical_requests.py`),
-      which registers and documents the open question but performs no
-      import. Revisit once a source export format/volume is available.
+      warning, that the reply-to address is the request's
+      `<username>.<secret>@in.publicinformation.ie`, and that the request's
+      public thread renders correctly.
+- [x] Historical request seeding — superseded: off-platform requests are
+      published one at a time through the `/seed/` web UI
+      (`froide/seeding/`, `docs/PUBLISH_FOI_RESPONSES.md`). The
+      `seed_historical_requests` command this item used to reference does
+      not exist; there is no bulk import path.
 - [ ] Search Console / analytics registration (Phase app-subdomain-migration
       Task 8) — external, human-driven. **Confirmed not done** (maintainer,
-      2026-07-20).
+      2026-07-20). (Statcounter analytics is wired via
+      `DJANGO_STATCOUNTER_*` in `env.j2`; Search Console is the open part.)
+> **OPEN:** Search Console registration for `foi.publicinformation.ie`.
 - [x] `seed_practice_body` has been run (`docs/PRACTICE_BODY.md`)
 - [x] `practice-responder` container is up and `curl 127.0.0.1:8090/healthz` (on the host) returns 200
 - [x] `DJANGO_PRACTICE_RESPONDER_URL`/`DJANGO_PRACTICE_RESPONDER_TOKEN` are set and match the responder's `WEBHOOK_TOKEN`
@@ -170,3 +220,5 @@ sent).
       confirm the alarm reaches WARN, restart and confirm the queued
       decision sends) was deliberately deferred, not performed, during
       the 2026-07-27 verification pass.
+> **OPEN:** live verification of the `practice_queue_overdue` alarm
+> (stop responder with a pending row → WARN → restart → queued send).

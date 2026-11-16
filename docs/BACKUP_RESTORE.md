@@ -7,6 +7,11 @@ state are deliberately not backed up (see the backups design decisions -
 ES is a derived index, Redis is a transient Celery broker, TLS certs
 re-issue via ACME).
 
+Monitoring: on success the script pings a Healthchecks.io URL (vault
+`vault_backup_healthchecks_url`, dead-man's switch), and the Netdata
+`backupstatus` charts.d module raises `backup_age_stale` (warn >26h, crit >48h)
+and `backup_run_failed` alarms, emailed via the netdata role's msmtp relay.
+
 ## Restore procedure
 
 Run from a machine with SSH access to the production host and, for Step 1,
@@ -23,10 +28,11 @@ ssh root@<server-ip> "RESTIC_PASSWORD_FILE=/root/.config/froide-backup/restic.pa
   -o sftp.args='-i /root/.ssh/storagebox -p 23 -o UserKnownHostsFile=/root/.ssh/storagebox_known_hosts -o StrictHostKeyChecking=yes' \
   snapshots"
 
-# 3a. Stop app containers so nothing holds a connection, then recreate the database empty
+# 3a. Stop the app services so nothing holds a connection, then recreate the database empty
 #     (migrate already ran the schema in step 1 - the dump carries its own schema, so this
-#     must be empty before the restore, not pre-migrated)
-ssh root@<server-ip> "docker compose -f /mnt/data/froide/compose-prod.yaml stop web celery celery-beat"
+#     must be empty before the restore, not pre-migrated). The app runs as host systemd
+#     units, not containers; only db/redis/elasticsearch/practice-responder are in compose.
+ssh root@<server-ip> "systemctl stop froide-gunicorn froide-celery-worker froide-celery-beat"
 ssh root@<server-ip> "docker compose -f /mnt/data/froide/compose-prod.yaml exec -T db \
   psql -U froide -d postgres -c 'DROP DATABASE froide;' -c 'CREATE DATABASE froide OWNER froide;'"
 
@@ -43,14 +49,15 @@ ssh root@<server-ip> "RESTIC_PASSWORD_FILE=/root/.config/froide-backup/restic.pa
   -o sftp.args='-i /root/.ssh/storagebox -p 23 -o UserKnownHostsFile=/root/.ssh/storagebox_known_hosts -o StrictHostKeyChecking=yes' \
   restore latest --tag froide-prod-media --target /"
 
-# 5. Elasticsearch is derived, never restored - rebuild it
+# 5. Elasticsearch is derived, never restored - rebuild it. Load .env first: it carries
+#    DJANGO_CONFIGURATION=Production and the DB/Redis/ES credentials the shell lacks.
 ssh root@<server-ip> "sudo -u froide bash -c 'cd /mnt/data/froide/app && \
-  DJANGO_SETTINGS_MODULE=froide.settings DJANGO_CONFIGURATION=Production \
+  set -a && . ./.env && set +a && \
   /usr/local/bin/uv run python manage.py search_index --rebuild -f'"
 
-# 6. Restart the app containers stopped in step 3a, then verify: homepage request
+# 6. Restart the app services stopped in step 3a, then verify: homepage request
 #    count is nonzero, search returns hits, admin login works.
-ssh root@<server-ip> "docker compose -f /mnt/data/froide/compose-prod.yaml start web celery celery-beat"
+ssh root@<server-ip> "systemctl start froide-gunicorn froide-celery-worker froide-celery-beat"
 ```
 
 RPO ~24h (single nightly run); RTO ~30-45 min, dominated by the Ansible run

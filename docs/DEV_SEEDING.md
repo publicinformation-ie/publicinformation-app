@@ -7,8 +7,9 @@ manifest format were removed on 2026-07-29; this is now the only path.
 
 ## Who can use it
 
-Anyone with `is_trusted` set on their account (`/admin/`, User → Trusted).
-Everyone else gets a 403. Do not use a superuser account: seeded requests are
+Anyone with `is_trusted` set on their account (Django admin, User → Trusted;
+`/admin/` in dev, a secret path set by `DJANGO_SECRET_URLS` from the vault in
+production). Other logged-in users get a 403; anonymous users are sent to login. Do not use a superuser account: seeded requests are
 publicly attributed to their owner.
 
 ## Step 1 — record the request (`/seed/new/`)

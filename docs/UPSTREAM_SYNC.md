@@ -55,7 +55,8 @@ opinion on rendered output.
 
 Step 8 is `--no-ff` deliberately. `main` is published to Codeberg and is the
 production deploy source (`froide_git_repo` in
-`infra/ansible/roles/froide/tasks/main.yml`), so the sync must land as a
+`infra/ansible/group_vars/all/vars.yml`, checked out at `froide_git_ref`,
+default `main`, by `infra/ansible/roles/froide/tasks/main.yml`), so the sync must land as a
 single identifiable merge commit — never a rebase, which would rewrite
 history already relied on for deploys.
 
@@ -81,3 +82,8 @@ history already relied on for deploys.
 Monthly, plus ad hoc before starting significant feature work — it's
 cheaper to absorb upstream before building on top of it than to untangle
 the two afterwards.
+
+> **OPEN:** the only sync so far is `20f18bd9f` (2026-07-25). As of
+> 2026-11-16 the local `upstream/main` ref is 142 commits ahead of this
+> branch (re-fetch before relying on that number), so the monthly cadence
+> has lapsed and upstream security fixes since July have not been absorbed.

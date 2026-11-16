@@ -143,7 +143,7 @@ The intended eventual design, recorded here so the option stays open:
 - **Templates** — a `froide/publicinformation_theme/` app holding the modified
   HTML at its original relative paths, registered as the **first** entry in
   `TEMPLATES["DIRS"]` in `froide/settings.py`. Note that adding it merely as an
-  installed app would not work: `froide/settings.py:249` sets `DIRS` to
+  installed app would not work: `froide/settings.py:251` sets `DIRS` to
   `PROJECT_ROOT / "templates"`, and `filesystem.Loader` runs before
   `app_directories.Loader`, so `froide/templates/base.html` would still win.
   Static branding moves to the theme app's `static/`, which
@@ -183,8 +183,9 @@ The five commits: `6e855bdd1` limit selected public bodies listed ·
 links · `eed0722a9` post-upload button positioning.
 
 Merged to `main` as `20f18bd9f` (`--no-ff`), via branch
-`sync/upstream-2026-07-25`. Not pushed to `origin` — deliberately left for
-review, since `origin/main` is the production deploy source.
+`sync/upstream-2026-07-25`. Initially left unpushed for review (since
+`origin/main` is the production deploy source); it has since been pushed and is
+on `origin/main`.
 
 **Gate results**
 
@@ -286,6 +287,10 @@ point, compile the backlog of the ~14 behaviour-modified files into
 `docs/UPSTREAM_CONTRIBUTIONS.md`, classifying each as upstream bugfix,
 Ireland-specific, or generic-but-opinionated.
 
+> **OPEN:** the trigger has been met — `git log --grep='fix(upstream)'` lists
+> 7 such commits as of 2026-11-16 — but no `fork` remote exists,
+> `docs/UPSTREAM_CONTRIBUTIONS.md` has not been written, and no PR has been sent.
+
 ## Implementation phases
 
 | Phase | Work | Done when |
@@ -304,7 +309,8 @@ verified capability.
   can be abandoned without touching `main` or production.
 - **Upstream migrations may require data or config work** beyond a clean merge.
   Mitigation: `migrate --check` gates the merge to `main`.
-- **Deferral compounds.** Drift is ~10 days now; theming conflicts recur on
+- **Deferral compounds.** Drift was ~10 days when this was written (it is
+  ~4 months / 142 upstream commits as of 2026-11-16 — see `docs/UPSTREAM_SYNC.md`); theming conflicts recur on
   every sync until isolated. Mitigation: phase 3 forces an explicit decision
   rather than allowing silent deferral.
 

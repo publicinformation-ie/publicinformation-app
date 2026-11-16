@@ -1,5 +1,12 @@
 # Froide
 
+> **This repository is the publicinformation.ie fork** (Irish FOI portal, served at
+> `https://foi.publicinformation.ie`). This README is upstream Froide's generic text; for
+> this fork start with `CLAUDE.md`, `docs/Goal.md`, `docs/DEV_SETUP.md` and `docs/STATUS.md`.
+> Note: the `make testci` / `make testui` targets mentioned below do not exist in this
+> fork's `Makefile` (upstream has since dropped them) — use `make test` and
+> `pytest froide/tests/live`.
+
 [![Froide CI](https://github.com/okfde/froide/workflows/Froide%20CI/badge.svg)](https://github.com/okfde/froide/actions?query=workflow%3A%22Froide+CI%22)
 
 Froide is a Freedom Of Information Portal using Django 4.2+ on Python 3.12+.

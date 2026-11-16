@@ -3,7 +3,7 @@
 Phase 1: the maintainer's own already-answered requests. See
 `docs/DEV_SEEDING.md` for the two-step web UI (`/seed/`) and
 `docs/superpowers/specs/2026-07-28-publish-foi-response-design.md`
-for why it works this way. The `seed_foi_requests` management command and its
+(local-only, gitignored) for why it works this way. The `seed_foi_requests` management command and its
 JSON manifest format were removed on 2026-07-29; the web UI is now the only
 path, on production as everywhere else.
 
@@ -22,7 +22,8 @@ path, on production as everywhere else.
 - [ ] Every PDF has been redacted offline. Once a page is indexed it cannot be
       fully unpublished.
 - [ ] ImageMagick is present on the host (page thumbnails). Check with
-      `ansible prod -m shell -a 'convert -version'`. Missing means documents
+      `ansible vps --vault-id default@.vault_pass -m shell -a 'convert -version'`
+      (from `infra/ansible/`; the inventory group is `vps`, not `prod`). Missing means documents
       still get text and search, only previews are lost — not a blocker.
 
 ## Publish
@@ -42,7 +43,9 @@ resuming later.
       do not, check the worker is subscribed to the queue — a missing `-Q` has
       silently swallowed tasks on this host before.
 - [ ] **Every document has text.** Extracted text lives on `Page.content`
-      (`filingcabinet/models.py:549`), one row per page. In `manage.py shell`:
+      (`filingcabinet/models.py:549`), one row per page. In `manage.py shell`
+      (on prod, load `.env` first — see "One-off manage.py command" in
+      `docs/PRODUCTION_DEPLOY.md`):
 
       ```python
       from froide.document.models import Document

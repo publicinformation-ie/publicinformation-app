@@ -33,6 +33,8 @@ The Froide system is built mainly by a German-speaking team, and the documentati
 
 I suggest we start with a fully functioning development system first, before moving to a production system, so that any functional issues can be found and addressed cheaply and iterated quickly.
 
+Status (2026-11-16): both stages are done — production runs at `https://foi.publicinformation.ie` (see `docs/PRODUCTION_DEPLOY.md`); open work is tracked in `docs/STATUS.md`.
+
 ## References
 
 Some sibling repositories may be useful to refer to:

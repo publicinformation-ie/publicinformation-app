@@ -17,7 +17,8 @@ onboarding feature.
 
 Design rationale, alternatives considered, and the non-goals below are
 covered in full in
-`docs/superpowers/specs/2026-07-25-practice-public-body-design.md`.
+`docs/superpowers/specs/2026-07-25-practice-public-body-design.md` (local-only;
+`docs/superpowers/` is gitignored, as are the plan/spike files cited below).
 
 ## The three units
 
@@ -52,7 +53,8 @@ User → /practice/ (PracticeRequestView: body preselected, public=False forced,
      → emailconnect.eu → the EXISTING emailconnect_adapter webhook (froide/emailconnect_adapter/views.py)
        → recipient == practice address? → practice_forward.forward_to_practice_responder()
          → POST http://127.0.0.1:8090/inbound?token=… (loopback only, not internet-reachable)
-     → guard: sender matches *@in.publicinformation.ie
+     → guard: recipient == practice address; reply target (the "Reply To:" line
+       Froide embeds in the body, else the sender) matches *@in.publicinformation.ie
      → stage 1: acknowledgement sent inline via TEM
      → SQLite row written to queued_reply, send_after = now + DECISION_DELAY_SECONDS (default 180s)
      → ticker thread (every TICK_SECONDS, default 15s) → stage 2: decision letter + 3 PDFs via TEM
@@ -182,8 +184,9 @@ Three places, which **must change together** if the address ever does:
   same value) the address it replies from.
 - `DJANGO_FOI_SANDBOX_ALLOWED_RECIPIENT_DOMAINS` — `in.publicinformation.ie`
   is on the allowlist (see `docs/PRODUCTION_DEPLOY.md`'s sandbox gate
-  section) so the app may mail the practice body while
-  `FOI_REAL_BODY_SENDING_ENABLED` stays `false`. This is a deliberate
+  section) so the app may mail the practice body whenever
+  `FOI_REAL_BODY_SENDING_ENABLED` is `false` (it is currently `true`, so the
+  allowlist is bypassed and this entry only matters after a rollback). This is a deliberate
   widening of the outbound allowlist; no real public body uses an address
   at that domain.
 

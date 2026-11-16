@@ -1,10 +1,14 @@
 # Production Ansible
 
-Provisions and configures the `publicinformation.ie` production VPS (`inventory.yml`, host `vps-publicinformation-prod`). Roles run in order: `base` (host hardening, fail2ban, UFW), `docker`, `froide` (app deploy), `caddy` (reverse proxy, TLS, fail2ban jail for Caddy abuse), `netdata` (system monitoring).
+Provisions and configures the production VPS serving `foi.publicinformation.ie` (`inventory.yml`, group `vps`, host `vps-publicinformation-prod`). Roles run in order (`playbook.yml`, with `force_handlers: true`): `base` (host hardening, fail2ban, UFW), `docker`, `froide` (data services in Docker, app deploy as systemd services), `caddy` (reverse proxy, TLS, fail2ban jail for Caddy abuse), `netdata` (system monitoring + Celery/practice queue alarms), `backup` (nightly restic to Hetzner Storage Box — see `docs/BACKUP_RESTORE.md`).
 
 ```bash
-ansible-playbook playbook.yml -i inventory.yml --ask-vault-pass
+ansible-playbook --vault-id default@.vault_pass playbook.yml   # .vault_pass is gitignored, laptop-only
+# or interactively:
+ansible-playbook playbook.yml --ask-vault-pass
 ```
+
+Secrets live in `group_vars/all/vault.yml` (Ansible Vault). See `docs/PRODUCTION_DEPLOY.md` for day-2 operations. Before changing the Caddy, backup or Redis config, run the matching proof harness in `infra/*-test/run_test.sh`.
 
 ## Accessing Netdata
 
