@@ -1,35 +1,118 @@
 #!/usr/bin/env bash
-# Bunny CDN has no fixed CIDR range for its edge network - individual edge
-# server IPs are added/retired over time. This refreshes the Caddy
-# trusted_proxies snippet from Bunny's published edge server list so Caddy
-# only trusts the *current* set of edges when parsing X-Real-Ip - the
-# real-visitor-IP header Bunny sends alongside its own non-standard
-# X-Forwarded-For (CDN IP first, visitor IP last) - for the fail2ban
-# caddy-abuse jail. See infra/ansible/roles/caddy/tasks/main.yml.
+# Bunny CDN has no fixed CIDR range: edge IPs are added/retired over time.
+# This script keeps a "sticky union" of every edge IP Bunny has published in
+# the last 30 days and uses it for BOTH
+#   1. the Caddy trusted_proxies snippet (X-Real-Ip handling), and
+#   2. UFW allow rules for 80/443/tcp (origin lockdown; rules carry the
+#      comment "bunny-edge" so this script only ever touches its own rules).
+# Only IPs that appear in a Bunny-published list ever enter the set.
+# Any fetch/parse problem aborts with NO change to state, Caddy or UFW.
+# Runbook: docs/superpowers/runbooks/origin-lockdown.md
+# The env overrides below exist for infra/origin-lockdown-test.
 set -euo pipefail
 
-OUT=/etc/caddy/bunny-trusted-proxies.caddy
-TMP=$(mktemp)
-trap 'rm -f "$TMP"' EXIT
+STATE_DIR=${BUNNY_STATE_DIR:-/var/lib/bunny-edges}
+STATE="$STATE_DIR/seen.tsv"
+OUT=${BUNNY_CADDY_OUT:-/etc/caddy/bunny-trusted-proxies.caddy}
+URL4=${BUNNY_URL4:-https://bunnycdn.com/api/system/edgeserverlist?format=json}
+URL6=${BUNNY_URL6:-https://bunnycdn.com/api/system/edgeserverlist/IPv6?format=json}
+NOW=${BUNNY_NOW:-$(date +%s)}
+MIN_ENTRIES=${BUNNY_MIN_ENTRIES:-50}
+RETAIN_DAYS=${BUNNY_RETAIN_DAYS:-30}
+CADDY_BIN=${BUNNY_CADDY_BIN:-/usr/local/bin/caddy}
+PORTS="80 443"
+TAG=bunny-edge
 
-ips=$(curl -fsS --max-time 15 "https://bunnycdn.com/api/system/edgeserverlist?format=json" \
-  | tr -d '[]"' | tr ',' '\n' | grep -E '^[0-9]+(\.[0-9]+){3}$')
+WORK=$(mktemp -d)
+trap 'rm -rf "$WORK"' EXIT
+fail() { echo "refresh-bunny-trusted-proxies: $*; nothing changed" >&2; exit 1; }
 
-if [ -z "$ips" ]; then
-  echo "refresh-bunny-trusted-proxies: empty/invalid IP list from Bunny API, keeping existing $OUT" >&2
-  exit 1
-fi
+for pair in "4 $URL4" "6 $URL6"; do
+  set -- $pair
+  code=$(curl -sS --max-time 20 -o "$WORK/raw$1" -w '%{http_code}' "$2") \
+    || fail "fetch of IPv$1 list failed"
+  [ "$code" = 200 ] || fail "IPv$1 list returned HTTP $code"
+done
 
+mkdir -p "$STATE_DIR"
+[ -f "$STATE" ] || : > "$STATE"
+
+# Validate lists, merge into the state (new file only), emit effective set.
+python3 -I - "$WORK" "$STATE" "$NOW" "$RETAIN_DAYS" "$MIN_ENTRIES" <<'PY' || fail "list validation failed"
+import ipaddress, json, sys
+work, state, now, days, minimum = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4]), int(sys.argv[5])
+fetched = set()
+for v in (4, 6):
+    data = json.load(open(f"{work}/raw{v}"))
+    if not isinstance(data, list) or not data:
+        sys.exit(f"IPv{v} list empty or not a list")
+    for e in data:
+        n = ipaddress.ip_network(str(e).strip(), strict=False)
+        if n.version != v:
+            sys.exit(f"IPv{v} list holds {e}")
+        fetched.add(str(n))
+if len(fetched) < minimum:
+    sys.exit(f"only {len(fetched)} entries, expected at least {minimum}")
+seen = {}
+for line in open(state):
+    line = line.rstrip("\n")
+    if line:
+        c, t = line.split("\t")
+        seen[str(ipaddress.ip_network(c))] = int(t)
+for c in fetched:
+    seen[c] = now
+seen = {c: t for c, t in seen.items() if now - t <= days * 86400}
+key = lambda c: (ipaddress.ip_network(c).version, ipaddress.ip_network(c))
+with open(f"{work}/state.new", "w") as f:
+    for c in sorted(seen, key=key):
+        f.write(f"{c}\t{seen[c]}\n")
+with open(f"{work}/effective", "w") as f:
+    for c in sorted(seen, key=key):
+        f.write(c + "\n")
+PY
+
+# Validation passed: commit state atomically.
+install -m 0644 "$WORK/state.new" "$STATE.tmp" && mv "$STATE.tmp" "$STATE"
+
+# Caddy snippet; reload only when the content changed.
 {
   printf 'trusted_proxies static'
-  printf ' %s/32' $ips
-  printf '\n'
-  echo "client_ip_headers X-Real-Ip"
-} > "$TMP"
-
-if ! cmp -s "$TMP" "$OUT" 2>/dev/null; then
-  install -m 0644 -o root -g root "$TMP" "$OUT"
+  while read -r c; do printf ' %s' "$c"; done < "$WORK/effective"
+  printf '\nclient_ip_headers X-Real-Ip\n'
+} > "$WORK/caddy"
+if ! cmp -s "$WORK/caddy" "$OUT" 2>/dev/null; then
+  install -m 0644 "$WORK/caddy" "$OUT"
   if systemctl is-active --quiet caddy; then
-    /usr/local/bin/caddy reload --config /etc/caddy/Caddyfile
+    "$CADDY_BIN" reload --config /etc/caddy/Caddyfile
   fi
 fi
+
+# UFW sync. ufw prints single hosts without /32 or /128.
+strip() { sed -E -e 's#^([0-9.]+)/32$#\1#' -e 's#^([0-9a-fA-F:]*:[0-9a-fA-F:]*)/128$#\1#'; }
+: > "$WORK/want"
+while read -r c; do
+  s=$(printf '%s' "$c" | strip)
+  for p in $PORTS; do printf '%s %s\n' "$p" "$s"; done
+done < "$WORK/effective" | sort -u > "$WORK/want"
+
+ufw status > "$WORK/status"
+# Our existing rules: "<port>[/tcp] ... ALLOW <src> # bunny-edge"
+awk -v t="# $TAG" '$0 ~ t && $2 == "ALLOW" {split($1,a,"/"); print a[1], $3}' "$WORK/status" \
+  | sort -u > "$WORK/have"
+
+# 1. add missing rules first
+comm -23 "$WORK/want" "$WORK/have" | while read -r p c; do
+  ufw allow proto tcp from "$c" to any port "$p" comment "$TAG" >/dev/null
+done
+# 2. delete our rules that left the set
+comm -13 "$WORK/want" "$WORK/have" | while read -r p c; do
+  ufw --force delete allow proto tcp from "$c" to any port "$p" >/dev/null
+done
+# 3. remove blanket allow-from-anywhere rules for web ports (22 untouched)
+for p in $PORTS; do
+  for spec in "$p" "$p/tcp"; do
+    if awk -v s="$spec" -v t="# $TAG" '$0 !~ t && $1 == s && $2 == "ALLOW" && $3 == "Anywhere" {f=1} END{exit !f}' "$WORK/status"; then
+      ufw --force delete allow "$spec" >/dev/null
+    fi
+  done
+done

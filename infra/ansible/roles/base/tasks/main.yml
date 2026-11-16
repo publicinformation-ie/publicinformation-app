@@ -35,14 +35,14 @@
     direction: outgoing
     policy: allow
 
-- name: UFW allow SSH/HTTP/HTTPS
+# 80/443 are deliberately NOT opened here: the caddy role's refresh script
+# adds per-Bunny-edge rules and then removes any blanket 80/443 allow.
+# (Existing hosts keep their old blanket rules until that script has seeded
+# the Bunny rules, so there is no gap.)
+- name: UFW allow SSH
   community.general.ufw:
     rule: allow
-    port: "{{ item }}"
-  loop:
-    - "22"
-    - "80"
-    - "443"
+    port: "22"
 
 - name: Enable UFW
   community.general.ufw:

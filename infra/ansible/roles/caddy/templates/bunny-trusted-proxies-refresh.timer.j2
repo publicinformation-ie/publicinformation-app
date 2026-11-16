@@ -1,9 +1,9 @@
 [Unit]
-Description=Periodic refresh of Bunny CDN edge IPs for Caddy trusted_proxies
+Description=Hourly refresh of Bunny CDN edge IPs (Caddy trusted_proxies + UFW 80/443)
 
 [Timer]
-OnCalendar=daily
-RandomizedDelaySec=1h
+OnCalendar=hourly
+RandomizedDelaySec=10min
 Persistent=true
 
 [Install]

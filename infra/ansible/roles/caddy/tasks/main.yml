@@ -99,7 +99,9 @@
 # below) before Caddy first starts. Safe to re-run: the script only
 # rewrites the file and reloads Caddy when Bunny's edge list actually changed,
 # and skips the reload entirely if Caddy isn't running yet.
-- name: Seed Bunny trusted-proxies snippet
+# It also seeds the UFW 80/443 allow rules for Bunny edges and only then
+# removes the blanket 80/443 rules (origin lockdown).
+- name: Seed Bunny trusted-proxies snippet and UFW origin lockdown
   ansible.builtin.command: /usr/local/bin/refresh-bunny-trusted-proxies.sh
   changed_when: false
 
