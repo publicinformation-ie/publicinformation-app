@@ -32,7 +32,14 @@ http://foi.publicinformation.ie, foi.publicinformation.ie {
       roll_keep 14
       roll_keep_for 336h
     }
-    format json
+    # Defence in depth: never write a webhook credential to the access log.
+    format filter {
+      wrap json
+      request>uri query {
+        replace token REDACTED
+      }
+      request>headers>X-Webhook-Signature replace REDACTED
+    }
   }
 
   # Protected FOI media is NEVER served on a direct client request. The only
