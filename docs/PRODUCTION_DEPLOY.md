@@ -97,6 +97,16 @@ Nightly backups (Postgres + media, Restic to Hetzner Storage Box) and a
 verified restore drill are deployed — see `docs/BACKUP_RESTORE.md` for the
 restore procedure and drill record.
 
+## Outbound circuit breaker alerting
+
+The breaker pings Healthchecks.io (`DJANGO_OUTBOUND_BREAKER_HEALTHCHECKS_URL`,
+vault `vault_breaker_healthchecks_url`) hourly via the `report_state` Celery
+task (ok when closed, `/fail` when tripped), and also pings on trip and on
+close. It emails `MANAGERS` (via Django's default TEM backend) on trip and
+close. If the HC check goes down, no hourly ping arrived: check
+`froide-celery-beat`/`froide-celery-worker`, then run `report_state` by hand
+(one-off manage.py recipe above); a tripped breaker needs admin Release/Discard.
+
 ## Outbound FOI mail: the sandbox gate
 
 Outbound FOI mail (`froide.foirequest.smtp.EmailBackend`, hard-coded as the

@@ -51,7 +51,7 @@ Source: `docs/superpowers/specs/2026-11-15-production-hardening-design.md` and
 |---|---|---|
 | H1 | Real visitor IP: Caddy overwrites `X-Forwarded-For` | 🟡 `6210cb8c1`. The header Django actually receives has not yet been observed |
 | H2 | Restrict 80/443 to Bunny edge IPs. Today the origin is reachable directly, including plain HTTP on :80. | ✅ Deployed 2026-11-18 (race fix 1c6bff84b); verified on prod |
-| H3–H4 | Global outbound FOI circuit breaker, plus throttle alerts | ✅ Deployed 2026-11-18 (`da2cefb1b`). Verified: migration applied, limits 20/100, no tripped state, `release_held_messages` registered, services active. Alert mail not yet working: `/etc/msmtprc` is `root:netdata 0640`, so the `froide` user gets msmtp exit 78. |
+| H3–H4 | Global outbound FOI circuit breaker, plus throttle alerts | ✅ Deployed 2026-11-18 (`da2cefb1b`). Verified: migration applied, limits 20/100, no tripped state, `release_held_messages` registered, services active. Alerting now uses Healthchecks.io state pings plus Django mail over TEM (replaced msmtp, which the `froide` user could not read). |
 | H5 | `SpamProtectionMixin` on the request-creation form | ❌ Not started |
 | H6 | Webhook auth: header/HMAC (`X-Webhook-Signature`), and stop logging `verification_token` at WARNING (`emailconnect_adapter/views.py`, `practice-responder/practice_responder/app.py`) | ❌ See D2 |
 | H7 | Security headers: `SecurityMiddleware` is not in `MIDDLEWARE`; no HSTS or CSP; `SESSION_COOKIE_SAMESITE` is `None` | ❌ |
