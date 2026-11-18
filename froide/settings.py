@@ -771,6 +771,10 @@ class Base(Configuration):
     # header and not a URL path segment). See Phase 1 plan for context.
     EMAILCONNECT_WEBHOOK_TOKEN = values.Value("")
 
+    # HMAC-SHA256 secret for the mail gateway's X-Webhook-Signature header
+    # (hex digest over the raw request body). Empty never authenticates.
+    EMAILCONNECT_WEBHOOK_SIGNING_SECRET = values.Value("")
+
     # Loopback URL and shared secret for forwarding practice-body mail from
     # emailconnect_adapter to the practice-responder container. See Task 11.
     PRACTICE_RESPONDER_URL = values.Value("http://127.0.0.1:8090/inbound")

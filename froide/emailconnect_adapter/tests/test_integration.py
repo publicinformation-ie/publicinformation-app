@@ -1,4 +1,3 @@
-import json
 from datetime import timedelta
 
 from django.db.models import signals
@@ -12,7 +11,7 @@ from factory.django import mute_signals
 from froide.foirequest.models import DeferredMessage, FoiMessage
 from froide.foirequest.tests import factories
 
-from .conftest import _load
+from .conftest import SIGNING_SECRET, _load, post_signed
 
 
 @pytest.fixture
@@ -40,7 +39,7 @@ def foirequest(world):
 
 @pytest.mark.django_db(transaction=True)
 @override_settings(
-    EMAILCONNECT_WEBHOOK_TOKEN="test-token-abc123",
+    EMAILCONNECT_WEBHOOK_SIGNING_SECRET=SIGNING_SECRET,
     CELERY_TASK_ALWAYS_EAGER=True,
     FOI_EMAIL_DOMAIN="in.publicinformation.ie",
 )
@@ -49,12 +48,7 @@ def test_reply_with_attachment_is_threaded_and_stored(foirequest):
     url = reverse("emailconnect-webhook")
     payload = _load("reply_with_attachment.json")
 
-    response = client.post(
-        url,
-        data=json.dumps(payload),
-        content_type="application/json",
-        headers={"Authorization": "Bearer test-token-abc123"},
-    )
+    response = post_signed(client, url, payload)
     assert response.status_code == 200
 
     foirequest.refresh_from_db()
@@ -71,7 +65,7 @@ def test_reply_with_attachment_is_threaded_and_stored(foirequest):
 
 @pytest.mark.django_db(transaction=True)
 @override_settings(
-    EMAILCONNECT_WEBHOOK_TOKEN="test-token-abc123",
+    EMAILCONNECT_WEBHOOK_SIGNING_SECRET=SIGNING_SECRET,
     CELERY_TASK_ALWAYS_EAGER=True,
     FOI_EMAIL_DOMAIN="in.publicinformation.ie",
 )
@@ -80,12 +74,7 @@ def test_out_of_office_reply_is_tagged_and_hidden(foirequest):
     url = reverse("emailconnect-webhook")
     payload = _load("reply_autoreply_subject.json")
 
-    response = client.post(
-        url,
-        data=json.dumps(payload),
-        content_type="application/json",
-        headers={"Authorization": "Bearer test-token-abc123"},
-    )
+    response = post_signed(client, url, payload)
     assert response.status_code == 200
 
     foirequest.refresh_from_db()
@@ -98,7 +87,7 @@ def test_out_of_office_reply_is_tagged_and_hidden(foirequest):
 
 @pytest.mark.django_db(transaction=True)
 @override_settings(
-    EMAILCONNECT_WEBHOOK_TOKEN="test-token-abc123",
+    EMAILCONNECT_WEBHOOK_SIGNING_SECRET=SIGNING_SECRET,
     CELERY_TASK_ALWAYS_EAGER=True,
     FOI_EMAIL_DOMAIN="in.publicinformation.ie",
 )
@@ -107,12 +96,7 @@ def test_classified_autoreply_is_tagged_and_hidden(foirequest):
     url = reverse("emailconnect-webhook")
     payload = _load("reply_autoreply_classified.json")
 
-    response = client.post(
-        url,
-        data=json.dumps(payload),
-        content_type="application/json",
-        headers={"Authorization": "Bearer test-token-abc123"},
-    )
+    response = post_signed(client, url, payload)
     assert response.status_code == 200
 
     foirequest.refresh_from_db()
@@ -123,7 +107,7 @@ def test_classified_autoreply_is_tagged_and_hidden(foirequest):
 
 @pytest.mark.django_db(transaction=True)
 @override_settings(
-    EMAILCONNECT_WEBHOOK_TOKEN="test-token-abc123",
+    EMAILCONNECT_WEBHOOK_SIGNING_SECRET=SIGNING_SECRET,
     CELERY_TASK_ALWAYS_EAGER=True,
     FOI_EMAIL_DOMAIN="in.publicinformation.ie",
 )
@@ -132,12 +116,7 @@ def test_classified_bounce_is_tagged_and_hidden(foirequest):
     url = reverse("emailconnect-webhook")
     payload = _load("reply_bounce_classified.json")
 
-    response = client.post(
-        url,
-        data=json.dumps(payload),
-        content_type="application/json",
-        headers={"Authorization": "Bearer test-token-abc123"},
-    )
+    response = post_signed(client, url, payload)
     assert response.status_code == 200
 
     foirequest.refresh_from_db()
@@ -148,7 +127,7 @@ def test_classified_bounce_is_tagged_and_hidden(foirequest):
 
 @pytest.mark.django_db(transaction=True)
 @override_settings(
-    EMAILCONNECT_WEBHOOK_TOKEN="test-token-abc123",
+    EMAILCONNECT_WEBHOOK_SIGNING_SECRET=SIGNING_SECRET,
     CELERY_TASK_ALWAYS_EAGER=True,
     FOI_EMAIL_DOMAIN="in.publicinformation.ie",
 )
@@ -157,12 +136,7 @@ def test_spam_classified_mail_never_reaches_request_thread(foirequest):
     url = reverse("emailconnect-webhook")
     payload = _load("reply_spam_classified.json")
 
-    response = client.post(
-        url,
-        data=json.dumps(payload),
-        content_type="application/json",
-        headers={"Authorization": "Bearer test-token-abc123"},
-    )
+    response = post_signed(client, url, payload)
     assert response.status_code == 200
 
     foirequest.refresh_from_db()
@@ -179,7 +153,7 @@ def test_spam_classified_mail_never_reaches_request_thread(foirequest):
 
 @pytest.mark.django_db(transaction=True)
 @override_settings(
-    EMAILCONNECT_WEBHOOK_TOKEN="test-token-abc123",
+    EMAILCONNECT_WEBHOOK_SIGNING_SECRET=SIGNING_SECRET,
     CELERY_TASK_ALWAYS_EAGER=True,
     FOI_EMAIL_DOMAIN="in.publicinformation.ie",
 )
@@ -188,12 +162,7 @@ def test_unmatched_reply_lands_in_deferred_queue_not_crash(foirequest):
     url = reverse("emailconnect-webhook")
     payload = _load("reply_unmatched.json")
 
-    response = client.post(
-        url,
-        data=json.dumps(payload),
-        content_type="application/json",
-        headers={"Authorization": "Bearer test-token-abc123"},
-    )
+    response = post_signed(client, url, payload)
     assert response.status_code == 200
 
     deferred = DeferredMessage.objects.get(

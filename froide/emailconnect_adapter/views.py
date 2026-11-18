@@ -1,3 +1,5 @@
+import hashlib
+import hmac
 import json
 import logging
 
@@ -28,30 +30,46 @@ def _is_smoketest_recipient(recipient):
     return local_part.lower().split("+", 1)[0] == "smoketest"
 
 
+def _signature_valid(request, raw):
+    secret = settings.EMAILCONNECT_WEBHOOK_SIGNING_SECRET
+    signature = request.headers.get("X-Webhook-Signature", "")
+    if not secret or not signature:
+        return False
+    expected = hmac.new(secret.encode(), raw, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(expected.encode(), signature.strip().lower().encode())
+
+
+def _token_valid(request):
+    configured = settings.EMAILCONNECT_WEBHOOK_TOKEN
+    token = request.GET.get("token")
+    return bool(configured) and bool(token) and constant_time_compare(token, configured)
+
+
+def _is_authenticated(request, raw):
+    return _signature_valid(request, raw) or _token_valid(request)
+
+
 @csrf_exempt
 @require_POST
 def emailconnect_webhook(request):
-    # Token rides in the query string, not a header: emailconnect's free
-    # tier can't attach custom headers to webhook deliveries (only paid
-    # tiers support that), so this mirrors the pre-existing header-auth
-    # contract but reads ?token=... instead of Authorization: Bearer.
-    token = request.GET.get("token")
-    if (
-        not settings.EMAILCONNECT_WEBHOOK_TOKEN
-        or not token
-        or not constant_time_compare(token, settings.EMAILCONNECT_WEBHOOK_TOKEN)
-    ):
-        logger.warning("emailconnect webhook: rejected request with invalid token")
-        return HttpResponse(status=401)
-
-    # Django enforces DATA_UPLOAD_MAX_MEMORY_SIZE only when request.body is
-    # accessed, so read the stream directly and apply our own cap.
+    # Never touch request.body: Django enforces DATA_UPLOAD_MAX_MEMORY_SIZE
+    # (2.5 MiB) on it. Read the stream directly, apply our own cap, and verify
+    # the signature over exactly these raw bytes before any JSON parsing.
     raw = request.read(MAX_WEBHOOK_BODY_BYTES + 1)
     if len(raw) > MAX_WEBHOOK_BODY_BYTES:
         logger.warning(
             "emailconnect webhook: rejected body over %d bytes", MAX_WEBHOOK_BODY_BYTES
         )
         return HttpResponse(status=413)
+
+    # Authentication happens before the body is parsed or any recipient
+    # short-circuit (smoketest, practice) runs. The gateway signs the raw
+    # request body: X-Webhook-Signature = hex(HMAC-SHA256(secret, body)).
+    # During the cutover a correct ?token= query parameter is also accepted.
+    # An empty setting never authenticates. Nothing secret is ever logged.
+    if not _is_authenticated(request, raw):
+        logger.warning("emailconnect webhook: rejected unauthenticated request")
+        return HttpResponse(status=403)
 
     try:
         payload = json.loads(raw)
@@ -60,14 +78,7 @@ def emailconnect_webhook(request):
         return HttpResponse(status=401)
 
     if payload.get("type") == "webhook_verification":
-        # emailconnect's free tier has no way to confirm our JSON response
-        # was received correctly, so it also expects this token pasted
-        # manually into its dashboard -- log it so an operator can retrieve
-        # it. Low-sensitivity: a single-use nonce, not a reusable credential.
-        logger.warning(
-            "emailconnect webhook: verification_token=%r",
-            payload.get("verification_token"),
-        )
+        # Echo the nonce back; never log it.
         return JsonResponse({"verification_token": payload.get("verification_token")})
 
     if "message" not in payload:

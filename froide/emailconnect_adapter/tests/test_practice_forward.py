@@ -1,4 +1,3 @@
-import json
 from unittest.mock import patch
 
 from django.urls import reverse
@@ -6,6 +5,8 @@ from django.urls import reverse
 import pytest
 
 from froide.practice.constants import PRACTICE_BODY_EMAIL
+
+from .conftest import SIGNING_SECRET, post_signed
 
 
 @pytest.fixture
@@ -27,7 +28,7 @@ def practice_payload():
 def test_practice_recipient_forwards_and_skips_process_mail(
     client, settings, practice_payload
 ):
-    settings.EMAILCONNECT_WEBHOOK_TOKEN = "tok"
+    settings.EMAILCONNECT_WEBHOOK_SIGNING_SECRET = SIGNING_SECRET
     with (
         patch(
             "froide.emailconnect_adapter.views.forward_to_practice_responder",
@@ -35,10 +36,8 @@ def test_practice_recipient_forwards_and_skips_process_mail(
         ) as forward,
         patch("froide.emailconnect_adapter.views.process_mail") as process_mail,
     ):
-        response = client.post(
-            reverse("emailconnect-webhook") + "?token=tok",
-            data=json.dumps(practice_payload),
-            content_type="application/json",
+        response = post_signed(
+            client, reverse("emailconnect-webhook"), practice_payload
         )
     assert response.status_code == 200
     forward.assert_called_once_with(practice_payload)

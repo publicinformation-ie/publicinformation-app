@@ -1,5 +1,4 @@
 import base64
-import json
 import os
 from unittest.mock import patch
 
@@ -8,6 +7,8 @@ from django.urls import reverse
 import pytest
 
 from froide.emailconnect_adapter import views
+
+from .conftest import SIGNING_SECRET, post_signed
 
 
 def _payload(recipient, headers=None):
@@ -26,17 +27,13 @@ def _payload(recipient, headers=None):
     }
 
 
-def _post(client, payload, token="tok"):
-    return client.post(
-        reverse("emailconnect-webhook") + f"?token={token}",
-        data=json.dumps(payload),
-        content_type="application/json",
-    )
+def _post(client, payload, secret=SIGNING_SECRET):
+    return post_signed(client, reverse("emailconnect-webhook"), payload, secret)
 
 
 @pytest.fixture
 def mocks(settings):
-    settings.EMAILCONNECT_WEBHOOK_TOKEN = "tok"
+    settings.EMAILCONNECT_WEBHOOK_SIGNING_SECRET = SIGNING_SECRET
     with (
         patch("froide.emailconnect_adapter.views.process_mail") as process_mail,
         patch("froide.emailconnect_adapter.views.create_deferred") as create_deferred,
@@ -81,12 +78,12 @@ def test_smoketest_in_a_header_only_is_not_short_circuited(client, mocks):
 
 
 @pytest.mark.django_db
-def test_wrong_token_is_rejected_before_the_smoketest_short_circuit(client, mocks):
+def test_wrong_signature_is_rejected_before_the_smoketest_short_circuit(client, mocks):
     process_mail, create_deferred, forward = mocks
     response = _post(
-        client, _payload("smoketest@in.publicinformation.ie"), token="wrong"
+        client, _payload("smoketest@in.publicinformation.ie"), secret="wrong"
     )
-    assert response.status_code == 401
+    assert response.status_code == 403
     process_mail.delay.assert_not_called()
     create_deferred.assert_not_called()
     forward.assert_not_called()
@@ -116,7 +113,7 @@ def test_body_above_djangos_default_limit_is_accepted(client, mocks):
 def test_body_above_the_webhook_limit_is_rejected_with_413(client, mocks):
     process_mail, create_deferred, forward = mocks
     response = client.post(
-        reverse("emailconnect-webhook") + "?token=tok",
+        reverse("emailconnect-webhook"),
         data=b"x" * (views.MAX_WEBHOOK_BODY_BYTES + 1),
         content_type="application/json",
     )
