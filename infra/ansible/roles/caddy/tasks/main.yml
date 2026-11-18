@@ -102,7 +102,10 @@
 # It also seeds the UFW 80/443 allow rules for Bunny edges and only then
 # removes the blanket 80/443 rules (origin lockdown).
 - name: Seed Bunny trusted-proxies snippet and UFW origin lockdown
-  ansible.builtin.command: /usr/local/bin/refresh-bunny-trusted-proxies.sh
+  # Goes through systemd (Type=oneshot, so start blocks and joins a run already
+  # in progress) because running the script directly raced the timer run on
+  # 2026-11-16 and ufw's unlocked rule-file writes dropped the SSH rule.
+  ansible.builtin.command: systemctl start bunny-trusted-proxies-refresh.service
   changed_when: false
 
 - name: Configure fail2ban filter for Caddy abuse patterns

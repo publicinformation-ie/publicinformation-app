@@ -9,7 +9,16 @@ T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 mkdir -p "$T/bin"
 export T PATH="$T/bin:$PATH"
 export BUNNY_STATE_DIR="$T/state" BUNNY_CADDY_OUT="$T/caddy.snip" BUNNY_CADDY_BIN="$T/bin/caddy"
-export BUNNY_URL4=http://fake/v4 BUNNY_URL6=http://fake/v6
+export BUNNY_URL4=http://fake/v4 BUNNY_URL6=http://fake/v6 BUNNY_LOCK="$T/lock"
+
+# macOS has no flock(1): shim `flock -w N FD` with python fcntl (same semantics
+# on the inherited descriptor). On Linux the real flock is used.
+if ! command -v flock >/dev/null; then
+cat > "$T/bin/flock" <<'S'
+#!/usr/bin/env bash
+exec python3 -c 'import fcntl,sys; fcntl.flock(int(sys.argv[-1]), fcntl.LOCK_EX)' "$@"
+S
+fi
 
 cat > "$T/bin/curl" <<'S'
 #!/usr/bin/env bash
@@ -34,6 +43,7 @@ cat > "$T/bin/ufw" <<'S'
 #!/usr/bin/env bash
 # stateful fake: $T/rules lines "<port-spec>|<source>|<comment>"
 echo "ufw $*" >> "$T/calls"
+[ -n "${UFW_SLEEP:-}" ] && { echo "start $$" >> "$T/serial"; sleep "$UFW_SLEEP"; echo "end $$" >> "$T/serial"; }
 a=("$@"); [ "${a[0]}" = --force ] && a=("${a[@]:1}")
 case ${a[0]} in
   status)
@@ -41,8 +51,9 @@ case ${a[0]} in
     while IFS='|' read -r p s c; do
       printf '%-12s ALLOW        %s%s\n' "$p" "$s" "${c:+   # $c}"
     done < "$T/rules";;
-  allow)  # allow proto tcp from C to any port P comment X
-    echo "${a[8]}/tcp|${a[4]}|${a[10]}" >> "$T/rules";;
+  allow)  # allow proto tcp from C to any port P comment X  |  allow 22
+    if [ "${a[1]}" != proto ]; then echo "${a[1]}|Anywhere|" >> "$T/rules"; else
+    echo "${a[8]}/tcp|${a[4]}|${a[10]}" >> "$T/rules"; fi;;
   delete) # delete allow SPEC | delete allow proto tcp from C to any port P
     if [ "${a[2]}" = proto ]; then pat="^${a[9]}/tcp\|${a[5]}\|"; else pat="^${a[2]}\|Anywhere\|\$"; fi
     grep -v -E "$pat" "$T/rules" > "$T/rules.n" || true; mv "$T/rules.n" "$T/rules";;
@@ -58,7 +69,7 @@ print(json.dumps(['10.0.%d.%d'%(i//250,i%250+1) for i in range($1)]))" > "$T/v4.
 }
 reset_calls() { : > "$T/calls"; }
 ok()   { echo "  ok: $1"; }
-bad()  { echo "FAIL: $1"; echo "--- calls ---"; cat "$T/calls"; exit 1; }
+bad()  { echo "FAIL: $1"; cat "$T/err" 2>/dev/null; echo "--- calls ---"; cat "$T/calls"; exit 1; }
 count(){ grep -c -E "$1" "$T/calls" || true; }
 run()  { bash "$SCRIPT" 2>"$T/err"; }
 
@@ -133,5 +144,35 @@ grep -q '192.0.2.9' "$T/rules" || bad "seeded edge has no ufw rule"
 BUNNY_NOW=$((NOW0+31*86400)) run
 grep -q '192.0.2.9' "$BUNNY_STATE_DIR/seen.tsv" && bad "seeded edge not pruned after 31 days"
 ok "seeded from old snippet, deduped, ages out"
+
+echo "== 7. no run ever deletes port 22 =="
+grep -E '^ufw .*delete' "$T/calls" | grep -qE '(allow|port) 22\b' && bad "a delete call mentions port 22"
+ok "no 22 deletions in the last case log"
+
+echo "== 8. SSH safety net re-adds a missing 22 rule, once =="
+export BUNNY_STATE_DIR="$T/state-ssh"; rm -f "$BUNNY_CADDY_OUT"; mk 60
+printf '80|Anywhere|\n443/tcp|Anywhere|\n' > "$T/rules"; reset_calls
+BUNNY_NOW=$NOW0 run || bad "ssh-net run failed: $(cat "$T/err")"
+[ "$(count '^ufw allow 22$')" = 1 ] || bad "expected one 'ufw allow 22'"
+grep -q '^22|Anywhere|' "$T/rules" || bad "22 rule not in rules"
+grep -q 'WARNING: SSH allow rule was missing' "$T/err" || bad "no warning on stderr"
+reset_calls; BUNNY_NOW=$NOW0 run || bad "second ssh-net run failed"
+[ "$(count '^ufw allow 22$')" = 0 ] || bad "second run re-added 22"
+[ "$(grep -c '^22|' "$T/rules")" = 1 ] || bad "22 rule duplicated"
+grep -E '^ufw .*delete' "$T/calls" | grep -qE '(allow|port) 22\b' && bad "a delete call mentions port 22"
+ok "22 re-added once with warning, not again, never deleted"
+
+echo "== 9. concurrent runs are serialised =="
+export BUNNY_STATE_DIR="$T/state-ser"; rm -f "$BUNNY_CADDY_OUT"; mk 3; echo '[]' >/dev/null
+printf '22/tcp|Anywhere|\n80|Anywhere|\n443/tcp|Anywhere|\n' > "$T/rules"; : > "$T/serial"
+export BUNNY_MIN_ENTRIES=1
+UFW_SLEEP=0.05 BUNNY_NOW=$NOW0 bash "$SCRIPT" 2>"$T/err1" & p1=$!
+UFW_SLEEP=0.05 BUNNY_NOW=$NOW0 bash "$SCRIPT" 2>"$T/err2" & p2=$!
+wait $p1 || bad "concurrent run 1 failed: $(cat "$T/err1")"
+wait $p2 || bad "concurrent run 2 failed: $(cat "$T/err2")"
+[ "$(wc -l < "$T/serial")" -gt 4 ] || bad "serial log too short; ufw not exercised"
+awk 'NR%2==1 && $1!="start"{exit 1} NR%2==0 && ($1!="end" || $2!=prev){exit 1} {prev=$2}' "$T/serial" || { cat "$T/serial" | head -20; bad "ufw calls interleaved"; }
+ok "no interleaving across $(wc -l < "$T/serial") ufw events"
+unset BUNNY_MIN_ENTRIES
 
 echo "PASS: origin-lockdown"

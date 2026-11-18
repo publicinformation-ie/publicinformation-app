@@ -7,6 +7,9 @@
 #      comment "bunny-edge" so this script only ever touches its own rules).
 # Only IPs that appear in a Bunny-published list ever enter the set.
 # Any fetch/parse problem aborts with NO change to state, Caddy or UFW.
+# Runs are serialised with flock (ufw rewrites its rule files without locking,
+# so two concurrent runs can drop rules). The script never deletes the SSH
+# allow rule; it only ever ADDS it back if it is missing.
 # Runbook: docs/superpowers/runbooks/origin-lockdown.md
 # The env overrides below exist for infra/origin-lockdown-test.
 set -euo pipefail
@@ -26,6 +29,10 @@ TAG=bunny-edge
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 fail() { echo "refresh-bunny-trusted-proxies: $*; nothing changed" >&2; exit 1; }
+
+# One run at a time, covering fetch, state, Caddy and UFW. Waits its turn.
+exec 9>"${BUNNY_LOCK:-/run/lock/refresh-bunny-trusted-proxies.lock}"
+flock -w 900 9 || fail "another run holds the lock"
 
 for pair in "4 $URL4" "6 $URL6"; do
   set -- $pair
@@ -120,7 +127,7 @@ done
 comm -13 "$WORK/want" "$WORK/have" | while read -r p c; do
   ufw --force delete allow proto tcp from "$c" to any port "$p" >/dev/null
 done
-# 3. remove blanket allow-from-anywhere rules for web ports (22 untouched)
+# 3. remove blanket allow-from-anywhere rules for web ports 
 for p in $PORTS; do
   for spec in "$p" "$p/tcp"; do
     if awk -v s="$spec" -v t="# $TAG" '$0 !~ t && $1 == s && $2 == "ALLOW" && $3 == "Anywhere" {f=1} END{exit !f}' "$WORK/status"; then
@@ -128,3 +135,9 @@ for p in $PORTS; do
     fi
   done
 done
+
+# 4. safety net: make sure the IPv4 SSH allow rule still exists (add only).
+if ! ufw status | awk '($1 == "22" || $1 == "22/tcp") && $2 == "ALLOW" && $3 == "Anywhere" {f=1} END{exit !f}'; then
+  ufw allow 22 >/dev/null
+  echo "refresh-bunny-trusted-proxies: WARNING: SSH allow rule was missing; re-added" >&2
+fi
