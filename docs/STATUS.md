@@ -50,7 +50,7 @@ Source: `docs/superpowers/specs/2026-11-15-production-hardening-design.md` and
 | # | Item | Status |
 |---|---|---|
 | H1 | Real visitor IP: Caddy overwrites `X-Forwarded-For` | 🟡 `6210cb8c1`. The header Django actually receives has not yet been observed |
-| H2 | Restrict 80/443 to Bunny edge IPs. Today the origin is reachable directly, including plain HTTP on :80. | ❌ The step that checks where webhook traffic comes from has not been run |
+| H2 | Restrict 80/443 to Bunny edge IPs. Today the origin is reachable directly, including plain HTTP on :80. | ✅ Deployed 2026-11-18 (race fix 1c6bff84b); verified on prod |
 | H3–H4 | Global outbound FOI circuit breaker, plus throttle alerts | ❌ Not started |
 | H5 | `SpamProtectionMixin` on the request-creation form | ❌ Not started |
 | H6 | Webhook auth: header/HMAC (`X-Webhook-Signature`), and stop logging `verification_token` at WARNING (`emailconnect_adapter/views.py`, `practice-responder/practice_responder/app.py`) | ❌ See D2 |
