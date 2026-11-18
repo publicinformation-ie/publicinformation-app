@@ -1,0 +1,12 @@
+{% extends "admin/base_site.html" %}
+{% block content %}
+    <p>{{ title }}: this affects all {{ held_count }} held message(s). This cannot be undone.</p>
+    <form method="post">
+        {% csrf_token %}
+        {% for obj in queryset %}<input type="hidden" name="{{ action_checkbox_name }}" value="{{ obj.pk }}">{% endfor %}
+        <input type="hidden" name="action" value="{{ action }}">
+        <input type="hidden" name="confirm" value="yes">
+        <input type="submit" value="Confirm">
+        <a href="../">Cancel</a>
+    </form>
+{% endblock %}
