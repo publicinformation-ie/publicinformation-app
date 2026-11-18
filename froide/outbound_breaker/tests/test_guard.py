@@ -98,7 +98,7 @@ class GuardTest(TestCase):
         from froide.outbound_breaker import alerts
 
         BreakerState.get().trip("test")
-        with mock.patch.object(alerts.subprocess, "run", side_effect=OSError("x")):
+        with mock.patch.object(alerts, "mail_managers", side_effect=OSError("x")):
             alerts.notify_maintainer("s", "b")  # must not raise
         BreakerState.objects.update(tripped=False)
         msg = make_message()

@@ -6,10 +6,34 @@ from django.utils import timezone
 
 from celery import shared_task
 
+from .alerts import notify_maintainer, ping_healthchecks
 from .guard import decode_attachments
 from .models import BreakerState, HeldMessage
 
 logger = logging.getLogger(__name__)
+
+
+def _report_closed(how):
+    try:
+        ping_healthchecks(True, "Breaker closed (%s)" % how)
+        notify_maintainer(
+            "[publicinformation] Outbound FOI mail breaker closed",
+            "The outbound breaker is closed again (%s). Sending has resumed." % how,
+        )
+    except Exception:
+        logger.exception("Breaker close report failed")
+
+
+@shared_task(name="froide.outbound_breaker.report_state")
+def report_state():
+    # Do not use BreakerState.get(): it would create the singleton row.
+    state = BreakerState.objects.filter(pk=1).first()
+    if state is not None and state.tripped:
+        held = HeldMessage.objects.count()
+        ping_healthchecks(False, "Breaker TRIPPED: %s (held %s)" % (state.reason, held))
+        return "tripped"
+    ping_healthchecks(True, "Breaker closed")
+    return "ok"
 
 
 def _send_held(held):
@@ -52,6 +76,7 @@ def release_held_messages(batch=None):
         state.tripped = False
         state.reason = ""
         state.save()
+        _report_closed("released")
 
 
 @shared_task(name="froide.outbound_breaker.discard_and_ban")
@@ -76,3 +101,4 @@ def discard_and_ban():
         state.tripped = False
         state.reason = ""
         state.save()
+    _report_closed("discarded")

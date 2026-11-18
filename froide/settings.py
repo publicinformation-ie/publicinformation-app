@@ -140,8 +140,7 @@ class Base(Configuration):
 
     # Maintainer address for breaker alerts and throttle-hit mail_managers().
     OUTBOUND_BREAKER_ALERT_EMAIL = values.Value("")
-    OUTBOUND_BREAKER_ALERT_FROM = values.Value("noreply@in.publicinformation.ie")
-    OUTBOUND_BREAKER_MSMTP = values.Value("/usr/bin/msmtp")
+    OUTBOUND_BREAKER_HEALTHCHECKS_URL = values.Value("")
     OUTBOUND_BREAKER_HOURLY_LIMIT = values.IntegerValue(20)
     OUTBOUND_BREAKER_DAILY_LIMIT = values.IntegerValue(100)
     OUTBOUND_BREAKER_RELEASE_PER_MINUTE = values.IntegerValue(10)
@@ -496,6 +495,10 @@ class Base(Configuration):
         "upload-maintenance": {
             "task": "froide.upload.tasks.remove_expired_uploads",
             "schedule": crontab(hour=3, minute=30),
+        },
+        "outbound-breaker-report-state": {
+            "task": "froide.outbound_breaker.report_state",
+            "schedule": crontab(minute=7),
         },
     }
 

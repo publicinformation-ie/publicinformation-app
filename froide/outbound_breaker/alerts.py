@@ -1,33 +1,38 @@
 import logging
-import subprocess
-from email.message import EmailMessage
 
 from django.conf import settings
+from django.core.mail import mail_managers
+
+import requests
 
 logger = logging.getLogger(__name__)
 
+PING_BODY_LIMIT = 1000
+
 
 def notify_maintainer(subject: str, body: str) -> None:
-    """Email the maintainer via the host msmtp relay (as Netdata does).
+    """Email MANAGERS via Django's default EMAIL_BACKEND (not the FOI backend).
 
-    Deliberately independent of send_foi_mail. Never raises.
+    Never raises: holding mail must not depend on the alert.
     """
     try:
-        to = settings.OUTBOUND_BREAKER_ALERT_EMAIL
-        if not to:
-            logger.error("Breaker alert (no recipient configured): %s", subject)
-            return
-        msg = EmailMessage()
-        msg["To"] = to
-        msg["From"] = settings.OUTBOUND_BREAKER_ALERT_FROM
-        msg["Subject"] = subject
-        msg.set_content(body)
-        subprocess.run(
-            [settings.OUTBOUND_BREAKER_MSMTP, "-t"],
-            input=msg.as_bytes(),
-            check=True,
-            timeout=30,
-            capture_output=True,
-        )
+        mail_managers(subject, body, fail_silently=False)
     except Exception:
         logger.exception("Breaker alert failed: %s", subject)
+
+
+def ping_healthchecks(ok: bool, message: str = "") -> None:
+    """Ping Healthchecks.io: success when ok, /fail otherwise. Never raises."""
+    try:
+        url = settings.OUTBOUND_BREAKER_HEALTHCHECKS_URL
+        if not url:
+            return
+        if not ok:
+            url = url.rstrip("/") + "/fail"
+        requests.post(
+            url,
+            data=message.encode("utf-8")[:PING_BODY_LIMIT],
+            timeout=10,
+        )
+    except Exception:
+        logger.exception("Healthchecks ping failed (ok=%s)", ok)
