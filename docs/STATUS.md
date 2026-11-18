@@ -20,7 +20,7 @@ Status key: ✅ done · 🟡 partial · ❌ open · ⏸️ deferred · ⚠️ ne
 | D1 | **Real outbound FOI mail gate is ON.** `DJANGO_FOI_REAL_BODY_SENDING_ENABLED=true` at `infra/ansible/roles/froide/templates/env.j2:31`. It was set in commit `2190538b5` ("Initial LLM-generated version", 2026-08-17, which also added `AGENTS.md`), and no go-live decision is recorded. The comment beside it still describes the `false` state. | ⚠️ | Confirm it was intended and is deployed, then fix the `env.j2` comment. If it was not intended, revert it and redeploy. The controls against bots spamming real bodies (§3, items H3–H5) are not built yet. |
 | D2 | **Webhook token is written to logs (F2 regressed).** The inbound webhook authenticates with `?token=` (`froide/emailconnect_adapter/views.py:37`, commit `2452a6409`). Caddy writes JSON access logs that include the full URI, with no redaction (`infra/ansible/roles/caddy/templates/Caddyfile.j2:29-36`, 14 rolls kept), so the token is on the prod disk and also passes through the CDN. | ❌ | Go back to header auth (the gateway is now self-run) or add a Caddy log filter. Then purge the old logs and rotate the token. This is production-hardening Task 6. |
 | D3 | **Webhook tests are stale.** `froide/emailconnect_adapter/tests/test_views.py` still sends `Authorization: Bearer …`, so these tests fail against the query-string implementation. The `EMAILCONNECT_WEBHOOK_TOKEN` comment in `froide/settings.py` also still describes header auth. | ❌ | Fix together with D2. |
-| D4 | **Hardening work is not merged.** Branch `prod-hardening` (`6210cb8c1`, Caddy X-Forwarded-For overwrite) is deployed to prod but not on `main`. | ⚠️ | Merge it, so the reviewer's `main` matches prod. |
+| D4 | **Hardening work is merged.** `main` was fast-forwarded to `prod-hardening` and pushed. | ✅ Resolved | None. |
 | D5 | **Security contact.** `SECURITY.md` previously pointed at upstream FragDenStaat. It has been rewritten, but there is still no dedicated security address or `security.txt`. | ❌ | Choose a contact. |
 
 ## 2. July 2026 security review (findings F1–F12)
@@ -51,7 +51,7 @@ Source: `docs/superpowers/specs/2026-11-15-production-hardening-design.md` and
 |---|---|---|
 | H1 | Real visitor IP: Caddy overwrites `X-Forwarded-For` | 🟡 `6210cb8c1`. The header Django actually receives has not yet been observed |
 | H2 | Restrict 80/443 to Bunny edge IPs. Today the origin is reachable directly, including plain HTTP on :80. | ✅ Deployed 2026-11-18 (race fix 1c6bff84b); verified on prod |
-| H3–H4 | Global outbound FOI circuit breaker, plus throttle alerts | ❌ Not started |
+| H3–H4 | Global outbound FOI circuit breaker, plus throttle alerts | ✅ Deployed 2026-11-18 (`da2cefb1b`). Verified: migration applied, limits 20/100, no tripped state, `release_held_messages` registered, services active. Alert mail not yet working: `/etc/msmtprc` is `root:netdata 0640`, so the `froide` user gets msmtp exit 78. |
 | H5 | `SpamProtectionMixin` on the request-creation form | ❌ Not started |
 | H6 | Webhook auth: header/HMAC (`X-Webhook-Signature`), and stop logging `verification_token` at WARNING (`emailconnect_adapter/views.py`, `practice-responder/practice_responder/app.py`) | ❌ See D2 |
 | H7 | Security headers: `SecurityMiddleware` is not in `MIDDLEWARE`; no HSTS or CSP; `SESSION_COOKIE_SAMESITE` is `None` | ❌ |
