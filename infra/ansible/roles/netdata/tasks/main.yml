@@ -59,7 +59,7 @@
   ansible.builtin.lineinfile:
     path: /etc/netdata/health_alarm_notify.conf
     regexp: '^\s*#?\s*DEFAULT_RECIPIENT_EMAIL='
-    line: 'DEFAULT_RECIPIENT_EMAIL="dave@gingertechie.com"'
+    line: 'DEFAULT_RECIPIENT_EMAIL="{{ maintainer_email }}"'
     create: false
   notify: restart netdata
 
