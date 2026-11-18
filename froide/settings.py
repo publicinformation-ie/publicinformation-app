@@ -80,6 +80,7 @@ class Base(Configuration):
             "froide.upload",
             "froide.emailconnect_adapter",
             "froide.practice",
+            "froide.outbound_breaker",
             "froide.seeding",
             # Semi-external
             "filingcabinet",  # Later in template chain than froide.document
@@ -137,7 +138,19 @@ class Base(Configuration):
         # ('Your Name', 'your_email@example.com'),
     )
 
-    MANAGERS = ADMINS
+    # Maintainer address for breaker alerts and throttle-hit mail_managers().
+    OUTBOUND_BREAKER_ALERT_EMAIL = values.Value("")
+    OUTBOUND_BREAKER_ALERT_FROM = values.Value("noreply@in.publicinformation.ie")
+    OUTBOUND_BREAKER_MSMTP = values.Value("/usr/bin/msmtp")
+    OUTBOUND_BREAKER_HOURLY_LIMIT = values.IntegerValue(20)
+    OUTBOUND_BREAKER_DAILY_LIMIT = values.IntegerValue(100)
+    OUTBOUND_BREAKER_RELEASE_PER_MINUTE = values.IntegerValue(10)
+
+    MANAGERS = (
+        [("Maintainer", os.environ["DJANGO_OUTBOUND_BREAKER_ALERT_EMAIL"])]
+        if os.environ.get("DJANGO_OUTBOUND_BREAKER_ALERT_EMAIL")
+        else ADMINS
+    )
 
     # instead of relying on user's `is_staff` attribute, you can also
     # specify a user group that should be considered as "crew"
@@ -619,6 +632,7 @@ class Base(Configuration):
         "dsn": False,
         "target_countries": None,
         "suspicious_asn_provider_list": None,
+        "request_throttle_mail": True,  # mail_managers() on throttle hit
         "request_throttle": [
             (6, 24 * 60 * 60),  # 6 new requests per day
             (20, 7 * 24 * 60 * 60),  # 20 new requests per week

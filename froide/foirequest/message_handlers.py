@@ -107,6 +107,15 @@ class EmailMessageHandler(MessageHandler):
 
         attachments = kwargs.get("attachments", [])
 
+        # Irish fork: global outbound circuit breaker. Must stay before any
+        # state change (sent, DeliveryStatus, timestamp). Release sends pass
+        # breaker_release=True to bypass the hold.
+        if not kwargs.get("breaker_release"):
+            from froide.outbound_breaker.guard import should_hold
+
+            if should_hold(message, attachments):
+                return
+
         extra_kwargs = {}
         # Use send_foi_mail here
         from_addr = request.get_sender_address()
