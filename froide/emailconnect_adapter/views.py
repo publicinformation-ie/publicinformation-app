@@ -5,7 +5,6 @@ import logging
 
 from django.conf import settings
 from django.http import HttpResponse, JsonResponse
-from django.utils.crypto import constant_time_compare
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
@@ -39,16 +38,6 @@ def _signature_valid(request, raw):
     return hmac.compare_digest(expected.encode(), signature.strip().lower().encode())
 
 
-def _token_valid(request):
-    configured = settings.EMAILCONNECT_WEBHOOK_TOKEN
-    token = request.GET.get("token")
-    return bool(configured) and bool(token) and constant_time_compare(token, configured)
-
-
-def _is_authenticated(request, raw):
-    return _signature_valid(request, raw) or _token_valid(request)
-
-
 @csrf_exempt
 @require_POST
 def emailconnect_webhook(request):
@@ -65,9 +54,9 @@ def emailconnect_webhook(request):
     # Authentication happens before the body is parsed or any recipient
     # short-circuit (smoketest, practice) runs. The gateway signs the raw
     # request body: X-Webhook-Signature = hex(HMAC-SHA256(secret, body)).
-    # During the cutover a correct ?token= query parameter is also accepted.
+    # There is no query-token fallback: a ?token= parameter is ignored.
     # An empty setting never authenticates. Nothing secret is ever logged.
-    if not _is_authenticated(request, raw):
+    if not _signature_valid(request, raw):
         logger.warning("emailconnect webhook: rejected unauthenticated request")
         return HttpResponse(status=403)
 

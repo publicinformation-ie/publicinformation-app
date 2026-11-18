@@ -44,23 +44,13 @@ def test_webhook_rejects_missing_signature_when_token_absent():
     assert response.status_code == 403
 
 
-@override_settings(
-    EMAILCONNECT_WEBHOOK_TOKEN=TOKEN, EMAILCONNECT_WEBHOOK_SIGNING_SECRET=SIGNING_SECRET
-)
-def test_webhook_accepts_query_token_during_cutover():
+@override_settings(EMAILCONNECT_WEBHOOK_SIGNING_SECRET=SIGNING_SECRET)
+def test_query_token_no_longer_accepted(settings):
+    # Even if a legacy token setting is still present in the environment.
+    settings.EMAILCONNECT_WEBHOOK_TOKEN = TOKEN
     response = _post_raw(
         json.dumps({"type": "webhook_verification", "verification_token": "1"}),
         query=f"?token={TOKEN}",
-    )
-    assert response.status_code == 200
-
-
-@override_settings(
-    EMAILCONNECT_WEBHOOK_TOKEN=TOKEN, EMAILCONNECT_WEBHOOK_SIGNING_SECRET=SIGNING_SECRET
-)
-def test_wrong_query_token_rejected():
-    response = _post_raw(
-        json.dumps({"type": "webhook_verification"}), query="?token=wrong"
     )
     assert response.status_code == 403
 
@@ -127,7 +117,6 @@ def test_payload_without_message_is_ignored():
     assert response.json() == {"status": "ignored"}
 
 
-@override_settings(EMAILCONNECT_WEBHOOK_TOKEN=TOKEN)
 def test_token_in_url_path_is_no_longer_accepted():
     response = Client().post(
         f"/api/emailconnect-webhook/{TOKEN}/",
