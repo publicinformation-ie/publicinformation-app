@@ -1,0 +1,15 @@
+# Hetzner includes 20 TB/month outbound (~60 Mbit/s sustained) and has no
+# traffic alerts of its own. Warn at ~25% of that (15 Mbit/s over 1h), crit at
+# ~50%. Netdata reports net.net sent as kilobits/s (negative); abs via $this.
+# Tune after observing real traffic.
+template: egress_sustained
+      on: net.net
+  lookup: average -1h unaligned of sent
+   units: kilobits/s
+   every: 1m
+    warn: $this < -15000
+    crit: $this < -30000
+   delay: down 1h multiplier 1.5 max 6h
+ summary: Sustained outbound traffic on ${label:device}
+    info: Average outbound traffic over 1h; Hetzner includes 20 TB/month (~60 Mbit/s sustained)
+      to: sysadmin

@@ -1,0 +1,12 @@
+#!/bin/bash
+set -uo pipefail
+
+# Healthchecks URL is rendered into this root-only (0700) script, never passed
+# via an environment assignment; same pattern as backup.sh.
+HC="{{ vault_uptime_healthchecks_url }}"
+
+if curl -sf -m 15 -o /dev/null "https://{{ domain }}/"; then
+  curl -sf -m 10 "$HC" > /dev/null
+else
+  curl -sf -m 10 "$HC/fail" > /dev/null
+fi

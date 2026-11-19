@@ -169,3 +169,53 @@
     group: netdata
     mode: "0640"
   notify: restart netdata
+
+# External uptime check: curl the public site through Bunny every 5 min and
+# ping Healthchecks.io (EU). HC alerts on missed pings too, so a dead host
+# alerts as well. Lives in this role because it is host monitoring and the
+# role already owns alerting; skipped until the vault var exists.
+- name: Deploy uptime check script (contains Healthchecks URL)
+  ansible.builtin.template:
+    src: uptime-check.sh.j2
+    dest: /usr/local/bin/froide-uptime-check.sh
+    owner: root
+    group: root
+    mode: "0700"
+  no_log: true
+  when: vault_uptime_healthchecks_url is defined
+
+- name: Deploy uptime check systemd service
+  ansible.builtin.template:
+    src: froide-uptime-check.service.j2
+    dest: /etc/systemd/system/froide-uptime-check.service
+    mode: "0644"
+  when: vault_uptime_healthchecks_url is defined
+  notify: reload systemd (uptime check)
+
+- name: Deploy uptime check systemd timer
+  ansible.builtin.template:
+    src: froide-uptime-check.timer.j2
+    dest: /etc/systemd/system/froide-uptime-check.timer
+    mode: "0644"
+  when: vault_uptime_healthchecks_url is defined
+  notify: reload systemd (uptime check)
+
+- name: Flush handlers so the uptime timer unit is registered before enabling it
+  ansible.builtin.meta: flush_handlers
+
+- name: Enable and start uptime check timer
+  ansible.builtin.systemd:
+    name: froide-uptime-check.timer
+    enabled: true
+    state: started
+  when: vault_uptime_healthchecks_url is defined
+  notify: restart uptime check timer
+
+- name: Deploy outbound traffic health alarm
+  ansible.builtin.template:
+    src: health-egress.conf.j2
+    dest: /etc/netdata/health.d/egress.conf
+    owner: root
+    group: netdata
+    mode: "0640"
+  notify: restart netdata

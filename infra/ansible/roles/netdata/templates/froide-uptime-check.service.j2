@@ -1,0 +1,6 @@
+[Unit]
+Description=Public uptime check (via Bunny) -> Healthchecks.io
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/froide-uptime-check.sh

@@ -3,3 +3,12 @@
   ansible.builtin.systemd:
     name: netdata
     state: restarted
+
+- name: reload systemd (uptime check)
+  ansible.builtin.systemd:
+    daemon_reload: true
+
+- name: restart uptime check timer
+  ansible.builtin.systemd:
+    name: froide-uptime-check.timer
+    state: restarted
