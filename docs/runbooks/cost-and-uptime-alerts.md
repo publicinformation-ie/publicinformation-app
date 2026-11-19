@@ -2,7 +2,7 @@
 
 ## Uptime (Healthchecks.io, EU)
 
-`froide-uptime-check.timer` (netdata role, root) runs every 5 minutes. It curls `https://foi.publicinformation.ie/` through Bunny (15s timeout, must return 2xx/3xx-free 200 via `curl -f`) and pings the Healthchecks URL, or `<url>/fail` on failure. Healthchecks also alerts on missed pings, so a dead host or dead timer alerts too. This is external to the host's own monitoring (Netdata), so it covers whole-host and CDN failures.
+`froide-uptime-check.timer` (netdata role, root) runs every 5 minutes. It curls `https://foi.publicinformation.ie/` through Bunny (15s timeout, must be a non-error response, `curl -f`) and pings the Healthchecks URL, or `<url>/fail` on failure. Healthchecks also alerts on missed pings, so a dead host or dead timer alerts too. This is external to the host's own monitoring (Netdata), so it covers whole-host and CDN failures.
 
 Setup: create a check on healthchecks.io (period 5 min, grace 5 min, email to the maintainer), then put its ping URL in the vault as `vault_uptime_healthchecks_url` (`ansible-vault edit`; never echo it). The unit is skipped entirely while the variable is undefined. The URL lives only in the root-only 0700 script, as with `backup.sh`.
 
