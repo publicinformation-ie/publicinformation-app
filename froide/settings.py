@@ -287,6 +287,7 @@ class Base(Configuration):
     FORM_RENDERER = "django.forms.renderers.TemplatesSetting"
 
     MIDDLEWARE = [
+        "django.middleware.security.SecurityMiddleware",
         "django.contrib.sessions.middleware.SessionMiddleware",
         "django.middleware.locale.LocaleMiddleware",
         "django.middleware.common.CommonMiddleware",
@@ -887,6 +888,7 @@ class TestBase(Base):
     CELERY_TASK_EAGER_PROPAGATES = True
 
     MIDDLEWARE = [
+        "django.middleware.security.SecurityMiddleware",
         "django.contrib.sessions.middleware.SessionMiddleware",
         "django.middleware.locale.LocaleMiddleware",
         "django.middleware.common.CommonMiddleware",
