@@ -1,0 +1,37 @@
+---
+# Self-hosted Bugsink (EU-sovereign error tracking). Single container, SQLite,
+# bound to loopback; Caddy (caddy role, runs after this one) proxies
+# bugsink.publicinformation.ie to it.
+- name: Create bugsink directory (container runs as uid/gid 14237)
+  ansible.builtin.file:
+    path: "{{ data_dir }}/bugsink"
+    state: directory
+    owner: "14237"
+    group: "14237"
+    mode: "0750"
+
+- name: Deploy bugsink env file (secrets, root-only)
+  ansible.builtin.template:
+    src: bugsink.env.j2
+    dest: /etc/bugsink.env
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+  notify: restart bugsink
+
+- name: Deploy bugsink compose file
+  ansible.builtin.template:
+    src: compose-bugsink.yaml.j2
+    dest: "{{ data_dir }}/bugsink-compose.yaml"
+    owner: root
+    group: root
+    mode: "0600"
+  notify: restart bugsink
+
+- name: Start bugsink
+  community.docker.docker_compose_v2:
+    project_src: "{{ data_dir }}"
+    files:
+      - bugsink-compose.yaml
+    state: present

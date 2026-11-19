@@ -1,0 +1,9 @@
+---
+# Must actually restart the container (env file changes are only read at
+# container creation), not just daemon-reload.
+- name: restart bugsink
+  community.docker.docker_compose_v2:
+    project_src: "{{ data_dir }}"
+    files:
+      - bugsink-compose.yaml
+    state: restarted

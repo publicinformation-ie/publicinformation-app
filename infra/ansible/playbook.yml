@@ -13,6 +13,7 @@
     - base
     - docker
     - froide
+    - bugsink
     - caddy
     - netdata
     - backup

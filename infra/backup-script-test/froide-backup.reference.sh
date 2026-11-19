@@ -41,6 +41,15 @@ restic -r "$REPO" -o sftp.args="$SFTP_ARGS" backup \
   __DATA_DIR__/froide/app/files __DATA_DIR__/practice-responder \
   --tag froide-prod-media
 
+# Bugsink (SQLite): never copy the live DB files. Take a consistent snapshot
+# with the sqlite3 backup API inside the container (the image has python but
+# no sqlite3 CLI), let restic pick up only the snapshot, then remove it.
+docker exec bugsink python -c \
+  "import sqlite3; s=sqlite3.connect('/data/db.sqlite3'); d=sqlite3.connect('/data/backup-snapshot.sqlite3'); s.backup(d); d.close(); s.close()"
+restic -r "$REPO" -o sftp.args="$SFTP_ARGS" backup \
+  __DATA_DIR__/bugsink/backup-snapshot.sqlite3 --tag froide-prod-bugsink
+rm -f __DATA_DIR__/bugsink/backup-snapshot.sqlite3
+
 # Prove the dump is complete and retrievable from the repository, not merely
 # that pg_dump | gzip | restic all happened to exit 0. `-- PostgreSQL database
 # dump complete` is a marker pg_dump emits only when it finishes cleanly.

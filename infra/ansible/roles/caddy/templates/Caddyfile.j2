@@ -88,3 +88,22 @@ http://foi.publicinformation.ie, foi.publicinformation.ie {
     }
   }
 }
+
+# Bugsink (error tracking). Also a Bunny-accelerated record, so same
+# http:// + https:// pairing and trusted-proxy setup as the foi site. Never
+# cached by the Bunny pull zone: logged-in pages must not be shared.
+http://{{ bugsink_host }}, {{ bugsink_host }} {
+  tls {
+    dns bunny {{ vault_bunny_api_key }}
+  }
+
+  encode gzip
+
+  header Cache-Control "no-store"
+
+  request_body {
+    max_size 25MB
+  }
+
+  reverse_proxy 127.0.0.1:{{ bugsink_port }}
+}

@@ -37,3 +37,14 @@ resource "bunnynet_dns_record" "foi" {
   # redirect loop, HTTP 200, DNS still resolves directly to the origin IP.
   accelerated = true
 }
+
+# Self-hosted Bugsink. Accelerated like foi: UFW only admits Bunny edges on
+# 80/443, so a non-accelerated record would be unreachable.
+resource "bunnynet_dns_record" "bugsink" {
+  zone        = data.bunnynet_dns_zone.root.id
+  name        = "bugsink"
+  type        = "A"
+  value       = hcloud_server.vps.ipv4_address
+  ttl         = 300
+  accelerated = true
+}

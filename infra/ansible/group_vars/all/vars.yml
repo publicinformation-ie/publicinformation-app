@@ -12,3 +12,6 @@ practice_body_email: "practice@in.publicinformation.ie"   # must match froide/pr
 
 # Maintainer alerts: Netdata alarms and the outbound FOI circuit breaker.
 maintainer_email: "dave@gingertechie.com"
+bugsink_port: 8200
+bugsink_image: bugsink/bugsink:2.6.3
+bugsink_host: bugsink.publicinformation.ie

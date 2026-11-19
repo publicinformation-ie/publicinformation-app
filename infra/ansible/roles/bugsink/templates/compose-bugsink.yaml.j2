@@ -1,0 +1,11 @@
+services:
+  bugsink:
+    image: {{ bugsink_image }}
+    container_name: bugsink
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:{{ bugsink_port }}:8000"
+    env_file:
+      - /etc/bugsink.env
+    volumes:
+      - {{ data_dir }}/bugsink:/data
