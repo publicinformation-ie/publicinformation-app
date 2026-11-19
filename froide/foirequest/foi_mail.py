@@ -54,7 +54,7 @@ def send_foi_mail(
         backend_kwargs["rcpt_options"] = DSN_RCPT_OPTIONS
 
     connection = get_connection(
-        backend="froide.foirequest.smtp.EmailBackend",
+        backend=settings.FOI_EMAIL_BACKEND,
         username=settings.FOI_EMAIL_HOST_USER,
         password=settings.FOI_EMAIL_HOST_PASSWORD,
         host=settings.FOI_EMAIL_HOST,

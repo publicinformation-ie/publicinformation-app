@@ -754,6 +754,12 @@ class Base(Configuration):
     # For generating email Message-Id
     FOI_MAIL_SERVER_HOST = values.Value("mail.example.com")
 
+    # Backend for outbound FOI mail. Deliberately a plain class attribute, NOT
+    # values.Value: no env var may redirect FOI mail around the sandbox gate in
+    # froide.foirequest.smtp.EmailBackend (hard-coded in abae53696). Only the
+    # Test configuration overrides it (locmem).
+    FOI_EMAIL_BACKEND = "froide.foirequest.smtp.EmailBackend"
+
     FOI_EMAIL_TEMPLATE = None
     # Example:
     # FOI_EMAIL_TEMPLATE = lambda user_name, secret: "{username}.{secret}@{domain}" % (user_name, secret, FOI_EMAIL_DOMAIN)
@@ -872,6 +878,7 @@ class TestBase(Base):
     )
 
     EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
+    FOI_EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
     DEFAULT_FROM_EMAIL = "info@example.com"
 
     FOI_EMAIL_DOMAIN = "fragdenstaat.de"
