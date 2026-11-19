@@ -36,7 +36,7 @@ Source: `docs/superpowers/reviews/2026-07-17-phaseP-security-review.md` (local o
 | F5 | Medium | ✅ | `pg_dump \| gzip \| restic --stdin`, so no plaintext dump is written to disk. Harness: `infra/backup-script-test/` |
 | F6 | Medium | ✅ | Redis `requirepass`; Elasticsearch is loopback-only (accepted risk). Harness: `infra/redis-auth-test/` |
 | F7 | Low | ❌ | Storage Box host key is trusted on first use via `ssh-keyscan` (`infra/ansible/roles/backup/tasks/main.yml`). The backups spec claims it is "pinned". |
-| F8 | Low | ❌ | A single, broadly-scoped Bunny API key is given to Caddy for DNS-01 (`Caddyfile.j2`) |
+| F8 | Low | ❌ | A single, broadly-scoped Bunny API key is given to Caddy for DNS-01 (`Caddyfile.j2`); since H9 the same key also lets fail2ban edit the foi pull-zone block list (`/etc/fail2ban/bunny-api.key`, root 0600) |
 | F9 | Low | ❌ | The `infra/terraform/prod` and `dev-wiring` roots both write to the apex DNS zone, and no ownership boundary is documented |
 | F10 | Low | ❌ | UFW allows SSH from anywhere (`infra/ansible/roles/base/tasks/main.yml`) |
 | F11 | Info | ❌ live | The gate is on (D1), but the sandbox allowlist (`env.j2`) still includes a personal test domain |
