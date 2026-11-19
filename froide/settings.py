@@ -988,6 +988,33 @@ class Production(SSLSite, Base):
         TEMP[0]["OPTIONS"]["debug"] = False
         return TEMP
 
+    # Security headers. Set by Django only (nothing in Caddy).
+    SECURE_HSTS_SECONDS = values.IntegerValue(3600)
+    SECURE_CONTENT_TYPE_NOSNIFF = True
+    SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
+    SECURE_CROSS_ORIGIN_OPENER_POLICY = "same-origin"
+    SESSION_COOKIE_SAMESITE = "Lax"
+    CSRF_COOKIE_SAMESITE = "Lax"
+
+    MIDDLEWARE = Base.MIDDLEWARE + [
+        "froide.csp_report_only.CSPReportOnlyMiddleware",
+    ]
+
+    CSP_REPORT_URI = values.Value("")
+
+    @property
+    def CSP_REPORT_ONLY(self):
+        policy = (
+            "default-src 'self'; script-src 'self'; "
+            "style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
+            "font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; "
+            "frame-src 'self'; frame-ancestors 'self'; object-src 'none'; "
+            "base-uri 'self'; form-action 'self'"
+        )
+        if self.CSP_REPORT_URI:
+            policy += "; report-uri " + self.CSP_REPORT_URI
+        return policy
+
     ALLOWED_HOSTS = values.TupleValue(("example.com",))
     CELERY_TASK_ALWAYS_EAGER = values.BooleanValue(False)
     # Django 5.1 removed STATICFILES_STORAGE in favour of STORAGES; setting the
