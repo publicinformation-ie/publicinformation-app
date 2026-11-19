@@ -14,7 +14,8 @@ Setup: create a check on healthchecks.io (period 5 min, grace 5 min, email to th
 - Create the DSN: log in, create a project (Django), copy its DSN, then `ansible-vault edit` to set `vault_bugsink_dsn` (do not print it) and re-run the playbook with the froide role. The app skips reporting while the DSN is empty. The app scrubs request bodies, cookies, query strings, auth/IP headers, user details (id only) and local variables before sending (`froide/error_reporting.py`).
 - Backup: `backup.sh` takes a consistent snapshot with Python's sqlite3 backup API inside the container, backs up only the snapshot (restic tag `froide-prod-bugsink`) and deletes it. Never copy the live DB.
 - Upgrade: check Bugsink release notes, bump `bugsink_image`, run the playbook (compose recreates the container; migrations run on start). Keep the exact-version pin.
-- CSP reports: Bugsink has a CSP report endpoint (`<project_id>/security/?sentry_key=...`, content type `application/csp-report`). Not wired yet (`DJANGO_CSP_REPORT_URI`).
+- CSP reports: wired 2026-11-19. `env.j2` derives `DJANGO_CSP_REPORT_URI` from the DSN as `https://bugsink.publicinformation.ie/api/<project>/security/?sentry_key=<public key>` (content type `application/csp-report`); reports show up as `CSP: …` issues. The key is Bugsink's public ingest key, so anyone could post to the project; Bugsink's quotas bound that.
+- Done on prod 2026-11-19: team `publicinformation`, project `froide-prod` (pk 1), created with `bugsink-manage shell`; the DSN went to a root-only file, was fetched with `ansible -m fetch` and appended to the vault, then all copies deleted. Bugsink trusts `X-Real-Ip` only (it refuses `USE_X_REAL_IP` together with `USE_X_FORWARDED_FOR`). Login: `maintainer_email` + `vault_bugsink_admin_password` (`ansible-vault view`).
 
 ## Outbound traffic alarm
 
