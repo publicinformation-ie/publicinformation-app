@@ -99,7 +99,10 @@ http://{{ bugsink_host }}, {{ bugsink_host }} {
 
   encode gzip
 
-  header Cache-Control "no-store"
+  # Deferred so it replaces the upstream header instead of adding a second one.
+  header Cache-Control "no-store" {
+    defer
+  }
 
   request_body {
     max_size 25MB
