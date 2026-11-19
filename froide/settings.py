@@ -1002,6 +1002,14 @@ class Production(SSLSite, Base):
 
     CSP_REPORT_URI = values.Value("")
 
+    # Inbound FOI mail arrives by webhook (emailconnect_adapter), not IMAP, so
+    # upstream's every-minute IMAP poll only fails. DatabaseScheduler never
+    # deletes rows dropped from here; the existing "fetch-mail" PeriodicTask
+    # row was deleted on prod by hand (2026-11-19).
+    CELERY_BEAT_SCHEDULE = {
+        k: v for k, v in Base.CELERY_BEAT_SCHEDULE.items() if k != "fetch-mail"
+    }
+
     # Bugsink DSN (Sentry protocol). Empty disables error reporting.
     SENTRY_DSN = values.Value("")
 
