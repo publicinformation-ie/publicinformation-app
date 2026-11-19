@@ -1002,6 +1002,17 @@ class Production(SSLSite, Base):
 
     CSP_REPORT_URI = values.Value("")
 
+    # Bugsink DSN (Sentry protocol). Empty disables error reporting.
+    SENTRY_DSN = values.Value("")
+
+    @classmethod
+    def post_setup(cls):
+        super().post_setup()
+        from froide.error_reporting import git_release, init_error_reporting
+
+        dsn = cls.SENTRY_DSN
+        init_error_reporting(dsn, release=git_release() if dsn else None)
+
     @property
     def CSP_REPORT_ONLY(self):
         policy = (

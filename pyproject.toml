@@ -64,6 +64,7 @@ dependencies = [
   "websockets",
   "django-filingcabinet @ git+https://github.com/okfde/django-filingcabinet.git@main",
   "dogtail @ git+https://github.com/okfde/dogtail.git@main",
+  "sentry-sdk[celery,django]>=2.75.0",
 ]
 
 [dependency-groups]
