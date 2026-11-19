@@ -1,0 +1,1 @@
+fail2ban_bunny_pullzone_ids: [6353547]   # foi pull zone (bugsink's 7046574 deliberately not used)

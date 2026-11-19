@@ -15,3 +15,9 @@
   ansible.builtin.systemd:
     name: fail2ban
     state: restarted
+
+# reload does not reopen an unchanged log writer; only a restart does.
+- name: restart caddy
+  ansible.builtin.systemd:
+    name: caddy
+    state: restarted

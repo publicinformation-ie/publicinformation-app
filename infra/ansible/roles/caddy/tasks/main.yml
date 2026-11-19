@@ -42,23 +42,15 @@
     name: logrotate
     state: present
 
-- name: Configure logrotate for Caddy access log
-  ansible.builtin.copy:
-    dest: /etc/logrotate.d/caddy
-    content: |
-      {{ data_dir }}/caddy/access.log {
-        daily
-        rotate 14
-        compress
-        delaycompress
-        missingok
-        notifempty
-        create 0640 caddy caddy
-        postrotate
-          /usr/local/bin/caddy reload --config /etc/caddy/Caddyfile
-        endscript
-      }
-    mode: "0644"
+# Caddy rotates access.log itself (roll_size/roll_keep in Caddyfile.j2). The old
+# logrotate rule renamed the file under Caddy, which kept writing to the renamed
+# inode (access.log stayed empty, fail2ban saw nothing). Remove it; the restart
+# makes Caddy reopen the log at the original path.
+- name: Remove logrotate rule for Caddy access log
+  ansible.builtin.file:
+    path: /etc/logrotate.d/caddy
+    state: absent
+  notify: restart caddy
 
 - name: Create /etc/caddy
   ansible.builtin.file:
@@ -108,33 +100,53 @@
   ansible.builtin.command: systemctl start bunny-trusted-proxies-refresh.service
   changed_when: false
 
-- name: Configure fail2ban filter for Caddy abuse patterns
+- name: Deploy fail2ban filter for Caddy abuse patterns
   ansible.builtin.copy:
+    src: caddy-abuse.filter.conf
     dest: /etc/fail2ban/filter.d/caddy-abuse.conf
-    content: |
-      [Definition]
-      failregex = ^.*"client_ip":"<HOST>".*"uri":"/accounts/(login|signup)[^"]*".*"status":(401|403|404|429)\b
-                  ^.*"client_ip":"<HOST>".*"status":(4\d\d)\b
-      ignoreregex =
     mode: "0644"
   notify: restart fail2ban
 
-- name: Configure fail2ban Caddy abuse jail
+- name: Deploy fail2ban Bunny block action
   ansible.builtin.copy:
+    src: bunny-block.action.conf
+    dest: /etc/fail2ban/action.d/bunny-block.conf
+    mode: "0644"
+  notify: restart fail2ban
+
+- name: Deploy fail2ban Bunny block script
+  ansible.builtin.copy:
+    src: fail2ban-bunny-block
+    dest: /usr/local/bin/fail2ban-bunny-block
+    owner: root
+    group: root
+    mode: "0750"
+  notify: restart fail2ban
+
+- name: Deploy fail2ban Bunny block config
+  ansible.builtin.template:
+    src: bunny-block.json.j2
+    dest: /etc/fail2ban/bunny-block.json
+    owner: root
+    group: root
+    mode: "0600"
+  notify: restart fail2ban
+
+- name: Deploy Bunny API key for fail2ban
+  ansible.builtin.template:
+    src: bunny-api.key.j2
+    dest: /etc/fail2ban/bunny-api.key
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+  notify: restart fail2ban
+
+- name: Deploy fail2ban Caddy abuse jail
+  ansible.builtin.template:
+    src: caddy-abuse.jail.j2
     dest: /etc/fail2ban/jail.d/caddy-abuse.local
-    content: |
-      [caddy-abuse]
-      # foi.publicinformation.ie is fronted by Bunny CDN. Caddy's trusted_proxies
-      # (see Caddyfile.j2 + bunny-trusted-proxies-refresh.timer) is scoped to
-      # Bunny's published edge server IPs and reads the real visitor IP from
-      # Bunny's X-Real-Ip header, so client_ip here is the actual visitor, not
-      # the shared CDN edge - safe to ban.
-      enabled = true
-      filter = caddy-abuse
-      logpath = {{ data_dir }}/caddy/access.log
-      bantime = 3600
-      findtime = 600
-      maxretry = 20
+    mode: "0644"
   notify: restart fail2ban
 
 - name: Download Caddy binary with Bunny DNS plugin (pinned to captured SHA)

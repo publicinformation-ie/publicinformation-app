@@ -1,0 +1,6 @@
+# Managed by Ansible (base role). Applies to every jail that does not set its
+# own ignoreip (a per-jail ignoreip REPLACES this, so caddy-abuse repeats it).
+# The mail gateway is the SSH IPv6 break-glass path and must never be banned.
+[DEFAULT]
+ignoreip = 127.0.0.0/8 ::1 {{ ansible_default_ipv4.address | default('') }} {{ ansible_default_ipv6.address | default('') }}{% for item in fail2ban_never_ban %} {{ item }}{% endfor %}
+

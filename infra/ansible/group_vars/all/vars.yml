@@ -15,3 +15,10 @@ maintainer_email: "dave@gingertechie.com"
 bugsink_port: 8200
 bugsink_image: bugsink/bugsink:2.6.3
 bugsink_host: bugsink.publicinformation.ie
+
+# fail2ban (H9): IPs that must never be banned (loopback and the prod host are
+# added automatically from facts). Mail gateway = SSH break-glass path.
+fail2ban_never_ban:
+  - 46.62.250.157
+  - 167.235.79.12
+  - 2a01:4f9:c013:62da::1

@@ -57,7 +57,14 @@
       bantime = 3600
       findtime = 600
       maxretry = 5
-  notify: restart sshd
+  notify: restart fail2ban
+
+- name: Configure fail2ban DEFAULT ignoreip (never ban host or mail gateway)
+  ansible.builtin.template:
+    src: fail2ban-defaults.local.j2
+    dest: /etc/fail2ban/jail.d/00-defaults.local
+    mode: "0644"
+  notify: restart fail2ban
 
 - name: Enable unattended-upgrades
   ansible.builtin.copy:

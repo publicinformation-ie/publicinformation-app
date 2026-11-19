@@ -1,0 +1,23 @@
+# Managed by Ansible (caddy role).
+[caddy-abuse]
+# foi.publicinformation.ie is fronted by Bunny CDN. Caddy's trusted_proxies
+# (see Caddyfile.j2 + bunny-trusted-proxies-refresh.timer) is scoped to Bunny's
+# edge IPs and reads the real visitor from X-Real-Ip, so "client_ip" in the log
+# is the visitor; the filter never keys on the edge address. Bans go to the
+# Bunny pull-zone block list (bunny-block action), not the host firewall.
+# Excluded on purpose: bugsink.publicinformation.ie. It has no access log, has
+# its own login, and its ingest traffic comes from this host.
+# backend = polling is required: [DEFAULT] in jail.d/defaults-debian.conf sets
+# backend = systemd, which silently ignores logpath.
+enabled = true
+filter = caddy-abuse
+logpath = {{ data_dir }}/caddy/access.log
+backend = polling
+action = bunny-block
+# Never-ban, layer 1 (static) and layer 2 (script: reads the live Bunny edge list).
+ignoreip = 127.0.0.0/8 ::1 {{ ansible_default_ipv4.address | default('') }} {{ ansible_default_ipv6.address | default('') }}{% for item in fail2ban_never_ban %} {{ item }}{% endfor %}
+
+ignorecommand = /usr/local/bin/fail2ban-bunny-block check <ip>
+findtime = 600
+maxretry = 10
+bantime = 3600
