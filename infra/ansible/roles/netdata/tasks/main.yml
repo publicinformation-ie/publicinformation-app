@@ -170,7 +170,7 @@
     mode: "0640"
   notify: restart netdata
 
-# External uptime check: curl the public site through Bunny every 5 min and
+# External uptime check: curl the public site through Bunny every 20 min and
 # ping Healthchecks.io (EU). HC alerts on missed pings too, so a dead host
 # alerts as well. Lives in this role because it is host monitoring and the
 # role already owns alerting; skipped until the vault var exists.
