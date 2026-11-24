@@ -51,6 +51,7 @@ const onlineHelp = ref()
 
   <p>
     <button
+      v-if="config.url.helpAttachmentsManagement"
       type="button"
       class="btn btn-link text-decoration-underline ps-0"
       @click="onlineHelp.show(config.url.helpAttachmentsManagement)"

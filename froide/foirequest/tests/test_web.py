@@ -1000,12 +1000,7 @@ def test_stats_bar(world, client):
 
 @pytest.mark.django_db
 def test_kb_teaser(world, client):
+    # Fork: no knowledge base exists, so the homepage teaser is removed.
     response = client.get("/")
     soup = BeautifulSoup(response.content, "lxml")
-
-    teaser = soup.select_one(".kb-teaser")
-    assert teaser is not None
-    assert teaser.select_one("h2") is not None
-    link = teaser.select_one("a")
-    assert link is not None
-    assert link.get("href") == "/help/"
+    assert soup.select_one(".kb-teaser") is None

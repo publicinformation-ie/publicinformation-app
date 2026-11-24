@@ -630,7 +630,7 @@ class Base(Configuration):
         "payment_possible": True,
         "currency": "Euro",
         "default_law": 1,
-        "search_engine_query": "http://www.google.de/search?as_q=%(query)s&as_epq=&as_oq=&as_eq=&hl=en&lr=&cr=&as_ft=i&as_filetype=&as_qdr=all&as_occt=any&as_dt=i&as_sitesearch=%(domain)s&as_rights=&safe=images",
+        "search_engine_query": "https://www.google.ie/search?as_q=%(query)s&as_epq=&as_oq=&as_eq=&hl=en&lr=&cr=&as_ft=i&as_filetype=&as_qdr=all&as_occt=any&as_dt=i&as_sitesearch=%(domain)s&as_rights=&safe=images",
         "greetings": [rec(r"Dear (?:Mr\.?|Mr?s\.? .*?)")],
         "redact_salutation": r"(?:Mr\.?|Mr?s\.?)",
         "custom_replacements": [
@@ -669,11 +669,11 @@ class Base(Configuration):
             "terms": "/terms/",
             "privacy": "/privacy/",
             "about": "/about/",
-            "help": "/help/",
-            "throttled": "/help/",
-            # TODO english?
-            "help_postupload_redaction": "/hilfe/plain/funktionen-der-plattform/schwaerzungen-durchfuehren/",
-            "help_attachments_management": "/hilfe/plain/funktionen-der-plattform/anhange-verwalten/",
+            # Placeholder: no help or knowledge-base content exists yet.
+            "help": "/about/",
+            "throttled": "/about/",
+            "help_postupload_redaction": "",
+            "help_attachments_management": "",
         },
         "mobile_app_install_url": None,  # TODO
         "mobile_app_content_url": None,
@@ -713,14 +713,7 @@ class Base(Configuration):
         "auto_reply_subject_regex": rec("^(Auto-?Reply|Out of office)"),
         "auto_reply_email_regex": rec("^auto(reply|responder)@"),
         "hide_content_funcs": [],
-        "filter_georegion_kinds": [
-            "state",
-            "admin_district",
-            "district",
-            "admin_cooperation",
-            "municipality",
-            "borought",
-        ],
+        "filter_georegion_kinds": [],
         "non_meaningful_subject_regex": [
             r"^(foi[- ])?request$",
             r"^documents?$",
@@ -738,7 +731,7 @@ class Base(Configuration):
     # Django settings
 
     EMAIL_BACKEND = values.Value("django.core.mail.backends.console.EmailBackend")
-    EMAIL_SUBJECT_PREFIX = values.Value("[Froide] ")
+    EMAIL_SUBJECT_PREFIX = values.Value("[publicinformation.ie] ")
     SERVER_EMAIL = values.Value("error@example.com")
     DEFAULT_FROM_EMAIL = values.Value("info@example.com")
 
@@ -1024,8 +1017,13 @@ class Production(SSLSite, Base):
     # upstream's every-minute IMAP poll only fails. DatabaseScheduler never
     # deletes rows dropped from here; the existing "fetch-mail" PeriodicTask
     # row was deleted on prod by hand (2026-11-19).
+    # check_mail_log parses /var/log/mail.log from a local Postfix relay. Prod
+    # has no Postfix, because outbound mail goes straight to Scaleway TEM over
+    # SMTP, so the parser never finds a log.
     CELERY_BEAT_SCHEDULE = {
-        k: v for k, v in Base.CELERY_BEAT_SCHEDULE.items() if k != "fetch-mail"
+        k: v
+        for k, v in Base.CELERY_BEAT_SCHEDULE.items()
+        if k not in ("fetch-mail", "check_mail_log")
     }
 
     # Bugsink DSN (Sentry protocol). Empty disables error reporting.

@@ -912,6 +912,7 @@ addEventListener('hashchange', () => {
     <span>isDesktop={{ isDesktop }}</span>
     <div>
       <button
+        v-if="config.url.helpPostuploadRedaction"
         type="button"
         class="btn btn-link"
         @click="onlineHelp.show(config.url.helpPostuploadRedaction)"
@@ -1699,6 +1700,7 @@ addEventListener('hashchange', () => {
             </div>
             <div class="mt-2 mb-3">
               <button
+                v-if="config.url.helpPostuploadRedaction"
                 type="button"
                 class="btn btn-link text-decoration-underline"
                 @click="onlineHelp.show(config.url.helpPostuploadRedaction)"
