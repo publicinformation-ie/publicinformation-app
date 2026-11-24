@@ -79,7 +79,12 @@ These are not yet verified by tests. Treat them as leads for the reviewer.
 - Phase 2: "Escalate to mediator" (OIC) has not been verified end to end. Phase 1: logged-out public-thread check.
 - Phase 4: the bounce/spam spike never ran, so `emailconnect_adapter/classification.py` still uses assumed header values.
 - Accessibility follow-ups: the share modal `<h1>` (`share_buttons.html`), and a modal heading convention.
-- Snaglist (`docs/Snaglist.md`): Help page; public bodies without email (data repo); proof-of-identity (`froide.proof`) still enabled; "Propose change" gives a 404.
+- Snaglist (`docs/Snaglist.md`): Help page; public bodies without email (data repo); "Propose change" gives a 404.
+- Help and knowledge-base content: `content_urls.help`/`throttled` are `/about/` placeholders and the post-upload/attachment help links are hidden until real URLs exist.
+- Search alerts: if `searchalert` is ever re-enabled, `search_alert_update_due` must be added to the beat schedule.
+- Websockets are not served under WSGI (moderation live updates).
+- Campaign and georegion APIs were kept because the make-request frontend uses them (`similar-request-search.vue`, publicbody choosers).
+- Outbound delivery status isn't tracked. Upstream gets it from Postfix logs (`check_mail_log` -> `email_left_queue` -> `froide/foirequest/signals.py:461`), but prod sends straight to Scaleway TEM and has no Postfix. To restore it, take TEM delivery and bounce events and emit the same `email_left_queue` signal.
 - No contributions backlog for the 7 `fix(upstream):` commits (`docs/UPSTREAM_ALIGNMENT.md`).
 - openspec `2026-08-17-show-full-letter-preview` was archived with 0 of 12 tasks done. It was superseded by `1d9a02c39` (the request body is prefilled with the letter template).
 
