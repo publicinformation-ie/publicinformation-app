@@ -42,11 +42,14 @@
                         </span>
                     {% endif %}
                     {% if comment_list %}
-                        <span class="alpha-message__badge"
-                              data-bs-toggle="tooltip"
-                              title="{% trans 'Has comments' %}">
-                            <span class="fa fa-comment-o"></span>
-                        </span>
+                        {% if "comments" in disabled_features %}
+                        {% else %}
+                            <span class="alpha-message__badge"
+                                  data-bs-toggle="tooltip"
+                                  title="{% trans 'Has comments' %}">
+                                <span class="fa fa-comment-o"></span>
+                            </span>
+                        {% endif %}
                     {% endif %}
                     {% if message.is_not_email %}
                         {% if message.is_response %}
@@ -171,28 +174,31 @@
         <div class="d-print-none alpha-message__toolbar {% block message_extra_classes %}{% if object|can_write_foirequest:request %}alpha-message__toolbar--sticky {% if object.awaits_classification %}alpha-message__toolbar--stickybump{% endif %}{% endif %}{% endblock message_extra_classes %}">
             {# footer buttons #}
             <div class="alpha-message__wrap d-flex flex-column flex-sm-row flex-wrap justify-content-between py-2">
-                {# Comments button #}
-                <button type="button"
-                        class="btn btn-outline-secondary btn-sm mb-1 me-sm-auto order-last order-sm-first "
-                        data-bs-toggle="collapse"
-                        aria-expanded="false"
-                        aria-controls="comments-{{ message.id }}"
-                        data-bs-target="#comments-{{ message.id }}"
-                        data-scrollto="comments-{{ message.id }}"
-                        data-scrolltoblock="end">
-                    <span class="fa fa-comments"></span>
-                    {% with count=comment_list|length %}
-                        <span class="d-inline d-lg-none d-xl-inline">
-                            {{ count }}
-                            {% if count == 1 %}
-                                {% trans "Comment" %}
-                            {% else %}
-                                {% trans "Comments" %}
-                            {% endif %}
-                        </span>
-                        <span class="d-none d-lg-inline d-xl-none">{{ count }}</span>
-                    {% endwith %}
-                </button>
+                {% if "comments" in disabled_features %}
+                {% else %}
+                    {# Comments button #}
+                    <button type="button"
+                            class="btn btn-outline-secondary btn-sm mb-1 me-sm-auto order-last order-sm-first "
+                            data-bs-toggle="collapse"
+                            aria-expanded="false"
+                            aria-controls="comments-{{ message.id }}"
+                            data-bs-target="#comments-{{ message.id }}"
+                            data-scrollto="comments-{{ message.id }}"
+                            data-scrolltoblock="end">
+                        <span class="fa fa-comments"></span>
+                        {% with count=comment_list|length %}
+                            <span class="d-inline d-lg-none d-xl-inline">
+                                {{ count }}
+                                {% if count == 1 %}
+                                    {% trans "Comment" %}
+                                {% else %}
+                                    {% trans "Comments" %}
+                                {% endif %}
+                            </span>
+                            <span class="d-none d-lg-inline d-xl-none">{{ count }}</span>
+                        {% endwith %}
+                    </button>
+                {% endif %}
                 {% block message_toolbar_item %}{% endblock %}
                 {% if not message.original %}
                     {% if object|can_write_foirequest:request %}
@@ -223,15 +229,18 @@
             </div>
         </div>
         <div class="alpha-message__footer">
-            {# comments list #}
-            <div id="comments-{{ message.id }}"
-                 class="collapse {% if comment_list|length %}show{% endif %}">
-                {% block before_comments %}{% endblock %}
-                <div class="alpha-message__wrap py-4">
-                    {% include "froide_comments/comments.html" with object=message comment_list=comment_list %}
+            {% if "comments" in disabled_features %}
+            {% else %}
+                {# comments list #}
+                <div id="comments-{{ message.id }}"
+                     class="collapse {% if comment_list|length %}show{% endif %}">
+                    {% block before_comments %}{% endblock %}
+                    <div class="alpha-message__wrap py-4">
+                        {% include "froide_comments/comments.html" with object=message comment_list=comment_list %}
+                    </div>
+                    {% block after_comments %}{% endblock %}
                 </div>
-                {% block after_comments %}{% endblock %}
-            </div>
+            {% endif %}
         </div>
     </div>
 </div>

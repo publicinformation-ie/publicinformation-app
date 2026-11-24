@@ -31,7 +31,10 @@
 {% endblock search_form_filters %}
 {% block search_results_label %}
     <div class="row">
-        <div class="col-6">{% search_alert_form query=form.q.value %}</div>
+        {% if "searchalert" in disabled_features %}
+        {% else %}
+            <div class="col-6">{% search_alert_form query=form.q.value %}</div>
+        {% endif %}
         <div class="col-6">{{ block.super }}</div>
     </div>
 {% endblock search_results_label %}

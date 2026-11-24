@@ -9,7 +9,10 @@
     {% trans "Make a Freedom of Information request" %} - {{ SITE_NAME }}
 {% endblock %}
 {% block foisite_advice %}
-    {% include "foisite/banner.html" %}
+    {% if "foisite" in disabled_features %}
+    {% else %}
+        {% include "foisite/banner.html" %}
+    {% endif %}
 {% endblock %}
 {% block navbar %}
     {% include "header_reduced.html" %}
