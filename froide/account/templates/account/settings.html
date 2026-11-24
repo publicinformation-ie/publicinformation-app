@@ -137,14 +137,17 @@
 </div>
 {% block post_password %}
 {% endblock post_password %}
-<div id="proofs" class="card mb-3">
-    <h5 class="card-header">{% translate "Proofs" %}</h5>
-    <div class="card-body">
-        {% recentauthrequired "proofs" %}
-        {% include "proof/proof_settings.html" %}
-    {% endrecentauthrequired %}
+{% if "proof" in disabled_features %}
+{% else %}
+    <div id="proofs" class="card mb-3">
+        <h5 class="card-header">{% translate "Proofs" %}</h5>
+        <div class="card-body">
+            {% recentauthrequired "proofs" %}
+            {% include "proof/proof_settings.html" %}
+        {% endrecentauthrequired %}
+    </div>
 </div>
-</div>
+{% endif %}
 <hr />
 <div id="apps" class="card mb-3">
     <h5 class="card-header">{% trans "External apps" %}</h5>

@@ -18,6 +18,7 @@ from django.views.generic import DetailView, FormView, TemplateView
 from froide.account.forms import AddressForm, NewUserForm
 from froide.account.preferences import get_preferences_for_user
 from froide.campaign.models import Campaign
+from froide.features.utils import feature_enabled
 from froide.foirequest.forms.preferences import make_request_intro_skip_howto_pref
 from froide.georegion.models import GeoRegion
 from froide.helper.auth import get_read_queryset
@@ -569,6 +570,8 @@ class MakeRequestView(FormView):
         return FakePublicBodyForm(publicbodies)
 
     def get_proof_form(self):
+        if not feature_enabled("proof"):
+            return None
         if not self.request.user.is_authenticated:
             # Can't send proof if not logged in
             return None
@@ -871,6 +874,8 @@ class DraftRequestView(MakeRequestView, DetailView):
         return self.object.publicbodies.all()
 
     def get_proof_form(self):
+        if not feature_enabled("proof"):
+            return None
         return ProofMessageForm(
             user=self.request.user, initial={"proof": self.object.proof_id}
         )

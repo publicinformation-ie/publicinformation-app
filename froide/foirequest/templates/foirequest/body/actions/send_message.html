@@ -46,17 +46,26 @@
             </div>
         </details>
         <details class="mb-3">
-            <summary>{% translate "Include proofs and other attachments" %}</summary>
+            <summary>
+                {% if "proof" in disabled_features %}
+                    {% translate "Include attachments" %}
+                {% else %}
+                    {% translate "Include proofs and other attachments" %}
+                {% endif %}
+            </summary>
             <div class="card">
                 <div class="card-body">
-                    {% if request.user != object.user %}
-                        <div class="alert alert-warning">
-                            {% blocktranslate with name=object.user.get_full_name trimmed %}
-                                The proof will be sent in the name of {{ name }}. Storing them will store them in your account.
-                            {% endblocktranslate %}
-                        </div>
+                    {% if "proof" in disabled_features %}
+                    {% else %}
+                        {% if request.user != object.user %}
+                            <div class="alert alert-warning">
+                                {% blocktranslate with name=object.user.get_full_name trimmed %}
+                                    The proof will be sent in the name of {{ name }}. Storing them will store them in your account.
+                                {% endblocktranslate %}
+                            </div>
+                        {% endif %}
+                        {% include "proof/proof_message.html" %}
                     {% endif %}
-                    {% include "proof/proof_message.html" %}
                     {% render_field form.files horizontal=False %}
                 </div>
             </div>

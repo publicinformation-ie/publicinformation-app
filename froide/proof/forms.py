@@ -5,6 +5,7 @@ from django.conf import settings
 from django.utils.html import format_html
 from django.utils.translation import gettext_lazy as _
 
+from froide.features.utils import feature_enabled
 from froide.helper.content_urls import get_content_url
 from froide.helper.form_utils import JSONMixin
 from froide.helper.widgets import (
@@ -106,6 +107,8 @@ class ProofMessageForm(JSONMixin, ProofSettingsForm):
 
 
 def handle_proof_form(request) -> Optional[ProofAttachment]:
+    if not feature_enabled("proof"):
+        return None
     form = ProofMessageForm(request.POST, request.FILES, user=request.user)
     if form.is_valid():
         return form.save()
