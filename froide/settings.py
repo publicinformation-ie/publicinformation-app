@@ -82,6 +82,7 @@ class Base(Configuration):
             "froide.practice",
             "froide.outbound_breaker",
             "froide.seeding",
+            "froide.features",
             # Semi-external
             "filingcabinet",  # Later in template chain than froide.document
             # API
@@ -280,6 +281,7 @@ class Base(Configuration):
                     "froide.helper.context_processors.froide",
                     "froide.helper.context_processors.site_settings",
                     "froide.helper.context_processors.block_helper",
+                    "froide.features.context_processors.features",
                 ],
             },
         }
@@ -293,6 +295,7 @@ class Base(Configuration):
         "django.middleware.common.CommonMiddleware",
         "django.middleware.csrf.CsrfViewMiddleware",
         "django.contrib.auth.middleware.AuthenticationMiddleware",
+        "froide.features.middleware.DisabledFeatureMiddleware",
         "oauth2_provider.middleware.OAuth2TokenMiddleware",
         "django.contrib.messages.middleware.MessageMiddleware",
         "django.middleware.clickjacking.XFrameOptionsMiddleware",
@@ -431,6 +434,19 @@ class Base(Configuration):
     CSRF_FAILURE_VIEW = values.Value("froide.account.views.csrf_failure")
 
     # Change this
+    # Upstream Froide features this site doesn't use; see froide/features/.
+    DISABLED_FEATURES = values.SetValue(
+        [
+            "proof",
+            "comments",
+            "searchalert",
+            "team",
+            "organization",
+            "foisite",
+            "oauth_apps",
+        ]
+    )
+
     ALLOWED_HOSTS = values.ListValue([])
     ALLOWED_REDIRECT_HOSTS = ()
 
@@ -894,13 +910,15 @@ class TestBase(Base):
         "django.middleware.common.CommonMiddleware",
         "django.middleware.csrf.CsrfViewMiddleware",
         "django.contrib.auth.middleware.AuthenticationMiddleware",
+        "froide.features.middleware.DisabledFeatureMiddleware",
         "django.contrib.messages.middleware.MessageMiddleware",
     ]
     FROIDE_CSRF_MIDDLEWARE = "django.middleware.csrf.CsrfViewMiddleware"
 
 
 class Test(TestBase):
-    pass
+    # Upstream test suites keep exercising every feature; fork tests opt in.
+    DISABLED_FEATURES = set()
 
 
 class German(object):
