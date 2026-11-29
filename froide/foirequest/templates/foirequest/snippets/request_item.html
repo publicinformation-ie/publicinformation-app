@@ -1,5 +1,5 @@
 {% load i18n %}
-<div class="d-flex mb-4">
+<div class="d-flex mb-4 request-item">
     {% if object.status_representation %}
         <span class="status-badge status-badge--{{ object.status_representation }} flex-shrink-0 me-3"
               title="{{ object.readable_status }}">{{ object.readable_status }}</span>

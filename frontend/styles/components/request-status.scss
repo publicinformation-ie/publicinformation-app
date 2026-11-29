@@ -16,6 +16,22 @@
   color: $white;
 }
 
+// Request list item (foirequest/snippets/request_item.html): the badge is
+// nowrap and the text column cannot shrink below its longest unbreakable token
+// ("1 month, 1 week ago" uses non-breaking spaces), so on narrow phones the row
+// overflowed the viewport. Let the row wrap below sm so the badge sits above
+// the title, and let the text column shrink.
+.request-item {
+  > .flex-grow-1 {
+    min-width: 0;
+  }
+
+  @include media-breakpoint-down(sm) {
+    flex-wrap: wrap;
+    row-gap: 0.375rem;
+  }
+}
+
 .status-badge--successful {
   background-color: $pi-status-successful;
 }

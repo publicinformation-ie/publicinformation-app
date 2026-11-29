@@ -1,0 +1,41 @@
+/* Touch targets
+   WCAG 2.2 SC 2.5.8 Target Size (Minimum) asks for a hit area of at least
+   24×24 CSS px, or the same amount of space around a smaller target.
+   Lighthouse's mobile `target-size` audit tests that same threshold, which is
+   the criterion in spec `ui/mobile-responsiveness`.
+
+   - Discrete controls (nav and footer links, dropdown and list items, page
+     links, small buttons) get the 24px minimum.
+   - Full-size buttons and form fields get the 44px comfortable height the
+     design system already uses.
+   - Links inline in running text keep their natural inline box: SC 2.5.8
+     exempts them, and making every prose link inline-block would reflow text.
+   - `.btn-sm` and friends keep their compact height; the 24px floor still
+     applies to them. */
+
+$touch-target-min: 24px;
+$touch-target-comfortable: 44px;
+
+.btn,
+button,
+.nav-link,
+.navbar-toggler,
+.dropdown-item,
+.page-link,
+.list-group-item,
+.footer__menu a {
+  min-height: $touch-target-min;
+}
+
+/* Inline links used as controls cannot grow, so give them a block box and a
+   vertical padding that keeps the 24px hit area inside the link itself. */
+.footer__menu a {
+  display: inline-block;
+  padding-block: 0.125rem;
+}
+
+.btn:not(.btn-sm),
+.form-control:not(.form-control-sm),
+.form-select:not(.form-select-sm) {
+  min-height: $touch-target-comfortable;
+}

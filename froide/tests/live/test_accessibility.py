@@ -6,6 +6,8 @@ from playwright.async_api import Page
 
 from froide.foirequest.tests import factories
 
+from .utils import do_login
+
 pytestmark = [pytest.mark.django_db, pytest.mark.asyncio(loop_scope="session")]
 
 
@@ -49,3 +51,64 @@ async def test_request_detail_accessible(page: Page, live_server):
 
 async def test_login_page_accessible(page: Page, live_server):
     await assert_no_serious_violations(page, live_server.url + reverse("account-login"))
+
+
+@pytest.mark.django_db
+@pytest.mark.asyncio(loop_scope="session")
+async def test_account_dashboard_accessible(page: Page, live_server, dummy_user):
+    await do_login(page, live_server)
+    await assert_no_serious_violations(page, live_server.url + reverse("account-show"))
+
+
+@pytest.mark.django_db
+@pytest.mark.asyncio(loop_scope="session")
+async def test_account_requests_accessible(page: Page, live_server, dummy_user):
+    await do_login(page, live_server)
+    await assert_no_serious_violations(
+        page, live_server.url + reverse("account-requests")
+    )
+
+
+@pytest.mark.django_db
+@pytest.mark.asyncio(loop_scope="session")
+async def test_account_drafts_accessible(page: Page, live_server, dummy_user):
+    await do_login(page, live_server)
+    await assert_no_serious_violations(
+        page, live_server.url + reverse("account-drafts")
+    )
+
+
+@pytest.mark.django_db
+@pytest.mark.asyncio(loop_scope="session")
+async def test_account_following_accessible(page: Page, live_server, dummy_user):
+    await do_login(page, live_server)
+    await assert_no_serious_violations(
+        page, live_server.url + reverse("account-following")
+    )
+
+
+@pytest.mark.django_db
+@pytest.mark.asyncio(loop_scope="session")
+async def test_account_settings_accessible(page: Page, live_server, dummy_user):
+    await do_login(page, live_server)
+    await assert_no_serious_violations(
+        page, live_server.url + reverse("account-settings")
+    )
+
+
+@pytest.mark.django_db
+@pytest.mark.asyncio(loop_scope="session")
+async def test_account_profile_accessible(page: Page, live_server, dummy_user):
+    await do_login(page, live_server)
+    await assert_no_serious_violations(
+        page, live_server.url + reverse("account-profile_redirect")
+    )
+
+
+@pytest.mark.django_db
+@pytest.mark.asyncio(loop_scope="session")
+async def test_owned_request_detail_accessible(page: Page, live_server, dummy_user):
+    req = factories.FoiRequestFactory.create(user=dummy_user)
+    factories.FoiMessageFactory.create(request=req, sender_user=dummy_user)
+    await do_login(page, live_server)
+    await assert_no_serious_violations(page, live_server.url + req.get_absolute_url())
