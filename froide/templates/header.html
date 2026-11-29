@@ -28,10 +28,10 @@
                     data-bs-toggle="collapse"
                     data-bs-target="#navbarNav"
                     aria-controls="navbarNav"
-                    aria-expanded="false"
-                    aria-label="Toggle navigation">
-                <span class="navbar-toggler-icon"></span>
+                    aria-expanded="false">
+                <span class="navbar-toggler-icon" aria-hidden="true"></span>
                 <span class="navbar-toggler-title">{% trans "Menu" %}</span>
+                <span class="visually-hidden">{% trans "Toggle navigation" %}</span>
             </button>
             <div class="collapse navbar-collapse" id="navbarNav">
                 {% block nav %}

@@ -5,8 +5,7 @@
     <div class="container-fluid mt-2">
         <div class="row">
             <nav class="col-lg-3 col-xl-2">
-                <ul class="nav nav-pills mt-3 flex-column flex-md-row flex-lg-column"
-                    role="tablist">
+                <ul class="nav nav-pills mt-3 flex-column flex-md-row flex-lg-column">
                     <li class="nav-item">
                         <a href="{% if menu != 'requests' %}{% url 'account-show' %}{% endif %}"
                            class="nav-link{% if menu == 'requests' %} active{% endif %}">

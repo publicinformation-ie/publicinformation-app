@@ -8,6 +8,7 @@
       <input
         class="form-control"
         type="file"
+        :aria-label="i18n.proofImageLabel"
         :name="name"
         ref="image"
         :required="required"

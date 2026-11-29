@@ -731,6 +731,10 @@ class Base(Configuration):
     # Django settings
 
     EMAIL_BACKEND = values.Value("django.core.mail.backends.console.EmailBackend")
+    # Output directory for django.core.mail.backends.filebased.EmailBackend
+    # (env: DJANGO_EMAIL_FILE_PATH). Without it the file backend cannot be
+    # configured from the environment.
+    EMAIL_FILE_PATH = values.Value(None)
     EMAIL_SUBJECT_PREFIX = values.Value("[publicinformation.ie] ")
     SERVER_EMAIL = values.Value("error@example.com")
     DEFAULT_FROM_EMAIL = values.Value("info@example.com")

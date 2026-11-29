@@ -138,6 +138,8 @@
                   src="../../../images/make-request/step-find-similar.avif"
                   class="step-graphic"
                   alt=""
+                  width="1200"
+                  height="281"
                 />
 
                 <SimilarRequestSearch :config="config">
@@ -172,6 +174,8 @@
                   src="../../../images/make-request/step-find-publicbody.avif"
                   class="step-graphic"
                   alt=""
+                  width="960"
+                  height="225"
                   v-if="!multiRequest"
                 />
 

@@ -5,6 +5,8 @@
         <img
           src="../../../images/make-request/step-intro.avif"
           alt=""
+          width="267"
+          height="269"
           class="img-lg mb-3 mb-md-0"
         />
       </div>

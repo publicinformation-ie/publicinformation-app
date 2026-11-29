@@ -22,6 +22,7 @@ def get_widget_context():
             "whenToAddProof": _(
                 "You usually do not need to prove your identity! This is only required in rare cases, for example when requesting information about yourself or to prove you are a journalist."
             ),
+            "proofImageLabel": _("Select image of proof"),
         },
     }
 
