@@ -111,3 +111,12 @@ pytest froide/practice
 pytest -c practice-responder/pytest.ini practice-responder/tests
 ```
 
+## Mobile responsiveness audit
+
+Lighthouse (mobile preset) over the public and logged-in pages, a seeded audit
+user, a Playwright overflow check at 320/360/412 px and a local SMTP sink, all
+run against a mail-safe local server. The scripts are in `scripts/`
+(`audit-mobile.mjs`, `seed-audit-user.py`, `mobile-audit-env.sh`,
+`summarize-mobile-audit.mjs`, `mobile-overflow-check.py`, `smtp-sink.py`); the
+recipe, the mail-safety contract and the latest results are in
+`docs/MOBILE_RESPONSIVENESS_AUDIT.md`.

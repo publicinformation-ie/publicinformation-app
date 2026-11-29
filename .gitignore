@@ -21,6 +21,7 @@ froide-env/
 *.log
 node_modules/
 *.map
+reports/
 favicon-result.json
 .mypy_cache
 __pycache__/
