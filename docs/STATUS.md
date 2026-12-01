@@ -1,6 +1,6 @@
 # Project status and open work
 
-**Audited 2026-11-16** against code, `infra/` and git history on branch
+**Audited 2026-11-16, updated 2026-12-01** against code, `infra/` and git history on branch
 `prod-hardening`. This is the canonical, **tracked** index of incomplete
 work. Detailed plans, specs and the July security review live in
 `docs/superpowers/`. That directory is **gitignored**, so it exists only on the
@@ -17,7 +17,7 @@ Status key: ✅ done · 🟡 partial · ❌ open · ⏸️ deferred · ⚠️ ne
 
 | # | Item | Status | Evidence / action |
 |---|---|---|---|
-| D1 | **Real outbound FOI mail gate is ON.** `DJANGO_FOI_REAL_BODY_SENDING_ENABLED=true` at `infra/ansible/roles/froide/templates/env.j2:31`. It was set in commit `2190538b5` ("Initial LLM-generated version", 2026-08-17, which also added `AGENTS.md`), and no go-live decision is recorded. The comment beside it still describes the `false` state. | ⚠️ | Confirm it was intended and is deployed, then fix the `env.j2` comment. If it was not intended, revert it and redeploy. The controls against bots spamming real bodies (§3, items H3–H5) are not built yet. |
+| D1 | **Real outbound FOI mail gate is ON.** `DJANGO_FOI_REAL_BODY_SENDING_ENABLED=true` in `env.j2`. | ✅ | Confirmed intentional by the maintainer 2026-12-01; `env.j2` comment corrected. |
 | D2 | **Webhook token is written to logs (F2 regressed).** The inbound webhook authenticates with `?token=` (`froide/emailconnect_adapter/views.py:37`, commit `2452a6409`). Caddy writes JSON access logs that include the full URI, with no redaction (`infra/ansible/roles/caddy/templates/Caddyfile.j2:29-36`, 14 rolls kept), so the token is on the prod disk and also passes through the CDN. | ✅ | Resolved 2026-11-18 (webhook signature cutover). |
 | D3 | **Webhook tests are stale.** `froide/emailconnect_adapter/tests/test_views.py` still sends `Authorization: Bearer …`, so these tests fail against the query-string implementation. The `EMAILCONNECT_WEBHOOK_TOKEN` comment in `froide/settings.py` also still describes header auth. | ✅ | Resolved 2026-11-18 (webhook signature cutover). |
 | D4 | **Hardening work is merged.** `main` was fast-forwarded to `prod-hardening` and pushed. | ✅ Resolved | None. |
