@@ -1,0 +1,12 @@
+# Secret-scan config used by `make ci` (gitleaks). Triage: docs/CI.md.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Upstream Froide history findings (2012-2018, Stefan Wehrmeyer commits), triaged 2026-12-01: deleted minified bundles, Travis config and Twitter example placeholders. No fork-authored findings."
+paths = [
+  '''froide/static/js/common\.js''',
+  '''froide/static/js/redact\.js''',
+  '''\.travis\.yml''',
+  '''froide/test_settings\.py\.example''',
+]
