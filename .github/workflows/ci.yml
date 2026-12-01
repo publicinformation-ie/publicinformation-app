@@ -2,7 +2,7 @@ name: Froide CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, ci-scanning]
   pull_request:
     branches: [main]
 
