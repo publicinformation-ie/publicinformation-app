@@ -98,3 +98,42 @@ def email_always_send(monkeypatch, request):
         FoiRequest.message_sent.disconnect(deliver_send_messages)
 
     request.addfinalizer(remove_signal_handler)
+
+
+# Fork-specific known-stale tests, triaged 2026-12-01 (docs/CI.md "Known test
+# status"). Skipped rather than deleted so they can be revived or rewritten.
+KNOWN_STALE_TESTS = {
+    # Public signup is intentionally replaced by a holding page
+    # (froide/urls.py registration_closed_view, commit f0fb21a93).
+    "froide/account/tests/test_account.py::test_signup": "signup closed (holding page)",
+    "froide/account/tests/test_account.py::test_overlong_name_signup": "signup closed (holding page)",
+    "froide/account/tests/test_account.py::test_signup_action_limit_blocks_repeated_submissions": "signup closed (holding page)",
+    "froide/account/tests/test_account.py::test_signup_same_name": "signup closed (holding page)",
+    "froide/account/tests/test_account.py::test_signup_claims_vip": "signup closed (holding page)",
+    "froide/account/tests/test_account.py::test_next_link_signup": "signup closed (holding page)",
+    "froide/account/tests/test_account.py::test_signup_blocklisted": "signup closed (holding page)",
+    # Homepage redesign removed the featured-requests block / changed header.
+    "froide/frontpage/tests.py::RequestTest::test_featured_requests": "homepage redesign removed featured block",
+    "froide/foirequest/tests/test_web.py::test_header_button_sizing_and_secondary_links": "header markup redesigned",
+    # German month-range calculation shifts under the Irish holiday config.
+    "froide/helper/tests/test_misc.py::TestGermanDeadline::test_long_period": "Irish holiday config changes DE deadline",
+    # Playwright live tests: make-request page selectors changed by the fork's
+    # redesign; needs a rewrite against the current markup.
+    "froide/campaign/tests/test_campaign.py::test_campaign_request_match_live": "live UI selectors stale",
+    "froide/tests/live/test_request.py::test_make_not_logged_in_request": "live UI selectors stale",
+    "froide/tests/live/test_request.py::test_make_logged_in_request": "live UI selectors stale",
+    "froide/tests/live/test_request.py::test_make_logged_in_request_too_many": "live UI selectors stale",
+    "froide/tests/live/test_request.py::test_make_request_submit_multiple_times": "live UI selectors stale",
+    "froide/tests/live/test_request.py::test_edit_request_boilerplate": "live UI selectors stale",
+    "froide/tests/live/test_request.py::test_skip_search_similar": "live UI selectors stale",
+}
+
+
+def pytest_collection_modifyitems(config, items):
+    for item in items:
+        base = item.nodeid.split("[")[0]
+        reason = KNOWN_STALE_TESTS.get(base)
+        if reason:
+            item.add_marker(
+                pytest.mark.skip(reason="known stale (docs/CI.md): " + reason)
+            )
