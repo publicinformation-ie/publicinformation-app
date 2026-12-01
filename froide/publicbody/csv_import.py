@@ -43,7 +43,7 @@ class CSVImporter(object):
         self.category_cache = {}
 
     def import_from_url(self, url):
-        response = requests.get(url)
+        response = requests.get(url, timeout=60)
         # Force requests to evaluate as UTF-8
         response.encoding = "utf-8"
         csv_file = BytesIO(response.content)
