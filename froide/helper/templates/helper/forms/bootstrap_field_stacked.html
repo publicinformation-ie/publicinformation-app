@@ -1,10 +1,12 @@
 {% with classes=field.css_classes label=label|default:field.label help_text=help_text|default:field.help_text required=field.field.required %}
     <div class="mb-3{% if classes %} {{ classes }}{% endif %}{% if field.field.is_honeypot %} d-none honigtopf{% endif %}">
         {% if field_type == "radio" or is_checkboxmultiple %}
-            {% if label and show_label %}
-                <label class="fw-bold form-label{% if required %} field-required{% endif %}">{{ label }}</label>
-            {% endif %}
-            {% for widget in field %}<div class="form-check">{{ widget }}</div>{% endfor %}
+            <fieldset {% if field.aria_describedby %}aria-describedby="{{ field.aria_describedby }}"{% endif %}>
+                {% if label and show_label %}
+                    <legend class="fw-bold form-label fs-6{% if required %} field-required{% endif %}">{{ label }}</legend>
+                {% endif %}
+                {% for widget in field %}<div class="form-check">{{ widget }}</div>{% endfor %}
+            </fieldset>
         {% elif field_type == "checkbox" %}
             <div class="form-check">
                 {{ field }}
@@ -16,15 +18,12 @@
                 {% if field.id_for_label %}
                     <label class="fw-bold form-label{% if required %} field-required{% endif %}"
                            for="{{ field.id_for_label }}">
-                    {% endif %}
-                    {{ label }}
-                    {% if field.id_for_label %}</label>{% endif %}
+                {% endif %}
+                {{ label }}
+                {% if field.id_for_label %}</label>{% endif %}
             {% endif %}
             {{ field }}
         {% endif %}
-        {% if help_text %}<div class="form-text">{{ help_text }}</div>{% endif %}
-        {% if field.errors %}
-            <div class="invalid-feedback">{% include "helper/forms/errors.html" with errors=field.errors %}</div>
-        {% endif %}
+        {% include "helper/forms/field_footer.html" %}
     </div>
 {% endwith %}

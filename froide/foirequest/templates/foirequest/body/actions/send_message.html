@@ -7,7 +7,7 @@
       action="{% url 'foirequest-send_message' slug=object.slug %}#write-message"
       enctype="multipart/form-data">
     {% csrf_token %}
-    <h4>{% blocktrans %}Send message to public body{% endblocktrans %}</h4>
+    <h2 class="h4">{% blocktrans %}Send message to public body{% endblocktrans %}</h2>
     {% if object.is_overdue %}
         <p>
             {% blocktrans %}Your request is <b>overdue</b>. You should send a reminder to the Public Body!{% endblocktrans %}
@@ -77,16 +77,17 @@
     {% endaddtoblock %}
     {% addtoblock "js" %}
     {{ form.media.js }}
-{% endaddtoblock %}
-{% endwith %}
-<button class="btn btn-primary" type="submit">{% blocktrans %}Send Message{% endblocktrans %}</button>
-<p class="form-text text-body-secondary">
-    <small>
-        {% trans "If you need to provide an alternative email address, use this one:" %}
-        <br />
-        <strong>{% alternative_address object %}</strong>
-        <br />
-        {% trans "It will still go to your request here." %}
-    </small>
-</p>
+    {% endaddtoblock %}
+    {% endwith %}
+    <button class="btn btn-primary" type="submit">{% blocktrans %}Send Message{% endblocktrans %}</button>
+    {# Not `.form-text`: this describes no field, it is an alternative to the form #}
+    <p class="mt-1 small text-body-secondary">
+        <small>
+            {% trans "If you need to provide an alternative email address, use this one:" %}
+            <br />
+            <strong>{% alternative_address object %}</strong>
+            <br />
+            {% trans "It will still go to your request here." %}
+        </small>
+    </p>
 </form>

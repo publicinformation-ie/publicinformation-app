@@ -54,7 +54,7 @@ class AccountRequestFilterSet(BaseFoiRequestFilterSet):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
 
-        project_qs = FoiProject.objects.filter(user=self.view.request.user)
+        project_qs = FoiProject.objects.get_for_user(self.view.request.user)
         self.filters["project"].field.queryset = project_qs
 
         for field in self.filters:
@@ -90,17 +90,17 @@ class MyBaseListRequestView(BaseListRequestView):
             "label_getter": lambda x: x["object"].name,
         },
         "tags": {
-            "label": _("tag"),
+            "label": _("tags"),
             "query_param": "tag",
             "getter": lambda x: x["object"].slug,
             "model": Tag,
             "label_getter": lambda x: x["object"].name,
         },
         "project": {
-            "label": _("project"),
-            "getter": lambda x: x["object"].slug,
-            "model": Tag,
-            "label_getter": lambda x: x["object"].name,
+            "label": _("projects"),
+            "getter": lambda x: str(x["object"].pk),
+            "model": FoiProject,
+            "label_getter": lambda x: x["object"].title,
         },
     }
     search_url_name = "account-requests"

@@ -17,12 +17,15 @@
                 {% trans "Report" %}
             {% endif %}
         {% else %}
-            {% if message.problemreports_unresolved_count %}<span class="fa fa-exclamation-circle"></span>{% endif %}
-            {% if message.problemreports_count > 1 %}
-                {% trans "Problem" %}
-            {% else %}
-                {% trans "Problems" %}
+            {% if message.problemreports_unresolved_count %}
+                <span class="fa fa-exclamation-circle" aria-hidden="true"></span>
+                <span class="visually-hidden">{% trans "Unresolved problem reports" %}:</span>
             {% endif %}
+            {% blocktranslate count counter=message.problemreports_count context "problem report count" trimmed %}
+                Problem
+            {% plural %}
+                Problems
+            {% endblocktranslate %}
             <span class="badge {% if message.problemreports_unresolved_count %}text-bg-warning{% else %}text-bg-body-secondary{% endif %}">
                 {{ message.problemreports_count }}
             </span>
@@ -33,17 +36,18 @@
      data-teleport="body"
      tabindex="-1"
      role="dialog"
-     id="problemreport-{{ message.pk }}">
-    <div class="modal-dialog modal-lg" role="document">
+     id="problemreport-{{ message.pk }}"
+     aria-labelledby="problemreport-{{ message.pk }}-title">
+    <div class="modal-dialog modal-lg">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title">
+                <h1 class="modal-title h5" id="problemreport-{{ message.pk }}-title">
                     {% if not message.problemreports_count %}
                         {% trans "Report a problem" %}
                     {% else %}
                         {% trans "Problem reports" %}
                     {% endif %}
-                </h5>
+                </h1>
                 <button type="button"
                         class="btn-close"
                         data-bs-dismiss="modal"
@@ -97,13 +101,15 @@
                                             <td>
                                                 {% if request.user.is_staff and request.user|has_perm:"problem.view_problemreport" %}
                                                     <a href="{% url 'admin:problem_problemreport_change' object_id=report.id %}">
-                                                    {% endif %}
-                                                    {% if report.resolved %}
-                                                        <span class="badge text-bg-success">{% trans "Resolved" %}</span>
-                                                    {% else %}
-                                                        <span class="badge text-bg-secondary">{% trans "Pending" %}</span>
-                                                    {% endif %}
-                                                    {% if request.user.is_staff and request.user|has_perm:"problem.view_problemreport" %}</a>{% endif %}
+                                                {% endif %}
+                                                {% if report.resolved %}
+                                                    <span class="badge text-bg-success">{% trans "Resolved" %}</span>
+                                                {% else %}
+                                                    <span class="badge text-bg-secondary">{% trans "Pending" %}</span>
+                                                {% endif %}
+                                                {% if request.user.is_staff and request.user|has_perm:"problem.view_problemreport" %}
+                                                    </a>
+                                                {% endif %}
                                             </td>
                                         </tr>
                                         {% if report.description or report.resolution %}
@@ -135,8 +141,7 @@
                         <div class="d-flex">
                             <button type="button"
                                     class="btn btn-secondary me-auto"
-                                    data-bs-dismiss="modal"
-                                    aria-label="Close">{% trans "Cancel" %}</button>
+                                    data-bs-dismiss="modal">{% trans "Cancel" %}</button>
                             <button type="submit" class="btn btn-primary">{% trans "Report problem" %}</button>
                         </div>
                     </form>

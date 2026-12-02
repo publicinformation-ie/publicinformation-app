@@ -4,6 +4,9 @@
 {% load frontendbuild %}
 {% block body_tag %}
     {% block above_footer %}
+        {% block skip_link %}
+            <a href="#main" class="visually-hidden-focusable skippy">{% trans "Skip to main content" %}</a>
+        {% endblock skip_link %}
         {% if request.user.is_authenticated and request.session.impostor %}
             {% include "account/includes/impostor.html" %}
         {% endif %}
@@ -11,7 +14,9 @@
         {% block navbar %}
             {% include "header.html" %}
         {% endblock %}
-        {% include "snippets/breadcrumbs.html" %}
+        {% block breadcrumbs %}
+            {% include "snippets/breadcrumbs.html" %}
+        {% endblock breadcrumbs %}
         {% block body_wrapper %}
             <main class="main" id="main" tabindex="-1">
                 {% block index_banner %}{% endblock %}

@@ -1,8 +1,10 @@
 {% load i18n %}
 <div class="pi-card mb-3">
-    <h5 class="mt-0 mb-1">
-        <a href="{{ object.get_absolute_url }}">{{ object.name }}</a>
-    </h5>
+    {% with heading_tag=heading_tag|default:"h5" %}
+        <{{ heading_tag }} class="h5 mt-0 mb-1">
+            <a href="{{ object.get_absolute_url }}">{{ object.name }}</a>
+        </{{ heading_tag }}>
+    {% endwith %}
     <small class="text-secondary">
         {{ object.jurisdiction.name }},
         {% if object.number_of_requests %}

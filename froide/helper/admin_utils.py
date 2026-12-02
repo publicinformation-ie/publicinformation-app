@@ -1,4 +1,5 @@
 import datetime
+import inspect
 from collections import OrderedDict
 
 from django import forms
@@ -41,7 +42,9 @@ def make_choose_object_action(
         if isinstance(model_or_queryset_or_callable, models.QuerySet):
             model = model_or_queryset_or_callable.model
             filter_qs = model_or_queryset_or_callable
-        elif issubclass(model_or_queryset_or_callable, models.Model):
+        elif inspect.isclass(model_or_queryset_or_callable) and issubclass(
+            model_or_queryset_or_callable, models.Model
+        ):
             model = model_or_queryset_or_callable
             filter_qs = None
         else:
@@ -268,7 +271,7 @@ class TaggitListFilter(SimpleListFilter):
 
     # Human-readable title which will be displayed in the
     # right admin sidebar just above the filter options.
-    title = _("tags")
+    title = _("tag")
 
     # Parameter for the filter that will be used in the URL query.
     parameter_name = "tag"

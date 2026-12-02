@@ -15,11 +15,13 @@
     <div class="row align-items-start">
         {% if "jurisdiction" in show_filters and form.jurisdiction.field.choices|length > 1 %}
             <div class="col-md-4">
-                <label class="visually-hidden" for="{{ form.jurisdiction.id_for_label }}">{{ form.jurisdiction.label }}</label>
+                <label class="visually-hidden"
+                       for="{{ form.jurisdiction.id_for_label }}">{{ form.jurisdiction.label }}</label>
                 {{ form.jurisdiction }}
             </div>
         {% else %}
-            <label class="visually-hidden" for="{{ form.jurisdiction.id_for_label }}">{{ form.jurisdiction.label }}</label>
+            <label class="visually-hidden"
+                   for="{{ form.jurisdiction.id_for_label }}">{{ form.jurisdiction.label }}</label>
             {{ form.jurisdiction }}
         {% endif %}
         {% if "campaign" in show_filters %}
@@ -52,10 +54,10 @@
 {% block sidebar_bottom %}
     <div class="card mb-3">
         <div class="card-body">
-            <h3 class="h6">
+            <h2 class="h6">
                 <i class="fa fa-rss" aria-hidden="true"></i>
                 <a href="{% url 'document-search_feed' %}?{{ getvars }}">{% trans "RSS feed for this search" %}</a>
-            </h3>
+            </h2>
         </div>
     </div>
 {% endblock sidebar_bottom %}

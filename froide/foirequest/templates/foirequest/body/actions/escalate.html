@@ -4,7 +4,7 @@
       method="post"
       action="{% url 'foirequest-escalation_message' slug=object.slug %}#escalate">
     {% csrf_token %}
-    <h4>{% blocktrans %}Ask for mediation for this request{% endblocktrans %}</h4>
+    <h2 class="h4">{% blocktrans %}Ask for mediation for this request{% endblocktrans %}</h2>
     <p>
         {% blocktrans trimmed %}
             If you think your request was not properly handled or it is delayed, you can ask for assistance.
@@ -25,11 +25,13 @@
     <div class="row mb-3">
         <div class="ms-md-auto col-lg-9">
             {% if not object.public %}
-                <small class="form-text text-body-secondary">
+                {# Not `.form-text`: this describes the whole form, not a field #}
+                <small class="small text-body-secondary">
                     {% blocktrans %}Your request is currently not public, but will be made accessible to the mediator via the special link in the message.{% endblocktrans %}
                 </small>
             {% endif %}
-            <button class="btn btn-primary mt-3 float-end" type="submit">{% blocktrans %}Send Message{% endblocktrans %}</button>
+            <button class="btn btn-primary mt-3 float-end"
+                    type="submit">{% blocktrans %}Send Message{% endblocktrans %}</button>
         </div>
     </div>
 </form>

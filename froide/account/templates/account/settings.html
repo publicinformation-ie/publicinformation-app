@@ -6,7 +6,7 @@
     {% trans "Account Settings" %}
 {% endblock title %}
 {% block settings_body %}
-    <h2>{% trans "Account Settings" %}</h2>
+    <h1 class="h2">{% trans "Account Settings" %}</h1>
     <dl id="general">
         <dt>{% blocktrans %}Your name:{% endblocktrans %}</dt>
         <dd>
@@ -42,7 +42,8 @@
                             <p class="text-body-secondary">
                                 {% trans "You are still responsible for redacting attachments when they contain your personal information." %}
                             </p>
-                            <button type="submit" class="btn btn-danger float-end">{% trans "Make account private" %}</button>
+                            <button type="submit"
+                                    class="btn btn-danger float-end">{% trans "Make account private" %}</button>
                         </form>
                     </div>
                 </div>
@@ -50,7 +51,7 @@
         </dd>
     </dl>
     <div id="change-user-now" class="card mb-3 mt-5">
-        <h5 class="card-header">{% trans "Change details" %}</h5>
+        <h2 class="h5 card-header">{% trans "Change details" %}</h2>
         <div class="card-body">
             <form action="{% url 'account-change_user' %}"
                   method="post"
@@ -66,7 +67,7 @@
         </div>
     </div>
     <div id="settings" class="card mb-3 mt-5">
-        <h5 class="card-header">{% trans "Account settings" %}</h5>
+        <h2 class="h5 card-header">{% trans "Account settings" %}</h2>
         <div class="card-body">
             <form action="{% url 'account-change_settings' %}#settings" method="post">
                 {% csrf_token %}
@@ -81,7 +82,7 @@
     </div>
     {% if not request.user.private %}
         <div id="profile" class="card mb-3 mt-5">
-            <h5 class="card-header">{% trans "Public profile" %}</h5>
+            <h2 class="h5 card-header">{% trans "Public profile" %}</h2>
             <div class="card-body">
                 <p>
                     <a href="{{ request.user.get_absolute_url }}">{% translate "Your public profile" %}</a>
@@ -95,14 +96,15 @@
                     {% else %}
                         {% render_form request.user.get_profile_form %}
                     {% endif %}
-                    <button type="submit" class="btn btn-secondary">{% blocktrans %}Save changes{% endblocktrans %}</button>
+                    <button type="submit"
+                            class="btn btn-secondary">{% blocktrans %}Save changes{% endblocktrans %}</button>
                 </form>
             </div>
         </div>
     {% endif %}
     {% include "account/includes/change_password_form.html" %}
     <div id="mfa" class="card mb-3">
-        <h5 class="card-header">{% translate "Setup two-factor login" %}</h5>
+        <h2 class="h5 card-header">{% translate "Setup two-factor login" %}</h2>
         <div class="card-body">
             {% recentauthrequired "mfa" %}
             {% if not request.user.has_usable_password %}
@@ -130,41 +132,42 @@
                 {% else %}
                     <p>{% translate "You have not setup any two-factor login methods." %}</p>
                 {% endif %}
-                <a href="{% url 'mfa:list' %}" class="btn btn-secondary">{% translate "Manage two-factor login methods" %}</a>
+                <a href="{% url 'mfa:list' %}"
+                   class="btn btn-secondary">{% translate "Manage two-factor login methods" %}</a>
             {% endif %}
-        {% endrecentauthrequired %}
-    </div>
+{% endrecentauthrequired %}
+</div>
 </div>
 {% block post_password %}
 {% endblock post_password %}
 {% if "proof" in disabled_features %}
 {% else %}
     <div id="proofs" class="card mb-3">
-        <h5 class="card-header">{% translate "Proofs" %}</h5>
+        <h2 class="h5 card-header">{% translate "Proofs" %}</h2>
         <div class="card-body">
             {% recentauthrequired "proofs" %}
             {% include "proof/proof_settings.html" %}
-        {% endrecentauthrequired %}
-    </div>
+{% endrecentauthrequired %}
+</div>
 </div>
 {% endif %}
 {% if "oauth_apps" in disabled_features %}
 {% else %}
     <hr />
     <div id="apps" class="card mb-3">
-        <h5 class="card-header">{% trans "External apps" %}</h5>
+        <h2 class="h5 card-header">{% trans "External apps" %}</h2>
         <div class="card-body">
             {% recentauthrequired "apps" %}
             <a href="{% url 'oauth2_provider:authorized-token-list' %}">
                 {% trans "Show external apps with access to your account" %}
             </a>
-        {% endrecentauthrequired %}
-    </div>
+{% endrecentauthrequired %}
+</div>
 </div>
 {% endif %}
 <hr />
 <div id="export" class="card mb-3">
-    <h5 class="card-header">{% trans "Export your data" %}</h5>
+    <h2 class="h5 card-header">{% trans "Export your data" %}</h2>
     <div class="card-body">
         {% recentauthrequired "export" %}
         <form action="{% url 'account-create_export' %}" method="post">
@@ -172,20 +175,20 @@
             <p>{% trans "We will generate a data export and notify you by email when it is ready." %}</p>
             <button type="submit" class="btn btn-secondary">{% trans "Request data export" %}</button>
         </form>
-    {% endrecentauthrequired %}
-</div>
+        {% endrecentauthrequired %}
+    </div>
 </div>
 <hr />
 <div id="delete-account-section" class="card">
-    <h5 class="card-header">{% blocktrans %}Delete your account{% endblocktrans %}</h5>
+    <h2 class="h5 card-header">{% blocktrans %}Delete your account{% endblocktrans %}</h2>
     <div class="card-body">
         {% recentauthrequired "delete-account-section" %}
         <div class="alert alert-danger">
-            <h4>
+            <h3 class="h4">
                 <i class="fa fa-fire"></i>
                 {% trans "Danger: deleting your account cannot be undone." %}
                 <i class="fa fa-fire"></i>
-            </h4>
+            </h3>
             <form action="{% url 'account-delete_account' %}" method="post">
                 {% csrf_token %}
                 {% render_form user_delete_form %}
@@ -198,20 +201,20 @@
                 </button>
             </form>
         </div>
-    {% endrecentauthrequired %}
-</div>
+        {% endrecentauthrequired %}
+    </div>
 </div>
 {% if "oauth_apps" in disabled_features %}
 {% else %}
     <div id="developer" class="card mt-5">
-        <h5 class="card-header">{% blocktrans %}Developer{% endblocktrans %}</h5>
+        <h2 class="h5 card-header">{% blocktrans %}Developer{% endblocktrans %}</h2>
         <div class="card-body">
             {% if froide.api_activated %}
                 {% recentauthrequired "developer" %}
                 <a href="{% url 'oauth2_provider:list' %}">{% trans "Your OAuth Applications" %}</a>
             {% endrecentauthrequired %}
-        {% endif %}
-    </div>
+{% endif %}
+</div>
 </div>
 {% endif %}
 {% endblock settings_body %}

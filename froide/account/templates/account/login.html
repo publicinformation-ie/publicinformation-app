@@ -7,7 +7,7 @@
     <div class="row justify-content-center">
         <div class="col-lg-8 col-md-8">
             <div class="card mb-3">
-                <h5 class="card-header">{% blocktrans %}Log in{% endblocktrans %}</h5>
+                <h1 class="h5 card-header">{% blocktrans %}Log in{% endblocktrans %}</h1>
                 <div class="card-body">
                     <p class="visible-sm visible-xs">
                         <a href="{% url 'account-signup' %}">
@@ -23,13 +23,14 @@
                         {% if next %}<input type="hidden" name="next" value="{{ next }}" />{% endif %}
                         {% render_form form %}
                         <div class="clearfix">
-                            <button type="submit" class="btn btn-primary btn-lg float-end">{% blocktrans %}Log In{% endblocktrans %}</button>
+                            <button type="submit"
+                                    class="btn btn-primary btn-lg float-end">{% blocktrans %}Log In{% endblocktrans %}</button>
                         </div>
                     </form>
                 </div>
             </div>
             <div class="card mb-3">
-                <h5 class="card-header">{% blocktrans %}In case you forgot your password...{% endblocktrans %}</h5>
+                <h2 class="h5 card-header">{% blocktrans %}In case you forgot your password...{% endblocktrans %}</h2>
                 <div class="card-body">
                     <p>{% blocktrans %}... we can send you a reset link to your email address.{% endblocktrans %}</p>
                     <form class="form-horizontal"
@@ -39,7 +40,8 @@
                         {% if next %}<input type="hidden" name="next" value="{{ next }}" />{% endif %}
                         {% render_form reset_form %}
                         <div class="clearfix">
-                            <button type="submit" class="btn btn-secondary float-end">{% blocktrans %}Send reset link{% endblocktrans %}</button>
+                            <button type="submit"
+                                    class="btn btn-secondary float-end">{% blocktrans %}Send reset link{% endblocktrans %}</button>
                         </div>
                     </form>
                 </div>

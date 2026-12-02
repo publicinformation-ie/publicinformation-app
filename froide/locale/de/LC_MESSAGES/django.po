@@ -16,15 +16,14 @@ msgstr ""
 "Project-Id-Version: froide\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-04-09 09:51+0200\n"
-"PO-Revision-Date: 2026-04-27 16:45+0200\n"
+"PO-Revision-Date: 2026-08-10 17:46+0100\n"
 "Last-Translator: krmax44 <github@krmax44.de>\n"
-"Language-Team: German <https://weblate.frag-den-staat.de/projects/froide/froide/de/>\n"
-"Language: de\n"
+"PO-Revision-Date: 2026-11-23 12:29+0100\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
-"X-Generator: Poedit 3.9\n"
+"X-Generator: Poedit 3.10\n"
 
 #: froide/foirequest/templates/foirequest/emails/dummy_mail_end.txt
 msgid ""
@@ -109,6 +108,7 @@ msgstr[1] "%(num)s Anfragen"
 msgid "%(query)s document search"
 msgstr "%(query)s Dokumentensuche"
 
+#. Translators: meta description
 #: froide/templates/scaffold.html
 #, python-format
 msgid "%(site)s helps you to make freedom of information requests to public bodies"
@@ -404,8 +404,8 @@ msgstr "<a href=\"%(url)s\">Bitte prüfen Sie unsere Liste der Behörden</a>, ob
 
 #: froide/account/forms.py
 #, python-brace-format
-msgid "<a target=\"_blank\" href=\"{}\">You may use a pseudonym if you don't need to receive postal messages</a>."
-msgstr "<a target=\"_blank\" href=\"{}\">Sie können ein Pseudonym verwenden, wenn Sie keine Post erhalten müssen</a>."
+msgid "<a target=\"_blank\" href=\"{url}\">You may use a pseudonym if you don't need to receive postal messages</a>."
+msgstr "<a target=\"_blank\" href=\"{url}\">Sie können ein Pseudonym verwenden, wenn Sie keine Post erhalten müssen</a>."
 
 #: froide/foirequest/templates/foirequest/header/header.html
 #, python-format
@@ -430,14 +430,19 @@ msgstr "<int:pk>/set_title"
 msgid "<p>Before you write your own request, you can search our archives. Maybe the information you are looking for has already been published.</p>"
 msgstr "<p>Suchen Sie in unserem Archiv nach ähnlichen Anfragen, bevor Sie eine eigene Anfrage stellen. Vielleicht sind die gewünschten Informationen bereits veröffentlicht.</p>"
 
+#: froide/account/templates/account/emails/confirmation_mail.html
+#, python-format
+msgid "<p>Hello %(name)s,</p> <p> This is an email from %(site_name)s to confirm your email address. <br /> Please visit the link below: </p> <p><a href=\"%(action_url)s\">Click here to confirm your email address</a></p>"
+msgstr "<p>Hallo %(name)s,</p> <p>dies ist eine E-Mail von %(site_name)s, um Ihre E-Mail-Adresse zu bestätigen. <br/> Bitte besuchen Sie folgenden Link: </p> <p><a href=\"%(action_url)s\">Bitte klicken Sie hier um Ihre E-Mail-Adresse zu bestätigen</a></p>"
+
 #: froide/foirequest/templates/foirequest/request.html
 msgid "<p>Your name will be sent to public bodies. If you want to remain anonymous to the public, you can choose to not display your name on the website. Your name will then be redacted.</p>"
-msgstr "<p>Ihr Name wird als Teil Ihrer Anfrage an die Behörde gesendet. Falls Sie wünschen, dass Ihr Name nicht auf der Website veröffentlicht wrid, können Sie – nach außen hin – anonym bleiben. Ihr Name wrid dann automatisch geschwärzt.</p>"
+msgstr "<p>Ihr Name wird als Teil Ihrer Anfrage an die Behörde gesendet. Falls Sie wünschen, dass Ihr Name nicht auf der Website veröffentlicht wird, können Sie – nach außen hin – anonym bleiben. Ihr Name wird dann automatisch geschwärzt.</p>"
 
 #: froide/foirequest/templates/foirequest/request.html
 #, python-format
-msgid "<p>Your request is accesible for everybody on %(SITE_NAME)s. With your request, you contribute to a public archive of official information. You are part of a growing community that strives for transparency in politics and adminstration.</p><p>You can opt into publishing your request later, e.g. after the disclosure of your investigation or research.</p>"
-msgstr "<p>Ihre Anfrage ist für alle auf %(SITE_NAME)s sichtbar. Öffentliche Anfragen sind ein zentraler Bestandteil unserer Transparenz-Plattform: Sie tragen zu einem frei zugänglichen Archiv amtlicher Informationen bei und ermöglichen es anderen, von Ihren Fragen und den Antworten der Behörden zu profitieren. So schaffen wir gemeinsam mehr Transparenz in Politik und Verwaltung.</p><p>In begründeten Ausnahmenfällen können Sie Ihre Anfrage zunächst auch nicht veröffentlichen, zum Beispiel wenn Sie an einer investigativen Recherche arbeiten. Wir bitten Sie darum, Ihre Anfrage dann nachträglich zu veröffentlichen.</p>"
+msgid "<p>Your request is accessible for everybody on %(SITE_NAME)s. With your request, you contribute to a public archive of official information. You are part of a growing community that strives for transparency in politics and administration.</p><p>You can opt into publishing your request later, e.g. after the disclosure of your investigation or research.</p>"
+msgstr "<p>Ihre Anfrage ist für alle auf %(SITE_NAME)s sichtbar. Öffentliche Anfragen sind ein zentraler Bestandteil unserer Transparenz-Plattform: Sie tragen zu einem frei zugänglichen Archiv amtlicher Informationen bei und ermöglichen es anderen, von Ihren Fragen und den Antworten der Behörden zu profitieren. So schaffen wir gemeinsam mehr Transparenz in Politik und Verwaltung.</p><p>In begründeten Ausnahmefällen können Sie Ihre Anfrage zunächst auch nicht veröffentlichen, zum Beispiel wenn Sie an einer investigativen Recherche arbeiten. Wir bitten Sie darum, Ihre Anfrage dann nachträglich zu veröffentlichen.</p>"
 
 #: froide/publicbody/urls.py
 msgctxt "url part"
@@ -616,6 +621,7 @@ msgid "Account Privacy:"
 msgstr "Privatsphäreneinstellung:"
 
 #: froide/account/templates/account/settings.html
+#: froide/account/templates/account/settings_base.html
 msgid "Account Settings"
 msgstr "Nutzerkonto-Einstellungen"
 
@@ -916,10 +922,6 @@ msgstr "Sind diese Dokumente das Ergebnis Ihrer Anfrage und nicht bloß Korrespo
 msgid "Are we missing a public body?"
 msgstr "Fehlt uns eine Behörde?"
 
-#: froide/foirequest/views/attachment.py froide/foirequest/views/message.py
-msgid "Are you sure that no redaction is needed?"
-msgstr "Sind Sie sicher, dass keine Schwärzungen nötig sind?"
-
 #: froide/foirequest/views/message.py
 msgid "Are you sure you want to approve the selected attachments?"
 msgstr "Sind Sie sicher, dass Sie die ausgewählten Anhänge freigeben/öffentlich machen wollen?"
@@ -1014,6 +1016,10 @@ msgstr "Identitätsnachweis beifügen"
 #: froide/foirequest/models/attachment.py
 msgid "Attachment"
 msgstr "Anhang"
+
+#: froide/foirequest/templates/foirequest/attachment/show.html
+msgid "Attachment PDF"
+msgstr "Anhangs-PDF"
 
 #: froide/foirequest/views/attachment.py
 msgid "Attachment approved."
@@ -1188,6 +1194,10 @@ msgstr "Trat in Kraft am"
 #: froide/campaign/apps.py froide/foirequest/views/make_request.py
 msgid "Campaign"
 msgstr "Aktion"
+
+#: froide/campaign/templates/campaign/request_banner.html
+msgid "Campaign banner"
+msgstr "Kampagnenbanner"
 
 #: froide/foirequest/models/request.py
 msgid "Can mark as not FOI"
@@ -1365,8 +1375,8 @@ msgstr "Ändern ohne Übernehmen"
 
 #: froide/publicbody/forms.py
 #, python-brace-format
-msgid "Changes to public body “{}” have been applied"
-msgstr "Änderungen an Behörde „{}“ wurden vorgenommen"
+msgid "Changes to public body “{name}” have been applied"
+msgstr "Änderungen an Behörde „{name}“ wurden vorgenommen"
 
 #: froide/foirequest/templates/foirequest/foiproject_detail.html
 msgid "Check all requests"
@@ -1400,8 +1410,8 @@ msgstr "Auswahl prüfen"
 
 #: froide/foirequest/templates/foirequest/snippets/redaction_explanation.html
 #, python-format
-msgid "Check the %(icon_text)s&nbsp;<b>Hide text</b> view to see if the underlying text is also gone. If the document does not load correctly, cancel and inform a site moderator."
-msgstr "Prüfen Sie auch in der Ansicht %(icon_text)s&nbsp;<b>Nur Text</b>, dass das Dokument die Informationen nicht mehr enthält. Falls das Dokument nicht ordentlich lädt, brechen Sie ab und informieren Sie eine:n Moderator:in der Seite."
+msgid "Check the %(icon_text)s&nbsp;<b>Text only</b> view to see if the underlying text is also gone. If the document does not load correctly, cancel and inform a site moderator."
+msgstr "Vergewissern Sie sich auch in der Ansicht %(icon_text)s&nbsp;<b>Nur Text</b>, dass das Dokument die Informationen nicht mehr enthält. Falls das Dokument nicht ordentlich lädt, brechen Sie ab und informieren Sie eine:n Moderator:in der Seite."
 
 #: froide/foirequestfollower/configuration.py
 msgid "Check your emails and click the confirmation link in order to follow this request."
@@ -1573,9 +1583,11 @@ msgid "Client type"
 msgstr "Client-Typ"
 
 #: froide/foirequest/templates/foirequest/body/message/toolbar/resend.html
+#: froide/foirequest/templates/foirequest/snippets/description_redact.html
 #: froide/foirequest/templates/foirequest/snippets/message_edit.html
 #: froide/foirequest/templates/foirequest/snippets/message_redact.html
-#: froide/foirequest/views/attachment.py froide/foirequest/views/message.py
+#: froide/foirequest/templates/foirequest/snippets/withdrawal_popup.html
+#: froide/foirequest/views/make_request.py froide/foirequest/views/message.py
 #: froide/follow/templates/follow/_email_follow_form.html
 #: froide/problem/templates/problem/message_toolbar_item.html
 #: froide/searchalert/templates/searchalert/_alert_form.html
@@ -1597,7 +1609,7 @@ msgstr "Verknüpfte Anfragen schließen"
 msgid "Close requests"
 msgstr "Anfrage schließen"
 
-#: froide/foirequest/templates/foirequest/body/body.html
+#: froide/foirequest/templates/foirequest/body/correspondence.html
 msgid "Collapse all"
 msgstr "Alle einklappen"
 
@@ -1689,6 +1701,10 @@ msgstr "Konflikt."
 #: froide/upload/forms.py
 msgid "Connected to the Internet"
 msgstr "Verbunden mit dem Internet"
+
+#: froide/proof/forms.py
+msgid "Consent to store proof in your account"
+msgstr "Einwilligung, den Nachweis in Ihrem Konto zu speichern"
 
 #: froide/foirequest/templates/foirequest/header/header.html
 msgid "Consider sending a letter to a mediator"
@@ -1794,6 +1810,7 @@ msgstr "Untenstehenden URL kopieren"
 msgid "Correct"
 msgstr "Korrigieren"
 
+#: froide/foirequest/templates/foirequest/body/correspondence.html
 #: froide/foirequest/templates/foirequest/header/tabs.html
 msgid "Correspondence"
 msgstr "Korrespondenz"
@@ -1867,10 +1884,6 @@ msgstr "Erstellen einer Batch-Anfrage"
 #: froide/document/templates/document/upload.html
 msgid "Create documents"
 msgstr "Dokumente erstellen"
-
-#: froide/document/views.py
-msgid "Create documents now"
-msgstr "Dokumente jetzt erstellen"
 
 #: froide/foirequest/views/request_actions.py
 msgid "Create response now"
@@ -2605,6 +2618,14 @@ msgstr "Rauswerfen"
 msgid "Email"
 msgstr "E-Mail"
 
+#: froide/bounce/models.py
+msgid "Email Token"
+msgstr "E-Mail-Token"
+
+#: froide/bounce/models.py
+msgid "Email Tokens"
+msgstr "E-Mail-Tokens"
+
 #: froide/account/forms.py froide/organization/forms.py froide/team/forms.py
 msgid "Email address"
 msgstr "E-Mail-Adresse"
@@ -2744,11 +2765,11 @@ msgstr "Beispiele:"
 msgid "Execute"
 msgstr "Ausführen"
 
-#: froide/foirequest/templates/foirequest/body/body.html
+#: froide/foirequest/templates/foirequest/body/correspondence.html
 msgid "Expand all"
 msgstr "Alle ausklappen"
 
-#: froide/foirequest/templates/foirequest/body/body.html
+#: froide/foirequest/templates/foirequest/body/correspondence.html
 msgid "Expand/collapse all"
 msgstr "Alle ausklappen"
 
@@ -2762,8 +2783,8 @@ msgstr "Läuft ab am"
 
 #: froide/account/admin.py
 #, python-brace-format
-msgid "Export of user '{}' started."
-msgstr "Export von Nutzer:in '{}' gestartet."
+msgid "Export of user '{user}' started."
+msgstr "Export von Nutzer:in '{user}' gestartet."
 
 #: froide/foirequest/admin.py
 msgid "Export public body tag stats to CSV"
@@ -2966,7 +2987,7 @@ msgstr "Schlagwort einer Informationsfreiheitsanfrage"
 
 #: froide/foirequest/models/request.py
 msgid "FoI Request Tags"
-msgstr "Schlagworte einer Informationsfreiheitsanfrage"
+msgstr "Schlagwörter einer Informationsfreiheitsanfrage"
 
 #: froide/foirequest/templates/foirequest/list.html
 msgid "FoI Requests"
@@ -3186,7 +3207,7 @@ msgstr "Deutsch"
 
 #: froide/follow/templates/follow/_follow_form.html
 msgid "Get notified by email of changes."
-msgstr "Erhalten Sie Neuigkeiten per Email."
+msgstr "Erhalten Sie Neuigkeiten per E-Mail."
 
 #: froide/publicbody/templates/publicbody/jurisdiction.html
 msgid "Get to know your right!"
@@ -3224,7 +3245,7 @@ msgstr "Zurück"
 #: froide/foirequest/templates/foirequest/snippets/redaction_explanation.html
 #, python-format
 msgid "Go to each page of the PDF and locate the parts that need to be blacked out. While the %(icon_paint)s&nbsp;<b>paint tool</b> is active, draw rectangles with your finger, or by clicking and dragging your mouse. Use the %(icon_plus)s %(icon_minus)s buttons to zoom in and out. Switch to the %(icon_move)s&nbsp;<b>move tool</b> to pan the document. In many browsers, you can use the Alt key to toggle between paint and move tools."
-msgstr "Gehen Sie zu jeder Seite des Dokuments und suchen Sie nach Informationen, die geschwärzt werden müssen. Während das %(icon_paint)s&nbsp;<b>Pinsel-Werkzeug</b> aktiv ist, zeichnen sie mit ihrem Finger Rechtecke, oder, indem sie mit der Maus klicken und ziehen. Mit den Buttons %(icon_plus)s %(icon_minus)s können Sie rein- und raus-zoomen. Wechseln Sie zum %(icon_move)s&nbsp;<b>Bewegen-Werkzeug</b> um sich im Dokument zu bewegen. In vielen Browsern können Sie mit der Alt-Taste zwischen dem Pinsel- und dem Bewegen-Werkzeug hin-und-her-schalten."
+msgstr "Gehen Sie zu jeder Seite des Dokuments und suchen Sie nach Informationen, die geschwärzt werden müssen. Solange das %(icon_paint)s&nbsp;<b>Pinsel-Werkzeug</b> aktiv ist, zeichnen Sie Rechtecke mit Ihrem Finger oder durch Klicken und Ziehen mit der Maus. Mit den Buttons %(icon_plus)s %(icon_minus)s können Sie rein- und rauszoomen. Wechseln Sie zum %(icon_move)s&nbsp;<b>Bewegen-Werkzeug</b>, um sich im Dokument zu bewegen. In vielen Browsern können Sie mit der Alt-Taste zwischen dem Pinsel- und dem Bewegen-Werkzeug hin- und herschalten."
 
 #: froide/foirequest/views/make_request.py
 msgid "Go to next step"
@@ -3501,7 +3522,7 @@ msgid ""
 msgstr ""
 "Hallo %(name)s,\n"
 "\n"
-"Sie haben bei Ihrer Registierung angegeben, journalistisch tätig zu sein und %(site_name)s für Ihre Recherchen nutzen zu wollen.\n"
+"Sie haben bei Ihrer Registrierung angegeben, journalistisch tätig zu sein und %(site_name)s für Ihre Recherchen nutzen zu wollen.\n"
 "Gerne können wir für Ihnen Account spezielle Funktionen freischalten, etwa um Anfragen an mehrere Behörden gleichzeitig stellen.\n"
 "Bitte senden Sie uns dazu einen kurzen Nachweis Ihrer Tätigkeit, damit wir Ihnen Zugang gewähren können.\n"
 "\n"
@@ -3777,23 +3798,6 @@ msgstr ""
 "Beste Grüße\n"
 "%(site_name)s\n"
 
-#: froide/account/templates/account/emails/confirmation_mail.html
-#, python-format
-msgid ""
-"Hello %(name)s,</p>\n"
-"\n"
-"<p>This is an email from %(site_name)s to confirm your email address.<br />\n"
-"Please visit the link below:</p>\n"
-"<p><a href=\"%(action_url)s\">Click here to confirm your email address</a></p>\n"
-"\n"
-msgstr ""
-"Hallo %(name)s,</p>\n"
-"\n"
-"<p>dies ist eine E-Mail von %(site_name)s, um Ihre E-Mail-Adresse zu bestätigen.<br/>\n"
-"Bitte besuchen Sie folgenden Link:</p>\n"
-"<p><a href=\"%(action_url)s\">Bitte klicken Sie hier um Ihre E-Mail-Adresse zu bestätigen</a></p>\n"
-"\n"
-
 #: froide/follow/templates/follow/emails/batch_update_follower.txt
 #: froide/follow/templates/follow/emails/confirm_follow.txt
 #: froide/follow/templates/follow/emails/update_follower.txt
@@ -3966,10 +3970,6 @@ msgstr "Mehrfachanfragen ausblenden"
 msgid "Hide my name from public view"
 msgstr "Zeige meinen Namen nicht öffentlich an"
 
-#: froide/foirequest/views/attachment.py froide/foirequest/views/message.py
-msgid "Hide text"
-msgstr "Text ausblenden"
-
 #: froide/publicbody/admin.py
 msgid "Hierachy"
 msgstr "Hierarchie"
@@ -3984,9 +3984,7 @@ msgstr "Start"
 
 #: froide/account/templates/account/includes/breadcrumbs.html
 #: froide/foirequest/templates/foirequest/header/breadcrumb.html
-#: froide/organization/templates/organization/organization_list.html
-#: froide/organization/templates/organization/organization_list_own.html
-#: froide/organization/templates/organization/organization_update_form.html
+#: froide/organization/templates/organization/includes/breadcrumbs.html
 #: froide/publicbody/templates/publicbody/base.html
 #: froide/searchalert/templates/searchalert/base.html
 #: froide/templates/snippets/breadcrumbs.html
@@ -4399,6 +4397,10 @@ msgstr "Los geht's!"
 msgid "Letter"
 msgstr "Brief"
 
+#: froide/letter/templates/letter/default.html
+msgid "Letter preview"
+msgstr "Briefvorschau"
+
 #: froide/foirequest/forms/message.py
 msgid "Letter text summary"
 msgstr "Briefzusammenfassung"
@@ -4426,7 +4428,7 @@ msgstr "Lade PDF..."
 
 #: froide/foirequest/templates/foirequest/attachment/manage.html
 #: froide/foirequest/templates/foirequest/redact.html
-#: froide/foirequest/views/message.py
+#: froide/foirequest/views/make_request.py froide/foirequest/views/message.py
 #: froide/helper/templates/helper/auto_submit.html
 #: froide/publicbody/templates/publicbody/admin/match_georegions.html
 #: froide/upload/forms.py
@@ -4542,6 +4544,11 @@ msgstr "Nicht unwichtig"
 msgid "Make request"
 msgstr "Anfrage stellen"
 
+#: froide/foirequest/views/make_request.py
+#, python-brace-format
+msgid "Make request to {name}"
+msgstr "Anfrage an {name} stellen"
+
 #: froide/settings.py
 msgid "Make requests on your behalf"
 msgstr "Kann Anfragen in Ihrem Namen stellen"
@@ -4617,7 +4624,7 @@ msgstr "Als moderiert markieren"
 
 #: froide/foirequest/templates/foirequest/admin/mark_same_as.html
 msgid "Mark multiple requests identical"
-msgstr "Mehrer Anfragen als identische markieren"
+msgstr "Mehrere Anfragen als identisch markieren"
 
 #: froide/problem/views.py
 msgid "Mark resolved"
@@ -4721,8 +4728,8 @@ msgstr "Nachrichtenentwürfe"
 
 #: froide/foirequest/forms/request.py
 #, python-brace-format
-msgid "Message exceeds {} character limit."
-msgstr "Nachrichtentext überschreitet die Begrenzung von {} Zeichen."
+msgid "Message exceeds {limit} character limit."
+msgstr "Nachrichtentext überschreitet die Begrenzung von {limit} Zeichen."
 
 #: froide/foirequest/models/message.py
 #, python-format
@@ -4964,8 +4971,8 @@ msgstr "Neues Dokument mit {count} Seiten"
 
 #: froide/guide/utils.py
 #, python-brace-format
-msgid "New guidance for your request [#{}]"
-msgstr "Neuer Hinweis zu Ihrer Anfrage [#{}]"
+msgid "New guidance for your request [#{request}]"
+msgstr "Neuer Hinweis zu Ihrer Anfrage [#{request}]"
 
 #: froide/guide/utils.py
 msgid "New guidance for your requests"
@@ -5243,17 +5250,17 @@ msgid_plural "%(count)s requests to this public body"
 msgstr[0] "Eine Anfrage an diese Behörde"
 msgstr[1] "%(count)s Anfragen an diese Behörde"
 
+#: froide/foirequest/views/make_request.py
+msgctxt "js"
+msgid "One result"
+msgstr "Ein Ergebnis"
+
 #: froide/helper/templates/helper/search/search_base.html
 #, python-format
 msgid "One result"
 msgid_plural "%(num)s results"
 msgstr[0] "Ein Ergebnis"
 msgstr[1] "%(num)s Ergebnisse"
-
-#: froide/foirequest/views/make_request.py
-msgctxt "js"
-msgid "One result"
-msgstr "Ein Ergebnis"
 
 #: froide/foirequest/api_views/attachment.py
 msgid "Only PDF attachments can be converted to a document."
@@ -5271,9 +5278,7 @@ msgstr "Nur die geschwärzte Version eines Anhangs kann zu einem Dokument verarb
 msgid "Only visible if logged in"
 msgstr "Nur eingeloggt sichtbar"
 
-#: froide/foirequest/templates/foirequest/body/message/meta_container.html
-#: froide/foirequest/templates/foirequest/body/message/sender.html
-#: froide/foirequest/templatetags/foirequest_tags.py
+#: froide/templates/snippets/redacted_dummy.html
 msgid "Only visible to you"
 msgstr "Nur für Sie sichtbar"
 
@@ -5352,9 +5357,9 @@ msgstr "Organisation „%(name)s“"
 msgid "Organization “%(name)s” has invited you"
 msgstr "Organisation „%(name)s“ hat Sie eingeladen"
 
+#: froide/organization/templates/organization/includes/breadcrumbs.html
 #: froide/organization/templates/organization/organization_list.html
 #: froide/organization/templates/organization/organization_list_own.html
-#: froide/organization/templates/organization/organization_update_form.html
 #: froide/organization/views.py
 msgid "Organizations"
 msgstr "Organisationen"
@@ -5717,8 +5722,8 @@ msgstr "Bitte entfernen Sie handschriftlich erstellte Unterschriften."
 
 #: froide/foirequest/validators.py froide/foirequest/views/make_request.py
 #, python-brace-format
-msgid "Please replace all placeholder values marked by “{}”."
-msgstr "Bitte ersetzen Sie alle Platzhalter-Werte, die mit „{}“ markiert sind."
+msgid "Please replace all placeholder values marked by “{marker}”."
+msgstr "Bitte ersetzen Sie alle Platzhalter-Werte, die mit „{marker}“ markiert sind."
 
 #: froide/foirequest/views/request_actions.py
 #, python-format
@@ -5866,6 +5871,13 @@ msgid "Problem"
 msgstr "Problem"
 
 #: froide/problem/templates/problem/message_toolbar_item.html
+msgctxt "problem report count"
+msgid "Problem"
+msgid_plural "Problems"
+msgstr[0] "Problem"
+msgstr[1] "Probleme"
+
+#: froide/problem/templates/problem/message_toolbar_item.html
 msgid "Problem reports"
 msgstr "Problemberichte"
 
@@ -5878,7 +5890,6 @@ msgid "Problem?"
 msgstr "Problem?"
 
 #: froide/problem/apps.py
-#: froide/problem/templates/problem/message_toolbar_item.html
 msgid "Problems"
 msgstr "Probleme"
 
@@ -6294,6 +6305,10 @@ msgstr "„%(name)s“ schwärzen"
 msgid "Redact / unredact message"
 msgstr "Nachricht schwärzen / entschwärzen"
 
+#: froide/foirequest/templates/foirequest/snippets/description_redact.html
+msgid "Redact / unredact request text"
+msgstr "Anfragetext schwärzen / entschwärzen"
+
 #: froide/foirequest/templates/foirequest/snippets/message_redact.html
 msgid "Redact message text"
 msgstr "Nachrichtentext schwärzen"
@@ -6380,13 +6395,17 @@ msgstr "Gelber Brief: Welches Zustelldatum wurde auf dem Briefumschlag eingetrag
 msgid "Reindex collection"
 msgstr "Sammlung neu indizieren"
 
+#: froide/georegion/models.py
+msgid "Related Regions"
+msgstr "Verwandte Regionen"
+
 #: froide/georegion/admin.py
 msgid "Relative to"
 msgstr "Relativ zu"
 
 #: froide/foirequest/views/make_request.py
 msgid "Relevant resources"
-msgstr "Relevante Resourcen"
+msgstr "Relevante Ressourcen"
 
 #: froide/accesstoken/templates/accesstoken/token_widget.html
 #: froide/foirequest/views/make_request.py
@@ -6518,8 +6537,12 @@ msgstr "Anfrageentwürfe"
 
 #: froide/foirequest/moderation.py
 #, python-brace-format
-msgid "Request got tag “{}”."
-msgstr "Anfrage hat nun Tag „{}“"
+msgid "Request got tag “{tag}”."
+msgstr "Anfrage hat nun Tag „{tag}“"
+
+#: froide/foirequest/templates/foirequest/header/info-box.html
+msgid "Request information"
+msgstr "Anfrageinformationen"
 
 #: froide/foirequest/moderation.py
 msgid "Request marked as not an FOI request."
@@ -6836,7 +6859,7 @@ msgstr "Gescanntes Dokument"
 msgid "Scanned Letter"
 msgstr "Gescannter Brief"
 
-#: froide/foirequest/templates/foirequest/body/body.html
+#: froide/foirequest/templates/foirequest/body/correspondence.html
 #: froide/foirequest/templates/foirequest/body/timeline.html
 msgid "Scroll to end"
 msgstr "Zum Ende"
@@ -7048,7 +7071,7 @@ msgstr "Sende E-Mail an Nutzer:innen"
 msgid "Send mail to users..."
 msgstr "Sende E-Mail an Nutzer:innen..."
 
-#: froide/foirequest/templates/foirequest/body/body.html
+#: froide/foirequest/templates/foirequest/body/correspondence.html
 #: froide/foirequest/templates/foirequest/snippets/withdrawal_popup.html
 msgid "Send message"
 msgstr "Nachricht versenden"
@@ -7177,6 +7200,7 @@ msgstr "Diese Tags auf den gewählten Objekten setzen:"
 
 #: froide/account/apps.py froide/account/templates/account/settings_base.html
 #: froide/account/templates/oauth2_provider/base.html
+#: froide/foirequest/templates/foirequest/body/settings.html
 #: froide/foirequest/templates/foirequest/header/tabs.html
 #: froide/templates/mfa/base.html
 msgid "Settings"
@@ -7248,6 +7272,10 @@ msgstr "Teilen Sie Ihre Anfrage"
 #: froide/foirequest/templates/foirequest/sent.html
 msgid "Share your request with others!"
 msgstr "Teilen Sie Ihre Anfrage mit anderen!"
+
+#: froide/templates/snippets/share_buttons.html
+msgid "Share!"
+msgstr "Teilen!"
 
 #: froide/templates/snippets/share_buttons.html
 msgid "Share…"
@@ -7347,7 +7375,7 @@ msgstr "Überspringen"
 msgid "Skip this part next time and start at “Choose public body” (optional)"
 msgstr "Diesen Teil beim nächsten Mal überspringen und direkt mit „Behörde wählen“ beginnen (optional)"
 
-#: froide/templates/header.html
+#: froide/templates/base.html
 msgid "Skip to main content"
 msgstr "Zum Hauptinhalt springen"
 
@@ -7405,7 +7433,7 @@ msgstr "Seiten hier auftrennen"
 msgid "Start export of user data"
 msgstr "Export von Nutzer:innendaten starten"
 
-#: froide/foirequest/templates/foirequest/body/body.html
+#: froide/foirequest/templates/foirequest/body/correspondence.html
 msgid "Start mediation"
 msgstr "Vermittlung starten"
 
@@ -7447,7 +7475,7 @@ msgstr "Bleiben Sie auf dem Laufenden zu den Themen, die Sie interessieren. Sie 
 msgid "Step"
 msgstr "Schritt"
 
-#: froide/foirequest/templates/foirequest/body/body.html
+#: froide/foirequest/templates/foirequest/body/correspondence.html
 msgid "Sticky"
 msgstr "Anheften"
 
@@ -7578,7 +7606,7 @@ msgstr "Mit Schlagwörtern können Sie Ihre Anfragen organisieren und diese auch
 
 #: froide/foirequest/views/request_actions.py
 msgid "Tags have been set for this request."
-msgstr "Die Schlagworte dieser Anfrage wurden gespeichert."
+msgstr "Die Schlagwörter dieser Anfrage wurden gespeichert."
 
 #: froide/foirequest/views/message.py
 msgid "Take / Choose picture"
@@ -7619,14 +7647,14 @@ msgstr "Teams"
 msgid "Terms of Use"
 msgstr "Nutzungsbedingungen"
 
-#: froide/foisite/models.py froide/frontpage/models.py
-msgid "Text"
-msgstr "Text"
-
 #: froide/foirequest/views/make_request.py froide/foirequest/views/message.py
 msgctxt "Search input"
 msgid "Text"
 msgstr "Freitext"
+
+#: froide/foisite/models.py froide/frontpage/models.py
+msgid "Text"
+msgstr "Text"
 
 #: froide/foirequest/views/attachment.py froide/foirequest/views/message.py
 msgid "Text only"
@@ -7692,7 +7720,7 @@ msgstr "Die Dokumente in Ihrer Anfrage „%(title)s“ können nicht veröffentl
 
 #: froide/foirequest/views/message.py
 msgid "The documents will not be published immediately."
-msgstr "Dieser Anhang kann nicht veröffentlicht werden."
+msgstr "Die Dokumente werden nicht sofort veröffentlicht."
 
 #: froide/foirequest/views/draft.py
 msgid "The draft has been deleted."
@@ -7929,7 +7957,7 @@ msgstr "Diese Dokumente werden der Anfrage hinzugefügt:"
 
 #: froide/document/forms.py
 msgid "These tags will be applied to all documents."
-msgstr "Diese Schlagworte werden den Dokumenten gegeben."
+msgstr "Diese Schlagwörter werden den Dokumenten gegeben."
 
 #: froide/foirequest/views/attachment.py froide/foirequest/views/message.py
 msgid "This PDF requires a password to open. Please provide the password here:"
@@ -8230,6 +8258,10 @@ msgstr "Anfragen des:der Nutzer:in"
 msgid "This word needs to stay redacted."
 msgstr "Dieses Wort muss geschwärzt bleiben."
 
+#: froide/foirequest/templates/foirequest/body/timeline.html
+msgid "Timeline of this request"
+msgstr "Verlauf dieser Anfrage"
+
 #: froide/foirequest/models/event.py froide/foirequest/models/message.py
 #: froide/frontpage/models.py
 msgid "Timestamp"
@@ -8299,6 +8331,10 @@ msgstr "An: {name}"
 msgid "Toggle collapse"
 msgstr "Ein-/Ausklappen"
 
+#: froide/foirequest/templates/foirequest/body/message/message.html
+msgid "Toggle message"
+msgstr "Nachricht ein-/ausklappen"
+
 #: froide/helper/spam.py
 msgid "Too many actions."
 msgstr "Zu viele Aktionen."
@@ -8350,7 +8386,7 @@ msgstr "Art der Verwaltungseinheit"
 
 #: froide/account/forms.py
 msgid "Type the phrase above exactly as displayed."
-msgstr "Geben Sie das obrige Wort genau so ein wie angezeigt."
+msgstr "Geben Sie das obige Wort genau so ein wie angezeigt."
 
 #: froide/searchalert/forms.py
 #: froide/searchalert/templates/searchalert/list.html
@@ -8399,8 +8435,8 @@ msgstr "URL: %(url)s"
 
 #: froide/upload/api_views.py
 #, python-brace-format
-msgid "Unable to terminate upload while in state \"{}\"."
-msgstr "Upload konnte nicht abgebrochen werden während Zustand \"{}\"."
+msgid "Unable to terminate upload while in state \"{state}\"."
+msgstr "Upload konnte nicht abgebrochen werden während Zustand \"{state}\"."
 
 #: froide/foirequest/templates/foirequest/body/message/attachments/attachments.html
 msgid "Unapproved attachments:"
@@ -8492,6 +8528,7 @@ msgid "Unredact footer"
 msgstr "Ende der Nachricht entschwärzen"
 
 #: froide/foirequest/templates/foirequest/foiproject_detail.html
+#: froide/problem/templates/problem/message_toolbar_item.html
 msgid "Unresolved problem reports"
 msgstr "Ungelöste Problemberichte"
 
@@ -8583,7 +8620,7 @@ msgstr "+%{smart_count} Datei hochladen"
 msgid "Upload +%{smart_count} files"
 msgstr "+%{smart_count} Dateien hochladen"
 
-#: froide/foirequest/templates/foirequest/body/body.html
+#: froide/foirequest/templates/foirequest/body/correspondence.html
 msgid "Upload Mail"
 msgstr "Post hochladen"
 
@@ -8733,8 +8770,8 @@ msgstr "Nutzer:in hat Anfragenbeschränkung überschritten"
 
 #: froide/foirequest/moderation.py
 #, python-brace-format
-msgid "User got tag “{}”."
-msgstr "User hat nun Tag „{}“."
+msgid "User got tag “{tag}”."
+msgstr "User hat nun Tag „{tag}“."
 
 #: froide/account/admin.py
 msgid "User made private."
@@ -9030,7 +9067,7 @@ msgstr "Welche Behörden?"
 
 #: froide/foirequest/views/message.py
 msgid "Which documents do you want to redact?"
-msgstr "Welche dieser Dokumente möchen Sie schwärzen?"
+msgstr "Welche dieser Dokumente möchten Sie schwärzen?"
 
 #: froide/foirequest/templates/foirequest/snippets/request_publicbody_helptext.html
 msgid "Which public body do you want to request information at? Here you can search and filter all available public bodies."
@@ -9076,7 +9113,7 @@ msgstr "Schreiben Sie einen öffentlichen Kommentar"
 msgid "Write a reminder to the public body!"
 msgstr "Schreiben Sie eine Erinnerung an die Behörde!"
 
-#: froide/foirequest/templates/foirequest/body/body.html
+#: froide/foirequest/templates/foirequest/body/correspondence.html
 #: froide/foirequest/views/make_request.py
 msgid "Write message"
 msgstr "Nachricht schreiben"
@@ -9272,8 +9309,8 @@ msgstr "Sie haben die Begrenzung von %(count)s Nachrichten in %(time)s überschr
 
 #: froide/foirequest/models/request.py
 #, python-format
-msgid "You exceeded your request limit of %(count)s requests in %(time)s. <a href=\"%(url)s\">Learn more</a>"
-msgstr "Sie haben die Begrenzung von %(count)s Anfragen in %(time)s überschritten. Dies ist eine automatische Vorsichtsmaßnahme. <a href=\"%(url)s\">Mehr erfahren</a>"
+msgid "You exceeded your request limit of %(count)s requests in %(time)s. <a href=\"%(url)s\" class=\"alert-link\">Learn more</a>"
+msgstr "Sie haben die Begrenzung von %(count)s Anfragen in %(time)s überschritten. Dies ist eine automatische Vorsichtsmaßnahme. <a href=\"%(url)s\" class=\"alert-link\">Mehr erfahren</a>"
 
 #: froide/helper/spam.py
 msgid "You filled this form out too quickly."
@@ -9372,6 +9409,11 @@ msgstr "Sie haben diese Behörde vorgeschlagen, aber sie wurde noch nicht freige
 msgid "You have provided a proof of your identity"
 msgstr "Sie haben einen Identitätsnachweis angefügt"
 
+#: froide/helper/templates/helper/admin/apply_action.html
+#, python-format
+msgid "You have selected %(count)s objects, here is a preview of the first %(preview_count)s:"
+msgstr "Sie haben %(count)s Objekte ausgewählt, hier ist eine Vorschau der ersten %(preview_count)s:"
+
 #: froide/templates/mfa/mfakey_list.html
 msgid "You have the following authenticator apps:"
 msgstr "Sie haben die folgenden Authentifizierungs-Apps:"
@@ -9468,7 +9510,7 @@ msgstr "Sie müssen eine Behörde angeben!"
 #: froide/account/views.py
 #, python-format
 msgid "You probably do not have cookies enabled, but you need cookies to use this site! Cookies are only ever sent securely. The technical reason is: %(reason)s"
-msgstr "Sie haben vermutlich Ihre Browser-Cookies deaktivert, allerdings brauchen Sie Cookies für diese Seite! Cookies werden auf dieser Seite nur über eine sichere Verbindung gesendet. Der technische Grund für diesen Fehler ist: %(reason)s"
+msgstr "Sie haben vermutlich Ihre Browser-Cookies deaktiviert, allerdings brauchen Sie Cookies für diese Seite! Cookies werden auf dieser Seite nur über eine sichere Verbindung gesendet. Der technische Grund für diesen Fehler ist: %(reason)s"
 
 #: froide/account/forms.py
 msgid "You provided the wrong password!"
@@ -9490,10 +9532,6 @@ msgstr "Sie haben vor kurzem eine Antwort auf Ihre Anfrage „%(title)s“ erhal
 #: froide/guide/templates/guide/emails/new_guidance.txt
 msgid "You recently received replies to some of your requests."
 msgstr "Sie haben vor kurzem Antworten auf einige Ihrer Anfragen bei FragDenStaat.de erhalten."
-
-#: froide/foirequest/views/attachment.py froide/foirequest/views/message.py
-msgid "You redacted parts of the document, but clicked that no redaction is needed. Are you sure that no redaction is needed?"
-msgstr "Sie haben Teile des Dokumentes geschwärzt, aber ausgewählt, dass keine Schwärzungen nötig sind. Sind Sie sich sicher?"
 
 #: froide/foirequest/templates/foirequest/header/header.html
 msgid "You request has been refused."
@@ -9590,6 +9628,10 @@ msgstr "Ihre Funktion"
 #: froide/team/templates/team/team_list.html
 msgid "Your Teams"
 msgstr "Ihre Teams"
+
+#: froide/account/templates/account/show.html
+msgid "Your account"
+msgstr "Ihr Konto"
 
 #: froide/foirequest/views/make_request.py
 msgid "Your account cannot send requests."
@@ -9734,8 +9776,8 @@ msgstr "Ihr Name:"
 
 #: froide/account/views.py
 #, python-brace-format
-msgid "Your next export will be possible at {date}. <a href=\"{url}\">You can download your current export here</a>."
-msgstr "Ihr nächster Datenexport ist möglich am {date}. <a href=\"{url}\">Sie können Ihren Export hier herunterladen</a>."
+msgid "Your next export will be possible at {date}. <a href=\"{url}\" class=\"alert-link\">You can download your current export here</a>."
+msgstr "Ihr nächster Datenexport ist möglich am {date}. <a href=\"{url}\" class=\"alert-link\">Sie können Ihren Export hier herunterladen</a>."
 
 #: froide/account/views.py
 msgid "Your password has been changed."
@@ -10116,12 +10158,12 @@ msgstr "werden zu diesem Projekt hinzugefügt:"
 msgid "as topic"
 msgstr "als Thema"
 
-#: froide/foirequest/models/project.py
+#: froide/foirequest/filters.py
+msgctxt "slug"
 msgid "asleep"
 msgstr "eingeschlafen"
 
-#: froide/foirequest/filters.py
-msgctxt "slug"
+#: froide/foirequest/models/project.py
 msgid "asleep"
 msgstr "eingeschlafen"
 
@@ -10141,7 +10183,7 @@ msgstr "Anhänge wurden hochgeladen"
 
 #: froide/account/templates/account/settings.html
 msgid "authenticator app"
-msgstr "Autentifizierungs-App"
+msgstr "Authentifizierungs-App"
 
 #: froide/foirequest/templates/foirequest/foiproject_detail.html
 #: froide/problem/templates/problem/message_toolbar_item.html
@@ -10237,7 +10279,7 @@ msgstr "nach Status %(status)s"
 #: froide/document/feeds.py froide/foirequest/feeds.py
 #, python-format
 msgid "by tag %(tag)s"
-msgstr "nach Tag %(tag)s"
+msgstr "nach Schlagwort %(tag)s"
 
 #: froide/publicbody/templates/publicbody/jurisdiction.html
 #, python-format
@@ -10298,10 +10340,6 @@ msgstr "Suche zurücksetzen"
 #: froide/foirequest/views/make_request.py
 msgid "clear selection"
 msgstr "Auswahl verwerfen"
-
-#: froide/foirequest/views/make_request.py
-msgid "close"
-msgstr "Schließen"
 
 #: froide/foirequest/admin.py
 #, python-format
@@ -10420,6 +10458,10 @@ msgstr "E-Mail"
 msgid "email address"
 msgstr "E-Mail-Adresse"
 
+#: froide/templates/snippets/redacted_dummy.html
+msgid "end of hidden text"
+msgstr "Ende des versteckten Textes"
+
 #: froide/publicbody/jurisdiction_urls.py froide/publicbody/urls.py
 msgctxt "url part"
 msgid "entities/"
@@ -10488,6 +10530,10 @@ msgstr "Follower:innen"
 #, python-format
 msgid "for %(juris)s"
 msgstr "für %(juris)s"
+
+#: froide/foirequest/models/message.py
+msgid "form"
+msgstr "Formular"
 
 #: froide/helper/templates/helper/forms/widgets/daterange.html
 msgid "from"
@@ -10882,14 +10928,14 @@ msgstr "organisation/<str:slug>/einladung/"
 msgid "organizations"
 msgstr "Organisationen"
 
-#: froide/foirequest/templates/foirequest/body/timeline.html
-msgid "overdue"
-msgstr "verspätet"
-
 #: froide/foirequest/filters.py
 msgctxt "slug"
 msgid "overdue"
 msgstr "verspaetet"
+
+#: froide/foirequest/templates/foirequest/body/timeline.html
+msgid "overdue"
+msgstr "verspätet"
 
 #: froide/publicbody/models/foilaw.py
 msgid "overdue reply"
@@ -10959,13 +11005,17 @@ msgstr "profil/"
 #: froide/foirequest/models/request.py
 #: froide/foirequest/views/account_requests.py
 msgid "project"
-msgstr "projekt"
+msgstr "Projekt"
 
 #. Translators: project URL
 #: froide/foirequest/urls/__init__.py
 msgctxt "url part"
 msgid "project/"
 msgstr "projekt/"
+
+#: froide/foirequest/views/account_requests.py
+msgid "projects"
+msgstr "Projekte"
 
 #: froide/publicbody/urls.py
 msgctxt "url part"
@@ -11042,10 +11092,14 @@ msgctxt "slug"
 msgid "refused"
 msgstr "abgelehnt"
 
-#: froide/foirequest/templates/foirequest/header/breadcrumb.html
 #: froide/foirequest/views/make_request.py
 msgid "request"
 msgstr "Anfrage"
+
+#: froide/foirequest/templates/foirequest/header/breadcrumb.html
+#, python-format
+msgid "request #%(id)s"
+msgstr "Anfrage #%(id)s"
 
 #: froide/foirequest/models/event.py
 msgid "request became overdue"
@@ -11207,6 +11261,10 @@ msgstr "Quellreferenz"
 msgid "staff status"
 msgstr "Mitarbeiter:innen-Status"
 
+#: froide/templates/snippets/redacted_dummy.html
+msgid "start"
+msgstr "Beginn"
+
 #: froide/foirequest/views/make_request.py froide/georegion/models.py
 msgid "state"
 msgstr "Bundesland"
@@ -11226,7 +11284,7 @@ msgctxt "slug"
 msgid "successful"
 msgstr "erfolgreich"
 
-#: froide/foirequest/views/account_requests.py
+#: froide/helper/admin_utils.py
 msgid "tag"
 msgstr "Schlagwort"
 
@@ -11262,9 +11320,9 @@ msgid "tagged users"
 msgstr "getaggte Nutzer:innen"
 
 #: froide/document/views.py froide/foirequest/models/message.py
-#: froide/helper/admin_utils.py
+#: froide/foirequest/views/account_requests.py
 msgid "tags"
-msgstr "Tags"
+msgstr "Schlagwörter"
 
 #: froide/team/models.py
 msgid "team"
@@ -11477,7 +11535,7 @@ msgstr "Besuch in Person"
 
 #: froide/searchalert/models.py
 msgid "weekly"
-msgstr "wöchtenlich"
+msgstr "wöchentlich"
 
 #: froide/foirequest/templates/foirequest/list.html
 #, python-format
@@ -11498,6 +11556,11 @@ msgstr "zurueckgezogen-wegen-kosten"
 msgid "zipcode"
 msgstr "Postleitzahl"
 
+#: froide/publicbody/admin.py
+#, python-brace-format
+msgid "{count} change proposals were accepted."
+msgstr "{count} Bearbeitungsvorschläge wurden angenommen."
+
 #: froide/foirequest/views/make_request.py
 #, python-brace-format
 msgid "{count} public bodies"
@@ -11512,6 +11575,11 @@ msgstr "{count} Behörden ausgewählt"
 #, python-brace-format
 msgid "{count} public bodies found"
 msgstr "{count} Behörden gefunden"
+
+#: froide/publicbody/admin.py
+#, python-brace-format
+msgid "{count} public bodies were confirmed."
+msgstr "{count} Behörden wurden bestätigt."
 
 #: froide/foirequest/views/make_request.py
 #, python-brace-format
@@ -11597,16 +11665,6 @@ msgstr "vor {time_str}"
 #, python-brace-format
 msgid "{title} (page {page})"
 msgstr "{title} (Seite {page})"
-
-#: froide/publicbody/admin.py
-#, python-brace-format
-msgid "{} change proposals were accepted."
-msgstr "{} Bearbeitungsvorschläge wurden angenommen."
-
-#: froide/publicbody/admin.py
-#, python-brace-format
-msgid "{} public bodies were confirmed."
-msgstr "{} Behörden wurden bestätigt."
 
 #: froide/organization/templates/organization/organization_update_form.html
 #: froide/team/templates/team/team_detail.html
@@ -12079,6 +12137,9 @@ msgstr "👋 Viel Erfolg!"
 #~ msgid "Are we missing a public body? <a href=\"%(url)s\">Please let us know!</a>"
 #~ msgstr "Fehlt eine Behörde? <a href=\"%(url)s\">Lassen Sie es uns wissen!</a>"
 
+#~ msgid "Are you sure that no redaction is needed?"
+#~ msgstr "Sind Sie sicher, dass keine Schwärzungen nötig sind?"
+
 #, fuzzy
 #~ msgid "Are you sure to delete the application"
 #~ msgstr "Sind Sie sicher, dass Sie dieses Team löschen wollen?"
@@ -12222,6 +12283,9 @@ msgstr "👋 Viel Erfolg!"
 
 #~ msgid "Create a new team."
 #~ msgstr "Lege ein neues Team an."
+
+#~ msgid "Create documents now"
+#~ msgstr "Dokumente jetzt erstellen"
 
 #, fuzzy
 #~ msgid "Data subject access request"
@@ -12538,6 +12602,9 @@ msgstr "👋 Viel Erfolg!"
 #~ msgid "Here you can:"
 #~ msgstr "Hier können Sie:"
 
+#~ msgid "Hide text"
+#~ msgstr "Text ausblenden"
+
 #~ msgid "Hinweis zu dieser Behörde"
 #~ msgstr "Hinweis zu dieser Behörde"
 
@@ -12659,9 +12726,6 @@ msgstr "👋 Viel Erfolg!"
 
 #~ msgid "Link to law text:"
 #~ msgstr "Link zum Gesetzestext:"
-
-#~ msgid "Load preview"
-#~ msgstr "Vorschau laden"
 
 #~ msgid "Login using that email address"
 #~ msgstr "Melden Sie sich mit dieser E-Mail-Adresse an"
@@ -13023,9 +13087,6 @@ msgstr "👋 Viel Erfolg!"
 #~ msgid "Related Public Bodies"
 #~ msgstr "Passende Behörden"
 
-#~ msgid "Related Websites"
-#~ msgstr "Verwandte Webseiten"
-
 #~ msgid "Reply to public body"
 #~ msgstr "Schreiben Sie an die Behörde"
 
@@ -13377,10 +13438,6 @@ msgstr "👋 Viel Erfolg!"
 #~ msgid "Today"
 #~ msgstr "Heute"
 
-#, fuzzy
-#~ msgid "Tokens"
-#~ msgstr "token"
-
 #~ msgid "Topic:"
 #~ msgstr "Topic:"
 
@@ -13597,6 +13654,9 @@ msgstr "👋 Viel Erfolg!"
 #~ msgid "You need to setup a default FOI Law object"
 #~ msgstr "Sie müssen mindestens ein Informationsgesetz-Objekt anlegen"
 
+#~ msgid "You redacted parts of the document, but clicked that no redaction is needed. Are you sure that no redaction is needed?"
+#~ msgstr "Sie haben Teile des Dokumentes geschwärzt, aber ausgewählt, dass keine Schwärzungen nötig sind. Sind Sie sich sicher?"
+
 #~ msgid "You should change your password now."
 #~ msgstr "Sie sollten Ihr Passwort jetzt ändern."
 
@@ -13786,6 +13846,9 @@ msgstr "👋 Viel Erfolg!"
 #, fuzzy
 #~ msgid "clocked"
 #~ msgstr "Blockiert"
+
+#~ msgid "close"
+#~ msgstr "Schließen"
 
 #~ msgctxt "URL part"
 #~ msgid "confirm-follow"
