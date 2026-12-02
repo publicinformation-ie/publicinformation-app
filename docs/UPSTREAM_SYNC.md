@@ -83,7 +83,36 @@ Monthly, plus ad hoc before starting significant feature work — it's
 cheaper to absorb upstream before building on top of it than to untangle
 the two afterwards.
 
-> **OPEN:** the only sync so far is `20f18bd9f` (2026-07-25). As of
-> 2026-11-16 the local `upstream/main` ref is 142 commits ahead of this
-> branch (re-fetch before relying on that number), so the monthly cadence
-> has lapsed and upstream security fixes since July have not been absorbed.
+## Sync log
+
+### 2026-12-02 (branch `sync/upstream-2026-12-02`, upstream `fc36819e2`)
+
+Merged 176 upstream commits (no rebase). 18 conflicts; rule applied: keep
+upstream's markup/a11y/security structure, re-apply the fork's Irish content,
+`disabled_features` gates, seeding labels and homepage redesign on top.
+
+Templates (all "merged": upstream structure + fork content):
+- `account/settings.html`, `account/show.html`: upstream markup; fork feature gates kept.
+- `document/search.html`: fork side kept, upstream's h2 heading change applied.
+- `foirequest/body/body.html`, `body/correspondence.html`, `body/message/message.html`,
+  `body/message/meta_container.html`: upstream structure; fork delivery/seeding labels kept.
+- `foirequest/list.html`, `publicbody/snippets/publicbody_item.html`: upstream markup; Irish copy kept.
+- `templates/footer.html`, `header.html`, `index.html`, `snippets/homepage_hero.html`:
+  fork redesign kept, upstream a11y attributes folded in.
+
+SCSS: `breadcrumb.scss`, `forms.scss`, `request/message.scss`, `root.scss` merged.
+Upstream's palette variables ($blue-800, $blue-30, $yellow-300) do not exist in
+the fork palette: focus ring uses `$pi-navy-dark`; unused `--shadow-*` vars dropped.
+
+Lockfiles: `package.json` upstream + fork audit ignore (also now in
+`pnpm-workspace.yaml`, which pnpm 12 reads); `pnpm-lock.yaml` regenerated;
+`uv.lock` rebuilt from main's lock plus upstream's new packages (taking
+upstream's lock wholesale pulled sentry-sdk 3 without the django/celery
+extras). Bumps: djangorestframework 3.18.3, oauthlib 4.0.1, pillow 13.0.0,
+soupsieve 4.1.4, weasyprint 70.0, cryptography 51.0.0, fido2 2.2.1.
+`.pip-audit-ignore` emptied: pip-audit is clean.
+
+Migrations: `bounce/0003_emailtoken` (new table, additive), `foirequest/0076_alter_foimessage_kind`
+(choices only). Both reverse cleanly; `makemigrations --check` clean.
+
+Known: `test_redaction_urls` fails identically on main (German URL path), not a regression.

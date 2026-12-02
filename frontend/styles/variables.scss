@@ -155,13 +155,13 @@ $focus-ring-inner-width: 0.125rem;
 $focus-ring-width: 0.3125rem;
 $focus-ring-opacity: 1;
 $focus-ring-inner-color: $white;
-$focus-ring-color: $blue-800;
+$focus-ring-color: $pi-navy-dark;
 $focus-ring-box-shadow-light:
   0 0 0 $focus-ring-inner-width $focus-ring-inner-color,
   0 0 0 $focus-ring-width $focus-ring-color;
 
 // Dark mode swaps the two tones so the sandwich keeps working
-$focus-ring-inner-color-dark: $blue-800;
+$focus-ring-inner-color-dark: $pi-navy-dark;
 $focus-ring-color-dark: $white;
 $focus-ring-box-shadow-dark:
   0 0 0 $focus-ring-inner-width $focus-ring-inner-color-dark,
