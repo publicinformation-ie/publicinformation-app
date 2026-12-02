@@ -74,7 +74,9 @@ statuses unchanged.
 
 ## Enabling
 
-Tracking is **off by default**. Enable it in the deployment environment:
+Tracking is **off by default** in code. Production has had it enabled since
+2026-12-02 (live delivered and hard-bounce probes passed). Enable it in another
+deployment environment with:
 
 ```dotenv
 DJANGO_TEM_DELIVERY_TRACKING_ENABLED=true
