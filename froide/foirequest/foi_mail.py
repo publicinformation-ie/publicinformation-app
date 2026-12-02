@@ -3,7 +3,7 @@ import random
 import zipfile
 from contextlib import closing, contextmanager
 from io import BytesIO
-from typing import Iterator, Optional, Tuple
+from typing import Iterator, NamedTuple, Optional, Tuple
 
 from django.conf import settings
 from django.core.mail import EmailMessage, get_connection, mail_managers
@@ -38,6 +38,11 @@ Please investigate! %(url)s
 )
 
 DSN_RCPT_OPTIONS = ["NOTIFY=SUCCESS,DELAY,FAILURE"]
+
+
+class FoiMailResult(NamedTuple):
+    sent: int
+    queue_id: Optional[str] = None
 
 
 def send_foi_mail(
@@ -92,7 +97,16 @@ def send_foi_mail(
     if attachments is not None:
         for name, data, mime_type in attachments:
             email.attach(name, data, mime_type)
-    return email.send()
+    sent = email.send()
+    queue_id = None
+    last_data_response = getattr(connection, "last_data_response", None)
+    if sent and last_data_response is not None:
+        code, response = last_data_response
+        if code == 250:
+            from .smtp import parse_queue_id
+
+            queue_id = parse_queue_id(response)
+    return FoiMailResult(sent=sent, queue_id=queue_id)
 
 
 def _process_mail(mail_bytes, mail_uid=None, manual=False):

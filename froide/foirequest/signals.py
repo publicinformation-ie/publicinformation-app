@@ -458,19 +458,18 @@ def pre_comment_foimessage(sender=None, comment=None, request=None, **kwargs):
     return True
 
 
-@receiver(email_left_queue)
-def save_delivery_status(
-    message_id: Optional[str], status: str, log: List[str], **kwargs
+def record_delivery_status(
+    message: FoiMessage,
+    status: str,
+    log: List[str],
+    report_bounce: bool = True,
 ):
+    """Record a delivery status and run its side effects.
+
+    Shared by the ``email_left_queue`` receiver and the TEM poller so both use
+    the same template UI / requester-confirmation / bounce-report path.
+    """
     from froide.problem.models import ProblemReport
-
-    if message_id is None or not message_id.startswith("<{}".format(MESSAGE_ID_PREFIX)):
-        return
-
-    try:
-        message = FoiMessage.objects.filter(email_message_id=message_id).get()
-    except FoiMessage.DoesNotExist:
-        return
 
     delivery_status, _ = DeliveryStatus.objects.update_or_create(
         message=message,
@@ -483,7 +482,7 @@ def save_delivery_status(
 
     if status == "sent":
         send_foimessage_sent_confirmation(message)
-    elif delivery_status.is_failed():
+    elif delivery_status.is_failed() and report_bounce:
         if not ProblemReport.objects.filter(
             message=message, kind=ProblemReport.PROBLEM.BOUNCE_PUBLICBODY
         ).exists():
@@ -493,6 +492,22 @@ def save_delivery_status(
                 description=delivery_status.log,
                 auto_submitted=True,
             )
+    return delivery_status
+
+
+@receiver(email_left_queue)
+def save_delivery_status(
+    message_id: Optional[str], status: str, log: List[str], **kwargs
+):
+    if message_id is None or not message_id.startswith("<{}".format(MESSAGE_ID_PREFIX)):
+        return
+
+    try:
+        message = FoiMessage.objects.filter(email_message_id=message_id).get()
+    except FoiMessage.DoesNotExist:
+        return
+
+    record_delivery_status(message, status, log)
 
 
 def send_foimessage_sent_confirmation(message: FoiMessage = None, **kwargs):

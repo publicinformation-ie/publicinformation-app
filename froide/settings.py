@@ -81,6 +81,7 @@ class Base(Configuration):
             "froide.emailconnect_adapter",
             "froide.practice",
             "froide.outbound_breaker",
+            "froide.tem_status",
             "froide.seeding",
             "froide.features",
             # Semi-external
@@ -467,6 +468,14 @@ class Base(Configuration):
     FILINGCABINET_MEDIA_PUBLIC_PREFIX = "docs"
     FILINGCABINET_MEDIA_PRIVATE_PREFIX = "docs-private"
 
+    # TEM delivery tracking (fork-only). Disabled by default; enabled per
+    # deployment once the TEM Emails API credentials are confirmed. The SMTP
+    # username/password are also the TEM project id / API secret.
+    TEM_DELIVERY_TRACKING_ENABLED = values.BooleanValue(False)
+    TEM_DELIVERY_API_REGION = values.Value("fr-par")
+    TEM_DELIVERY_LOOKBACK_HOURS = values.IntegerValue(48)
+    TEM_DELIVERY_MAX_OLDER_LOOKUPS = values.IntegerValue(50)
+
     # ######## Celery #############
 
     CELERY_BEAT_SCHEDULER = "django_celery_beat.schedulers:DatabaseScheduler"
@@ -516,6 +525,10 @@ class Base(Configuration):
         "outbound-breaker-report-state": {
             "task": "froide.outbound_breaker.report_state",
             "schedule": crontab(minute=7),
+        },
+        "tem-delivery-status": {
+            "task": "froide.tem_status.tasks.poll_delivery_status",
+            "schedule": crontab(minute="*/5"),
         },
     }
 

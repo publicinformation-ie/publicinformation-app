@@ -10,6 +10,10 @@ statcounter_security_code: "60d667f5"
 practice_responder_port: 8090
 practice_body_email: "practice@in.publicinformation.ie"   # must match froide/practice/constants.py
 
+# Restore per-message TEM delivery status. Ship disabled; enable only after the
+# dev/staging live checks in docs/TEM_DELIVERY_STATUS.md pass.
+tem_delivery_tracking_enabled: false
+
 # Maintainer alerts: Netdata alarms and the outbound FOI circuit breaker.
 maintainer_email: "dave@gingertechie.com"
 bugsink_port: 8200

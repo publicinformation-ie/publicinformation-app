@@ -1,10 +1,14 @@
+import logging
+
 from django.conf import settings
 from django.utils import timezone
 
 from froide.helper.utils import get_module_attr_from_dotted_path
 
-from .foi_mail import send_foi_mail
+from .foi_mail import FoiMailResult, send_foi_mail
 from .models import DeliveryStatus
+
+logger = logging.getLogger(__name__)
 
 
 def _get_message_handler_class(dotted):
@@ -157,7 +161,7 @@ class EmailMessageHandler(MessageHandler):
         froide_message_id = message.get_absolute_domain_short_url()
         extra_kwargs["froide_message_id"] = froide_message_id
 
-        send_foi_mail(
+        send_result = send_foi_mail(
             message.subject,
             message.plaintext,
             from_addr,
@@ -176,3 +180,21 @@ class EmailMessageHandler(MessageHandler):
                 "last_update": timezone.now(),
             },
         )
+
+        if (
+            settings.TEM_DELIVERY_TRACKING_ENABLED
+            and isinstance(send_result, FoiMailResult)
+            and send_result.queue_id
+        ):
+            from froide.tem_status.models import TemDeliveryStatus
+
+            try:
+                TemDeliveryStatus.objects.update_or_create(
+                    message=message,
+                    defaults={"provider_message_id": send_result.queue_id},
+                )
+            except Exception:
+                # Tracking must never break or roll back a send that succeeded.
+                logger.exception(
+                    "Could not store TEM provider id for message %s", message.pk
+                )
