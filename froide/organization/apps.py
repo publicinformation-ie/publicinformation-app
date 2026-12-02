@@ -37,13 +37,14 @@ class OrganizationConfig(AppConfig):
         account_merged.connect(merge_user)
 
 
-def connect_organization(sender, user, **kwargs):
+def connect_organization(sender, **kwargs):
     from .models import Organization
 
+    user = sender
     org = Organization.objects.get_by_email(user.email)
     if org is None:
         return
-    Organization.objects.add_user(user)
+    org.add_user(user)
 
 
 def disconnect_organization(sender, old_email=None, **kwargs):

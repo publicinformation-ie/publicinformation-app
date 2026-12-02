@@ -21,7 +21,8 @@ async def assert_no_serious_violations(page: Page, url: str):
         if v["impact"] in ("serious", "critical")
     ]
     assert not serious, "\n".join(
-        f"{v['id']} ({v['impact']}): {v['description']} — {v['helpUrl']}"
+        f"{v['id']} ({v['impact']}): {v['description']} — {v['helpUrl']}\n"
+        + "\n".join("    " + n["html"][:200] for n in v["nodes"])
         for v in serious
     )
 

@@ -2,7 +2,8 @@
 {% load foirequest_tags %}
 {% load permission_helper %}
 {% load seeding_tags %}
-<div class="alpha-message__meta-container alpha-message__wrap">
+<div id="{{ message.get_html_id }}-meta"
+     class="alpha-message__meta-container alpha-message__wrap">
     {% block before_meta %}
     {% endblock before_meta %}
     <dl class="message-meta mb-0 row">
@@ -12,9 +13,7 @@
                 {% if message.is_response %}
                     <span title="{{ message.sender_email }}">
                         {% if message.user_real_sender != message.sender_public_body.name %}
-                            <span class="redacted-dummy redacted-hover"
-                                  data-bs-toggle="tooltip"
-                                  title="{% trans "Only visible to you" %}">{{ message.user_real_sender }}</span>
+                            {% include "snippets/redacted_dummy.html" with content=message.user_real_sender %}
                             –
                         {% endif %}
                         {{ message.sender_public_body.name }}
@@ -51,9 +50,7 @@
                 {% else %}
                     {# user can read authenticated and message is not response #}
                     {% if object.user.private %}
-                        <span class="redacted-dummy redacted-hover"
-                              data-bs-toggle="tooltip"
-                              title="{% trans "Only visible to you" %}">{{ message.user_real_sender }}</span>
+                        {% include "snippets/redacted_dummy.html" with content=message.user_real_sender %}
                     {% else %}
                         <span>{{ message.user_real_sender }}</span>
                     {% endif %}
@@ -87,11 +84,7 @@
                             {% for recipient_type, name, email in additional_recipients %}
                                 <li>
                                     <strong>{{ recipient_type|title }}:</strong>
-                                    <span class="redacted-dummy redacted-hover"
-                                          data-bs-toggle="tooltip"
-                                          title="{% trans "Only visible to you" %}">
-                                        {{ name }} &lt;{{ email }}&gt;
-                                    </span>
+                                    {% include "snippets/redacted_dummy.html" with content=name|add:" <"|add:email|add:">" %}
                                 </li>
                             {% endfor %}
                         </ul>
@@ -131,9 +124,7 @@
                     <a href="{{ message.recipient_public_body.get_absolute_url }}">{{ message.recipient_public_body.name }}</a>
                 {% else %}
                     {% if object|can_read_foirequest_authenticated:request %}
-                        <span class="redacted-dummy redacted-hover"
-                              data-bs-toggle="tooltip"
-                              title="{% trans "Only visible to you" %}">{{ message.recipient }}</span>
+                        {% include "snippets/redacted_dummy.html" with content=message.recipient %}
                     {% else %}
                         <span class="redacted">{% translate "Recipient name" %}</span>
                     {% endif %}
@@ -159,7 +150,8 @@
                                 </label>
                                 {{ message_pb_form.recipient }}
                                 <p class="text-end">
-                                    <button type="submit" class="btn btn-primary">{% blocktrans %}Set receiving public body{% endblocktrans %}</button>
+                                    <button type="submit"
+                                            class="btn btn-primary">{% blocktrans %}Set receiving public body{% endblocktrans %}</button>
                                 </p>
                             </form>
                         {% endwith %}
@@ -200,7 +192,8 @@
                             <i class="fa fa-info-circle"></i>
                             <span class="visually-hidden">{% trans "Show technical delivery log" %}</span>
                         </span>
-                    </a><pre id="{{ message.get_html_id }}-deliverylog" class="collapse d-print-none">{{ delivery_status.log }}</pre>
+                    </a><pre id="{{ message.get_html_id }}-deliverylog"
+                             class="collapse d-print-none">{{ delivery_status.log }}</pre>
                 {% endif %}
             {% endif %}
             {% if message.request|can_read_foirequest_authenticated:request and message.is_response and message.is_email and message.has_authenticity_info %}

@@ -1,0 +1,2 @@
+violations:color-contrast
+violations:link-in-text-block

@@ -67,11 +67,19 @@ dependencies = [
   "sentry-sdk[celery,django]>=2.75.0",
 ]
 
+[project.optional-dependencies]
+a11y = [
+  "axe-playwright-python>=0.1.8",
+  "pytest-datadir>=1.8.0",
+  "pytest-regressions>=2.11.0",
+]
+
 [dependency-groups]
 dev = [
+  "froide[a11y]",
   "beautifulsoup4",
   "django-coverage-plugin",
-  "django-extended-makemessages>=1.7.1",
+  "django-extended-makemessages>=1.11.0,<1.13.0",
   "django-stubs<5.3",
   "factory-boy",
   "faker",
@@ -98,7 +106,11 @@ dev = [
   "pytest-xdist>=3.8.0",
   "pytest-cov>=7.1.0",
   "django-stubs-ext<5.3",
+  "djlint>=1.54.0",
 ]
+
+[project.entry-points.pytest11]
+froide_a11y = "froide_a11y"
 
 [build-system]
 requires = ["setuptools>=77.0.3", "wheel"]
@@ -129,7 +141,7 @@ select = ["C", "E", "F", "W", "B", "I001", "S"]
 "froide/foirequest/models/event.py" = ["S308", "S101"]
 "froide/foirequest/models/message.py" = ["S308", "S101"]
 "froide/foirequest/models/request.py" = ["S308", "S101"]
-"froide/foirequest/templatetags/foirequest_tags.py" = ["S308"]
+"froide/foirequest/templatetags/foirequest_tags.py" = ["S308", "S105"]  # S105: REDACTED_DUMMY_SPLIT_TOKEN is a "\x00" split marker, not a credential
 "froide/helper/feed_utils.py" = ["S308"]
 "froide/helper/search/queryset.py" = ["S308"]
 "froide/helper/templatetags/block_helper.py" = ["S308"]
@@ -187,7 +199,9 @@ known-first-party = ["froide"]
 django = ["django"]
 
 [tool.djlint]
-ignore = "T002,T003,H005,H006,H021,H023,H029,H030,H031"
+profile = "django"
+ignore_blocks = "thumbnail"
+ignore = "T002,T003,H005,H006,H021,H023,H029,H030,H031,H043"
 
 [tool.coverage.run]
 source = ["froide"]

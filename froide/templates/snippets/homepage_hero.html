@@ -3,9 +3,7 @@
     <div class="container">
         <div class="row">
             <div class="col-lg-8">
-                <h1 class="hero__title">
-                    {% block site_name %}{{ SITE_NAME }}{% endblock %}
-                </h1>
+                <h1 class="hero__title">{% block site_name %}{{ SITE_NAME }}{% endblock %}</h1>
                 <p class="hero__lead lead">
                     {% block site_description %}
                         {% blocktrans %}This site publishes Freedom of Information requests and helps you to make your own.{% endblocktrans %}

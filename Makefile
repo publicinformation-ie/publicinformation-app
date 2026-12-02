@@ -2,27 +2,36 @@ export DJANGO_SETTINGS_MODULE=froide.settings
 export DJANGO_CONFIGURATION=Test
 export PYTHONWARNINGS=default
 
+RUN = uv run --no-sync
+
 test:
-	ruff check
-	pytest --cov froide/
+	$(RUN) ruff check
+	$(RUN) pytest --cov froide/
 
 .PHONY: htmlcov
 htmlcov:
-	coverage html
+	$(RUN) coverage html
 
 backend_dependencies:
-	uv sync --upgrade-package django-filingcabinet
+	# Upgrade django-filingcabinet in uv.lock, but keep its editable install in the venv
+	uv sync --all-extras --inexact --no-install-package django-filingcabinet --upgrade-package django-filingcabinet
 
 frontend_dependencies:
 	pnpm update @okfde/filingcabinet
 
 dependencies: backend_dependencies frontend_dependencies
 
+MAKEMESSAGES_OPTS = --ignore public --ignore froide-env --ignore node_modules --ignore htmlcov --add-location file --no-wrap --sort-output --keep-header
+MAKEMESSAGES_EXTRA_OPTS =
+
 messagesde:
-	python manage.py extendedmakemessages -l de --ignore public --ignore froide-env --ignore node_modules --ignore htmlcov --add-location file --no-wrap --sort-output --keep-header
+	$(RUN) python manage.py extendedmakemessages -l de $(MAKEMESSAGES_OPTS) $(MAKEMESSAGES_EXTRA_OPTS)
+
+checkmessagesde:
+	$(MAKE) messagesde MAKEMESSAGES_EXTRA_OPTS="--no-untranslated --no-fuzzy"
 
 openapi:
-	python manage.py spectacular --file froide/openapi-schema.yaml --validate
+	$(RUN) python manage.py spectacular --file froide/openapi-schema.yaml --validate
 	pnpm run openapi
 
 # Same checks locally and in CI (.github/workflows/security.yml). See docs/CI.md.

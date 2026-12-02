@@ -210,7 +210,7 @@ class MakeRequestView(FormView):
                 ],
                 # Translators: not url
                 "requests": _("requests"),
-                "close": _("close"),
+                "close": _("Close"),
                 "back": _("Back"),
                 "remove": _("Remove"),
                 "stepNext": _("Next"),
@@ -227,6 +227,9 @@ class MakeRequestView(FormView):
                 "writeMessage": _("Write message"),
                 "submitRequest": _("Submit request"),
                 "makeRequest": _("Make request"),
+                "makeRequestToPublicBody": _("Make request to {name}").format(
+                    name="${name}"
+                ),
                 "makeRequestYourself": _("Make a request yourself"),
                 "writeRequest": _("Write the request"),
                 "recipientPb": _("Receiving public body"),
@@ -306,9 +309,9 @@ class MakeRequestView(FormView):
                     "jurisdiction agnostic."
                 ),
                 "replacePlaceholderMarker": _(
-                    _("Please replace all placeholder values marked by “{}”.").format(
-                        PLACEHOLDER_MARKER
-                    )
+                    _(
+                        "Please replace all placeholder values marked by “{marker}”."
+                    ).format(marker=PLACEHOLDER_MARKER)
                 ),
                 "resetFullText": _("Reset text to template version"),
                 "savedFullTextChanges": _("Your previous customized text"),

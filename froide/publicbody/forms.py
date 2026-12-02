@@ -44,7 +44,10 @@ class PublicBodyForm(JSONMixin, forms.Form):
     def as_data(self):
         data = super().as_data()
         if self.is_bound and self.is_valid():
-            data["cleaned_data"] = self.cleaned_data
+            # PublicBody instances are not JSON serializable
+            data["cleaned_data"] = {
+                "publicbody": self.cleaned_data["publicbody"].as_data()
+            }
         return data
 
     def get_publicbodies(self):
@@ -373,7 +376,9 @@ class PublicBodyAcceptProposalForm(PublicBodyProposalForm):
             )
             if proposal.user != user and not batch:
                 proposal.user.send_mail(
-                    _("Changes to public body “{}” have been applied").format(pb.name),
+                    _("Changes to public body “{name}” have been applied").format(
+                        name=pb.name
+                    ),
                     _(
                         "Hello,\n\nYou can find the changed public body here:"
                         "\n\n{url}\n\nAll the Best,\n{site_name}"

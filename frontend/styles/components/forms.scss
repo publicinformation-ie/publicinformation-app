@@ -62,3 +62,25 @@
 .invalid-feedback::before {
   content: '✕ ';
 }
+
+form[data-submitting] {
+  button[type='submit']::before {
+    @extend .spinner-border;
+    @extend .spinner-border-sm;
+
+    content: '';
+    margin-right: 0.25em;
+  }
+
+  button[type='submit'] {
+    cursor: progress;
+  }
+}
+
+// $link-decoration is none, so links inside form text (consent labels, help
+// text) would be distinguished by color alone (axe: link-in-text-block).
+.form-check-label a,
+.form-text a,
+label a {
+  text-decoration: underline;
+}

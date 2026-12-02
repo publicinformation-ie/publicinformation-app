@@ -3,6 +3,11 @@
 :root {
   --shadow: #{$box-shadow};
 
+  // Two-tone focus ring, see $focus-ring-box-shadow in variables.scss
+  --#{$prefix}focus-ring-inner-width: #{$focus-ring-inner-width};
+  --#{$prefix}focus-ring-inner-color: #{$focus-ring-inner-color};
+  --#{$prefix}focus-ring-box-shadow: #{$focus-ring-box-shadow-light};
+
   @each $name, $value in $froide-theme-light {
     $bg: map.get($value, "bg");
     --froide-#{$name}-bg: #{$bg};
@@ -44,6 +49,11 @@
   color-scheme: dark;
 
   --shadow: #{$box-shadow};
+
+  // Swap the ring's two tones for dark backgrounds
+  --#{$prefix}focus-ring-inner-color: #{$focus-ring-inner-color-dark};
+  --#{$prefix}focus-ring-color: #{$focus-ring-color-dark};
+  --#{$prefix}focus-ring-box-shadow: #{$focus-ring-box-shadow-dark};
 
   @each $name, $value in $froide-theme-dark {
     $bg: map.get($value, "bg");

@@ -4,12 +4,12 @@
 <div class="container pt-2">
     {% if not object.public and object|can_read_foirequest_anonymous:request %}
         <div class="alert alert-warning">
-            <h4>{% trans "This request is not public!" %}</h4>
+            <h2 class="h4">{% trans "This request is not public!" %}</h2>
             <p>{% trans "You clicked a special URL that gave you access. Share the original link responsibly." %}</p>
         </div>
     {% elif object|can_read_foirequest_anonymous:request %}
         <div class="alert alert-warning">
-            <h4>{% trans "Special access" %}</h4>
+            <h2 class="h4">{% trans "Special access" %}</h2>
             <p>{% trans "You clicked a special URL that gave you access. Share the original link responsibly." %}</p>
         </div>
     {% endif %}
@@ -34,13 +34,13 @@
             <ul>
                 <li>
                     {% blocktrans %}Have you received a reply by <b>postal mail</b>?{% endblocktrans %}
-                    &rarr;
+                    →
                     <a href="{% url 'foirequest-upload_postal_message' slug=object.slug %}"
                        class="alert-link">{% translate "Upload the letter now!" %}</a>
                 </li>
                 <li>
                     {% blocktrans %}Have you not gotten any reply?{% endblocktrans %}
-                    &rarr;
+                    →
                     <a href="#write-messages"
                        data-scrollto="write-messages"
                        class="alert-link">{% translate "Write a reminder to the public body!" %}</a>
@@ -65,7 +65,7 @@
         <div class="col-md-6 col-lg-7 col-xl-8 mb-4">
             <div class="d-flex flex-column">
                 {# title #}
-                <h2 class="request-title">{{ object.title }}</h2>
+                <h1 class="h2 request-title">{{ object.title }}</h1>
                 {# recipient #}
                 <div class="mt-3 text-gray-700">
                     {% blocktrans %}Request to:{% endblocktrans %}
@@ -113,7 +113,7 @@
                 {% if object.summary or object|can_write_foirequest:request %}
                     {# result summary #}
                     <div class="mt-3">
-                        <h5>
+                        <h2 class="h5">
                             {% trans "Result of request" %}
                             {% if object|can_write_foirequest:request and object.summary %}
                                 <a href="#"
@@ -123,7 +123,7 @@
                                     <span class="visually-hidden">{% trans "Edit summary" %}</span>
                                 </a>
                             {% endif %}
-                        </h5>
+                        </h2>
                         <div id="request-summary">
                             {% if not object.summary and object|can_write_foirequest:request %}
                                 <p class="text-body-secondary smaller font-italic mb-0">
@@ -165,7 +165,8 @@
                                               class="form-control mb-3"
                                               name="summary"
                                               placeholder="{% trans 'Summary of the result of your request' %}">{{ object.summary }}</textarea>
-                                    <button type="submit" class="btn btn-primary me-2">{% blocktrans %}Save{% endblocktrans %}</button>
+                                    <button type="submit"
+                                            class="btn btn-primary me-2">{% blocktrans %}Save{% endblocktrans %}</button>
                                     <button type="button" class="btn btn-secondary" data-inlineeditcancel="true">
                                         {% blocktrans %}Cancel{% endblocktrans %}
                                     </button>
@@ -178,7 +179,9 @@
                 {% include "foirequest/header/_tags.html" with object=object %}
                 {% block make_same_request %}
                     {% if object.not_publishable %}
-                        <div id="make-same-request" class="p-3 bg-body border">{% include "foirequest/snippets/make_same_request.html" %}</div>
+                        <div id="make-same-request" class="p-3 bg-body border">
+                            {% include "foirequest/snippets/make_same_request.html" %}
+                        </div>
                     {% endif %}
                 {% endblock %}
             </div>

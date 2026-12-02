@@ -1,0 +1,2 @@
+violations:color-contrast
+violations:select-name
