@@ -152,7 +152,7 @@
 - name: Install pnpm (version-pinned; npm verifies registry integrity)
   community.general.npm:
     name: pnpm
-    version: 9.15.5
+    version: 12.21.0  # must match package.json packageManager
     global: true
 
 # Key material lives in a root-owned dir (not under the froide-writable data
