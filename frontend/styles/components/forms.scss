@@ -76,3 +76,11 @@ form[data-submitting] {
     cursor: progress;
   }
 }
+
+// $link-decoration is none, so links inside form text (consent labels, help
+// text) would be distinguished by color alone (axe: link-in-text-block).
+.form-check-label a,
+.form-text a,
+label a {
+  text-decoration: underline;
+}

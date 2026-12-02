@@ -17,7 +17,8 @@
                     {% trans "You can review the replies you received on your practice requests at any time, and you are ready to make a real request." %}
                 </p>
                 <p class="mt-4">
-                    <a class="btn btn-primary" href="{% url 'foirequest-make_request' %}">{% trans "Make a real request" %}</a>
+                    <a class="btn btn-primary"
+                       href="{% url 'foirequest-make_request' %}">{% trans "Make a real request" %}</a>
                     <a class="btn btn-link" href="{% url 'account-requests' %}">{% trans "See my requests" %}</a>
                 </p>
             </div>

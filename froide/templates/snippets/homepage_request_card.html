@@ -10,10 +10,10 @@
     <p class="request-card__meta">
         {% if object.public_body %}
             {% blocktrans with name=object.public_body.name %}to {{ name }}{% endblocktrans %}
-            &middot;
+            ·
         {% endif %}
         {{ object.user.display_name }}
-        &middot;
+        ·
         {{ object.created_at|date:"j M Y" }}
     </p>
 </div>
