@@ -1,0 +1,43 @@
+name: Upstream lag check
+
+# Monthly: open (or update) an issue when this fork is far behind okfde/froide,
+# so security fixes don't sit unmerged for months. Runbook: docs/UPSTREAM_SYNC.md.
+on:
+  schedule:
+    - cron: "0 7 1 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+env:
+  THRESHOLD: 40
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - name: Count commits behind upstream
+        id: lag
+        run: |
+          git remote add upstream https://github.com/okfde/froide.git
+          git fetch --quiet upstream main
+          echo "behind=$(git rev-list --count HEAD..upstream/main)" >> "$GITHUB_OUTPUT"
+      - name: Open or update issue when over threshold
+        if: ${{ fromJSON(steps.lag.outputs.behind) > fromJSON(env.THRESHOLD) }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEHIND: ${{ steps.lag.outputs.behind }}
+        run: |
+          title="Upstream sync needed: ${BEHIND} commits behind okfde/froide"
+          body="main is ${BEHIND} commits behind upstream/main (threshold ${THRESHOLD}). Follow docs/UPSTREAM_SYNC.md."
+          existing=$(gh issue list --state open --search "Upstream sync needed in:title" --json number -q '.[0].number')
+          if [ -n "$existing" ]; then
+            gh issue edit "$existing" --title "$title" --body "$body"
+          else
+            gh issue create --title "$title" --body "$body"
+          fi

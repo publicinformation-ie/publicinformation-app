@@ -57,7 +57,7 @@ Source: `docs/superpowers/specs/2026-11-15-production-hardening-design.md` and
 | H7 | Security headers: `SecurityMiddleware` added (`0f66db9b9`, upstream fix); Production sends HSTS 3600s, nosniff, strict-origin-when-cross-origin referrer, COOP same-origin, report-only CSP (reports go to Bugsink since H8), SameSite=Lax cookies (`fcbd215d2`). Deployed and verified via Bunny 2026-11-19. Follow-up: raise HSTS to 1 year | ✅ |
 | H8 | Self-hosted Bugsink 2.6.3 at `bugsink.publicinformation.ie` (Bunny-accelerated, loopback container, SQLite, nightly restic snapshot). App reports via sentry-sdk with client-side PII scrubbing (`froide/error_reporting.py`); CSP report-only violations go to Bugsink. Netdata alarm on sustained egress. Deployed and verified 2026-11-19: test events stored with no PII, test CSP report ingested, backup snapshot `froide-prod-bugsink` ok. See `docs/runbooks/cost-and-uptime-alerts.md`. Uptime: root timer every 5 min curls the site via Bunny and pings Healthchecks.io (`/fail` on error; check period 1h, grace 4h). Production beat no longer runs the dead IMAP `fetch-mail` poll (`e7e8e6a50`). Open: manual Scaleway/Bunny billing alerts | 🟡 |
 | H9 | fail2ban fixed (`89a8821be`, deployed 2026-11-19). Logrotate rule for the Caddy log removed (it orphaned `access.log`; Caddy's own `roll_*` rotates now) and Caddy restarted, so the jail reads the live file; jail forced to `backend = polling` (Debian's `[DEFAULT]` systemd backend had silently ignored `logpath`). `caddy-abuse` keys on `client_ip` only: 429s, POSTs to `/account/(login|signup|reset)/`, 403s on `/account/` and `/protected/`; 10 hits/10 min bans for 1 h. Bans go to the Bunny pull-zone block list (zone 6353547) via `/usr/local/bin/fail2ban-bunny-block`, not the host firewall. Never-ban: static `ignoreip` (loopback, host, mail gateway 46.62.250.157 / 167.235.79.12 / 2a01:4f9:c013:62da::1) plus an `ignorecommand` reading the live Bunny edge list; the ban script re-checks and fails closed. Base `[DEFAULT]` `ignoreip` protects the gateway in the sshd jail; sshd jail changes now restart fail2ban. Bugsink is excluded on purpose (no access log, own login). Verified on prod: a test IP was banned into Bunny `BlockedIps` and removed on unban; gateway and Bunny edge lines ignored; forced bans of both never reached Bunny; 3 months of real log produce no ban. Harness: `bash infra/fail2ban-test/run_test.sh` | ✅ |
-| — | Done 2026-12-01 on branch `ci-scanning`: GitHub Actions CI, ruff `S`, pip-audit, `pnpm audit --prod`, gitleaks history scan, `make ci` (see `docs/CI.md`; Dependabot covers the Renovate role). Open: remaining dependency advisories needing major bumps (post upstream sync), see `docs/CI.md` | 🟡 |
+| — | Done 2026-12-01 (merged to `main`): GitHub Actions CI, ruff `S`, pip-audit, `pnpm audit --prod`, gitleaks history scan, `make ci` (see `docs/CI.md`; Dependabot covers the Renovate role). Open: remaining dependency advisories needing major bumps (post upstream sync), see `docs/CI.md` | 🟡 |
 | — | Deferred: axe, ansible-lint/tflint, weekly ZAP, Bunny origin secret header, load testing, stricter HSTS/CSP | ⏸️ Deferred |
 
 ## 4. Security-relevant gaps between docs and code (found during this audit)
@@ -70,7 +70,7 @@ These are not yet verified by tests. Treat them as leads for the reviewer.
 - **Publish-response web UI:** it is gated on `is_trusted`. Unlike the retired CLI, it does not refuse superusers; that rule is documented as convention only.
 - **Backups anti-tamper:** the Storage Box snapshot plan is a console setting, and nothing in the repo shows it is enabled.
 - **Netdata** has no auth of its own; access relies on SSH tunnelling.
-- **Upstream lag:** the last upstream sync was 2026-07-25. `upstream/main` is 142 commits ahead, so any upstream security fixes since then are missing (`docs/UPSTREAM_SYNC.md`).
+- **Upstream lag:** ✅ synced 2026-12-02 (176 commits, upstream `fc36819e2`), deployed. A monthly workflow (`.github/workflows/upstream-lag.yml`) opens an issue if `main` falls more than 40 commits behind (`docs/UPSTREAM_SYNC.md`).
 
 ## 5. Other open (non-security) work
 
@@ -86,7 +86,7 @@ These are not yet verified by tests. Treat them as leads for the reviewer.
 - Websockets are not served under WSGI (moderation live updates).
 - Campaign and georegion APIs were kept because the make-request frontend uses them (`similar-request-search.vue`, publicbody choosers).
 - Outbound delivery status isn't tracked. Upstream gets it from Postfix logs (`check_mail_log` -> `email_left_queue` -> `froide/foirequest/signals.py:461`), but prod sends straight to Scaleway TEM and has no Postfix. To restore it, take TEM delivery and bounce events and emit the same `email_left_queue` signal.
-- No contributions backlog for the 7 `fix(upstream):` commits (`docs/UPSTREAM_ALIGNMENT.md`).
+- Contributions backlog for the 10 `fix(upstream):` commits is listed in `docs/UPSTREAM_ALIGNMENT.md` ("Contribution backlog"); none sent upstream yet.
 - openspec `2026-08-17-show-full-letter-preview` was archived with 0 of 12 tasks done. It was superseded by `1d9a02c39` (the request body is prefilled with the letter template).
 
 ## 6. Note on `docs/superpowers/` before ever tracking it

@@ -24,7 +24,7 @@ Needs `uv`, `pnpm`, `gitleaks` (`brew install gitleaks`), the dev services from 
 ## Ignore and skip lists
 
 - **ruff `S`**: per-file ignores live in `pyproject.toml` (`[tool.ruff.lint.per-file-ignores]`), each with a reason. Tests ignore `S101/S105/S106/S311`. One real finding was fixed: missing timeout on the publicbody CSV import request (S113, commit `fix(upstream):`).
-- **pip-audit**: `.pip-audit-ignore` lists vulnerability IDs whose fix needs a major/minor bump of a Django/Froide dependency (cryptography, DRF 3.18, oauthlib 4, pillow 13, soupsieve, weasyprint 70). Revisit after the upstream sync. `django-filingcabinet` and `dogtail` are git/URL requirements and cannot be audited.
+- **pip-audit**: `.pip-audit-ignore` is empty since the 2026-12-02 upstream sync (the major bumps landed). Add IDs only with a reason and date. `django-filingcabinet` and `dogtail` are git/URL requirements and cannot be audited.
 - **pnpm audit**: gate is `--audit-level=critical`. `GHSA-ghv9-86vm-4v8m` (cross-spawn, Windows-only batch-file injection, reached via build-time `@hey-api/openapi-ts`) is ignored in `package.json` (`pnpm.auditConfig.ignoreGhsas`). The remaining high/moderate/low advisories are in transitive build-time tooling (vue compiler, webpack via filingcabinet, openapi-ts) and are not gated; they need upstream or `@okfde/filingcabinet` updates.
 - **gitleaks**: `.gitleaks.toml` allowlists four upstream-history paths (deleted minified bundles, Travis config, example settings). No fork-authored findings.
 

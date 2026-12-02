@@ -318,3 +318,23 @@ verified capability.
 
 This document lives in `docs/` rather than `docs/superpowers/specs/` because the
 latter is gitignored (`.gitignore:34`), and this design needs to be tracked.
+
+## Contribution backlog (as of 2026-12-02)
+
+`fix(upstream):` commits on `main` that apply to any Froide instance. Not yet
+checked against upstream HEAD `fc36819e2` for equivalent fixes (the 2026-12-02
+sync merged cleanly around them); check each before opening a PR, drop any
+already fixed.
+
+| Commit | Change |
+|---|---|
+| 3f888a49a | Vite `publicDir` shadowed collected static |
+| db47d39de | configure staticfiles storage via `STORAGES` |
+| dbc644433 | guard `reloadCurrentPage` against not-yet-loaded PDF doc |
+| c1e9f94ec | allow drafts to save when public body has no email |
+| ae3a5c72d | return JSON for no-email public body rejection on fetch submit |
+| 91618778f | `content_urls` key typo `privary` -> `privacy` |
+| 0f66db9b9 | add `SecurityMiddleware` |
+| 8e997b1d2 | mobile accessibility fixes, env-configurable `EMAIL_FILE_PATH` |
+| 21c7a06ab | timeout on publicbody CSV import request (bandit S113) |
+| 29e50e9de | `PublicBodyForm.as_data` JSON serializable (500 -> 400 on rejected POST) |

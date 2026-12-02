@@ -116,3 +116,9 @@ Migrations: `bounce/0003_emailtoken` (new table, additive), `foirequest/0076_alt
 (choices only). Both reverse cleanly; `makemigrations --check` clean.
 
 Known: `test_redaction_urls` fails identically on main (German URL path), not a regression.
+
+Deployed 2026-12-02 (merge `302c7cb9a`; pre-merge main `c67c1a506` is the rollback ref). Lesson: upstream
+raised the repo's pnpm to 12.x (`packageManager`), and prod was pinned to 9.15.5, so the first deploy
+failed at `pnpm install` (and the restart handler still ran). The ansible pnpm pin must track
+`package.json` `packageManager` on every sync; a stale pnpm 9 under `/usr/local` also shadowed the
+new one and is now removed by a role task. Check this before deploying a sync.
