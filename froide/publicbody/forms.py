@@ -44,7 +44,10 @@ class PublicBodyForm(JSONMixin, forms.Form):
     def as_data(self):
         data = super().as_data()
         if self.is_bound and self.is_valid():
-            data["cleaned_data"] = self.cleaned_data
+            # PublicBody instances are not JSON serializable
+            data["cleaned_data"] = {
+                "publicbody": self.cleaned_data["publicbody"].as_data()
+            }
         return data
 
     def get_publicbodies(self):
