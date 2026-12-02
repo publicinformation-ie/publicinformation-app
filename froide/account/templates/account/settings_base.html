@@ -25,12 +25,18 @@
                        class="list-group-item list-group-item-action">{% trans "Setup two-factor login" %}</a>
                     {% block post_password_menu %}
                     {% endblock post_password_menu %}
-                    <a href="#proofs" class="list-group-item list-group-item-action">{% trans "Proofs" %}</a>
-                    <a href="#apps" class="list-group-item list-group-item-action">{% trans "External Apps" %}</a>
+                    {% if "proof" not in disabled_features %}
+                        <a href="#proofs" class="list-group-item list-group-item-action">{% trans "Proofs" %}</a>
+                    {% endif %}
+                    {% if "oauth_apps" not in disabled_features %}
+                        <a href="#apps" class="list-group-item list-group-item-action">{% trans "External Apps" %}</a>
+                    {% endif %}
                     <a href="#export" class="list-group-item list-group-item-action">{% trans "Data export" %}</a>
                     <a href="#delete-account-section"
                        class="list-group-item list-group-item-action">{% trans "Account deletion" %}</a>
-                    <a href="#developer" class="list-group-item list-group-item-action">{% trans "Developer" %}</a>
+                    {% if "oauth_apps" not in disabled_features %}
+                        <a href="#developer" class="list-group-item list-group-item-action">{% trans "Developer" %}</a>
+                    {% endif %}
                 </div>
             </div>
         </nav>
