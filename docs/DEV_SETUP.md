@@ -76,7 +76,7 @@ the OIC's placeholder `oic-mediator@example.invalid` is replaced with the real
 - **App is not containerized.** Matches upstream Froide's own dev docs (venv + pnpm on host, Docker only for stateful services).
 - **FoiLaw "Freedom of Information Act 2014"** is seeded by `seed_ireland_law` with a 20-working-day deadline, the Act's refusal reasons and the OIC as mediator; Irish public holidays are configured in `froide/settings.py` (helpers in `froide/helper/date_utils.py`). In dev the OIC mediator keeps the non-deliverable placeholder `oic-mediator@example.invalid` (see re-seeding above).
 - **Test bodies use `dave+testbodyN@gingertechie.com`.** Real public bodies are never emailed from dev, for any phase (spec §5).
-- **Froide was forked to Codeberg, not GitHub** (`publicinformation-ie/froide`), diverging from the plan's original GitHub assumption.
+- **Repo hosting:** originally forked to Codeberg (`publicinformation-ie/froide`); moved to GitHub `publicinformation-ie/publicinformation-app` (private) on 2026-12-01. Prod deploys from GitHub via a read-only deploy key; CI is GitHub Actions. The `codeberg` remote is legacy.
 
 ## Phase 1: emailconnect webhook (dev)
 

@@ -1,6 +1,6 @@
 # Syncing with upstream Froide
 
-This fork has no upstream link by default — Codeberg `origin` is a plain copy
+This fork has no upstream link by default — GitHub `origin` (was Codeberg until 2026-12-01) is a plain copy
 of Froide at fork time, not a tracked fork. Without a deliberate sync
 procedure, upstream security patches and bugfixes never reach this repo.
 This is the runbook for pulling them in. It implements the design in
@@ -53,7 +53,7 @@ opinion on rendered output.
 7. `git switch main`
 8. `git merge --no-ff sync/upstream-YYYY-MM-DD`
 
-Step 8 is `--no-ff` deliberately. `main` is published to Codeberg and is the
+Step 8 is `--no-ff` deliberately. `main` is published to GitHub and is the
 production deploy source (`froide_git_repo` in
 `infra/ansible/group_vars/all/vars.yml`, checked out at `froide_git_ref`,
 default `main`, by `infra/ansible/roles/froide/tasks/main.yml`), so the sync must land as a

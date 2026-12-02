@@ -33,7 +33,7 @@ upstream GitHub repository. Two capabilities are missing:
 ## Constraints
 
 - **EU sovereignty.** `docs/Goal.md:7` requires that no US-owned or US-hosted
-  service be used. Codeberg remains origin and remains the deploy source.
+  service be used. GitHub (`publicinformation-ie/publicinformation-app`) is origin and the deploy source since 2026-12-01 (was Codeberg).
   GitHub is used only to *fetch public upstream code* and to *push public PR
   branches* — okfde accepts contributions only there, so this contact is
   unavoidable. GitHub must not enter the production deploy path.
@@ -64,7 +64,7 @@ upstream GitHub repository. Two capabilities are missing:
 
 | Name | URL | Role |
 |---|---|---|
-| `origin` | `codeberg.org/publicinformation-ie/froide` | Source of truth. Unchanged. Prod deploys from here. |
+| `origin` | `github.com/publicinformation-ie/publicinformation-app` | Source of truth. Prod deploys from here. (`codeberg` remote is legacy, pre-2026-12-01.) |
 | `upstream` | `github.com/okfde/froide` | Fetch only. |
 
 `upstream` is configured push-disabled so an accidental push cannot fire:
