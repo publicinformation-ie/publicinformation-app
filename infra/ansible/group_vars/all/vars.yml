@@ -12,7 +12,7 @@ practice_body_email: "practice@in.publicinformation.ie"   # must match froide/pr
 
 # Restore per-message TEM delivery status. Ship disabled; enable only after the
 # dev/staging live checks in docs/TEM_DELIVERY_STATUS.md pass.
-tem_delivery_tracking_enabled: false
+tem_delivery_tracking_enabled: true
 
 # Maintainer alerts: Netdata alarms and the outbound FOI circuit breaker.
 maintainer_email: "dave@gingertechie.com"
