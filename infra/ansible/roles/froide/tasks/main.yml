@@ -149,6 +149,17 @@
       - "*/uvx"
     creates: /usr/local/bin/uv
 
+# Legacy 9.15.5 install from July lives under /usr/local and shadows the npm
+# global one in /usr/bin, so it must go or `pnpm` keeps resolving to it.
+- name: Remove stale pre-12 pnpm under /usr/local
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /usr/local/bin/pnpm
+    - /usr/local/bin/pnpx
+    - /usr/local/lib/node_modules/pnpm
+
 - name: Install pnpm (version-pinned; npm verifies registry integrity)
   community.general.npm:
     name: pnpm
