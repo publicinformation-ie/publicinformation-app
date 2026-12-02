@@ -127,5 +127,12 @@ reputation. Send only to your own or a reserved address.
 Observed on 2026-12-02 with a local dev instance and one controlled message to an
 own address: the SMTP `250 … queued as <uuid>` was captured into
 `TemDeliveryStatus`, the initial status was `sending`, and the first poll
-(2 seconds after the send) recorded `sent` — 2.3 seconds after the send. The
-hard-bounce live probe is still pending a staging environment.
+(2 seconds after the send) recorded `sent` — 2.3 seconds after the send.
+
+A hard-bounce probe was also run in production the same day, against a private
+throwaway request and `test@example.com` (reserved, NULL MX). The first poll
+2.3 seconds after the send recorded `bounced`; exactly one
+`BOUNCE_PUBLICBODY` report was created with the provider diagnostic, and the
+request page rendered "email delivery has failed" plus the technical log. The
+probe request, report, and temporary user were deleted afterwards. Tracking
+remains disabled for the running service.
