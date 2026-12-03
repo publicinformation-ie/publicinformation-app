@@ -123,7 +123,7 @@ $C exec -T postfix ls -l /etc/postfix/routes.json
 be `no`; if either is `yes`, every new client IP gets `450 4.3.2` on first
 contact. `routes.json` must exist in the container.
 
-Health-check alarms (mailgateway 1b34664, merged, pending deploy). The
+Health-check alarms (mailgateway 1b34664, deployed 2026-12-03). The
 10-minute check sends `/fail` with one of these bodies:
 
 - `foreign build: <container>: <got|none> != <expected>`: a running container
@@ -207,9 +207,8 @@ The next iCloud retry was accepted with `250 2.0.0 stored`, the relay logged
 
 ### Prevention
 
-Status as of 2026-12-03: all items below are merged to `main` in their repos.
-The tuppence items are deployed (2026-12-03, tuppence `main` f8b0cd36). The
-mailgateway items are merged (34c6822) but not yet deployed.
+Status as of 2026-12-03: all items below are merged and deployed. Tuppence
+was deployed from `main` f8b0cd36 and mailgateway from `main` 34c6822.
 
 - The extracted `mailgateway` repo is the source of truth for the gateway.
   Tuppence (faefd189) removes the old `mailgateway` role and the `gateway/`
@@ -224,18 +223,18 @@ mailgateway items are merged (34c6822) but not yet deployed.
   runtime `docker network connect`. Deployed 2026-12-03, and verified by a
   forced recreate of the adapter: the relay still resolves `adapter` and
   `emailaddress.ie` delivers.
-- Mailgateway `feat/image-ctx-label` (09b0eab, d913a89, 1b34664, 34c6822;
-  merged to `main`, not yet deployed):
+- Mailgateway (09b0eab, d913a89, 1b34664, 34c6822), deployed 2026-12-03:
   - Images carry the label `ie.gingertechie.mailgateway.build-ctx`, equal to
-    the build stamp. Until `feat/image-ctx-label` is deployed, still delete
-    `/var/lib/mailgateway/build-sha` before redeploying after a foreign deploy
-    (production runs 85e305b, which only checks the stamp). After it is
-    deployed, the deploy detects a label mismatch and rebuilds by itself. After `up`
-    the play fails if the running containers don't match (d913a89). Image-label
-    and container checks are safe under `--check` (d913a89).
-  - The health alarms (1b34664) run from the existing 10-minute cron and send `/fail` for foreign builds and missing
-    relay domains (see Troubleshooting, Gateway).
-- The first gateway deploy after these land rebuilds all three images, because
-  the running ones are unlabelled. It bounces port 25 once, and
-  `in.publicinformation.ie` has no MX fallback, so pick a window. Afterwards,
-  still check `relay_domains`, deep protocol tests and `routes.json`.
+    the build stamp. After a foreign deploy the next deploy detects the label
+    mismatch and rebuilds by itself, so deleting
+    `/var/lib/mailgateway/build-sha` by hand (Fix step 2 above) is no longer
+    needed. After `up` the play fails if the running containers don't match
+    (d913a89). Image-label and container checks are safe under `--check`
+    (d913a89).
+  - The health alarms (1b34664) run from the existing 10-minute cron and send
+    `/fail` for foreign builds and missing relay domains (see Troubleshooting,
+    Gateway).
+- The first labelled deploy (2026-12-03, 14:04 UTC) rebuilt all three images
+  and took port 25 down for about 15 seconds. Later deploys rebuild only when
+  the sources or labels change. After any gateway deploy, still check
+  `relay_domains`, deep protocol tests and `routes.json`.
