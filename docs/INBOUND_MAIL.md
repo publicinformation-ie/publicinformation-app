@@ -226,11 +226,13 @@ deploy. Production is still in its 2026-12-02 recovery state.
 - Mailgateway branch `feat/image-ctx-label` (09b0eab, d913a89, 1b34664; not
   merged, not deployed, no gateway deploy this round):
   - Images carry the label `ie.gingertechie.mailgateway.build-ctx`, equal to
-    the build stamp. The deploy rebuilds when the stamp or the image labels
-    mismatch, so deleting `build-sha` by hand is no longer needed. After `up`
-    the play fails if the running containers don't match. This is all safe
-    under `--check`.
-  - The 10-minute health check sends `/fail` for foreign builds and missing
+    the build stamp. Until `feat/image-ctx-label` is deployed, still delete
+    `/var/lib/mailgateway/build-sha` before redeploying after a foreign deploy
+    (production runs 85e305b, which only checks the stamp). After it is
+    deployed, the deploy detects a label mismatch and rebuilds by itself. After `up`
+    the play fails if the running containers don't match (d913a89). Image-label
+    and container checks are safe under `--check` (d913a89).
+  - The health alarms (1b34664) run from the existing 10-minute cron and send `/fail` for foreign builds and missing
     relay domains (see Troubleshooting, Gateway).
 - The first gateway deploy after these land rebuilds all three images, because
   the running ones are unlabelled. It bounces port 25 once, and

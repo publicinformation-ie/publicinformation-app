@@ -52,7 +52,7 @@ Django settings module: `froide.settings`, selected via `DJANGO_CONFIGURATION` (
 
 **Fork-only Django apps** (everything else under `froide/` is upstream, possibly patched):
 
-- **`froide/emailconnect_adapter/`** — bridges emailconnect.eu's JSON webhook payload format to Froide's expected RFC822 mail pipeline:
+- **`froide/emailconnect_adapter/`** — bridges emailconnect.eu's JSON webhook payload format (mailgateway, self-hosted, now sends the same emailconnect-compatible payload with the same HMAC header) to Froide's expected RFC822 mail pipeline:
   - `views.py`: `emailconnect_webhook` at `/api/emailconnect-webhook/`, authenticated by an HMAC-SHA256 signature over the raw body (`X-Webhook-Signature` header, `EMAILCONNECT_WEBHOOK_SIGNING_SECRET`), compared in constant time; a `?token=` parameter is ignored (`froide/emailconnect_adapter/views.py:33-57`). Caps bodies at 20 MiB, handles the verification handshake, skips the `smoketest@` recipient, short-circuits spam, forwards practice-body mail, and dispatches everything else to Froide's `process_mail` task.
   - `transform.py`: reconstructs RFC822 bytes from the JSON payload (emailconnect doesn't provide raw mail — see `docs/superpowers/spikes/emailconnect-payload/RESULTS.md`, local-only, for why).
   - `classification.py`: spam/bounce classification from payload metadata.
