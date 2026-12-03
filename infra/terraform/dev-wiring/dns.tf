@@ -44,7 +44,7 @@ resource "bunnynet_dns_record" "inbound_mx" {
   zone     = data.bunnynet_dns_zone.root.id
   type     = "MX"
   name     = "in"
-  value    = "mx1.emailconnect.eu"
+  value    = "mail.emailaddress.ie"
   priority = 10
 }
 
