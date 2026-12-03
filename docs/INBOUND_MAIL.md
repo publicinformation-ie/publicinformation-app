@@ -123,7 +123,7 @@ $C exec -T postfix ls -l /etc/postfix/routes.json
 be `no`; if either is `yes`, every new client IP gets `450 4.3.2` on first
 contact. `routes.json` must exist in the container.
 
-Health-check alarms (mailgateway `feat/image-ctx-label`, pending deploy). The
+Health-check alarms (mailgateway 1b34664, merged, pending deploy). The
 10-minute check sends `/fail` with one of these bodies:
 
 - `foreign build: <container>: <got|none> != <expected>`: a running container
@@ -207,24 +207,25 @@ The next iCloud retry was accepted with `250 2.0.0 stored`, the relay logged
 
 ### Prevention
 
-Status as of 2026-12-03: the items below are on branches, pending merge and
-deploy. Production is still in its 2026-12-02 recovery state.
+Status as of 2026-12-03: all items below are merged to `main` in their repos.
+The tuppence items are deployed (2026-12-03, tuppence `main` f8b0cd36). The
+mailgateway items are merged (34c6822) but not yet deployed.
 
-- The extracted `mailgateway` repo is the source of truth for the gateway. The
-  tuppence branch `fix/remove-old-mailgateway` (faefd189) removes the old
-  `mailgateway` role and the `gateway/` tree, so the tuppence playbook can no
-  longer write `/opt/mailgateway`. The regression write-up and the superseded
-  marking on the old runbook are in 48f39d32 and ac044b2c. Not merged or
-  deployed. See the tuppence doc `docs/2026-12-02-mailgateway-regression.md`.
-- The `mail-delivery` attachment for the household adapter is a runtime
-  connection until the next tuppence deploy. On the same branch (476a9fae,
-  b99aa207) the household-inbox adapter joins the external `mail-delivery`
-  network in `docker-compose.yml`, and the role creates the network only if it
-  is absent (subnet 10.251.0.0/24). This replaces the runtime
-  `docker network connect`. Until that deploy, a container recreation would
-  break the `emailaddress.ie` route again.
-- Mailgateway branch `feat/image-ctx-label` (09b0eab, d913a89, 1b34664; not
-  merged, not deployed, no gateway deploy this round):
+- The extracted `mailgateway` repo is the source of truth for the gateway.
+  Tuppence (faefd189) removes the old `mailgateway` role and the `gateway/`
+  tree, so the tuppence playbook can no longer write `/opt/mailgateway`. The
+  regression write-up and the superseded marking on the old runbook are in
+  48f39d32 and ac044b2c. Deployed 2026-12-03; the deploy left the gateway
+  containers untouched. See the tuppence doc
+  `docs/2026-12-02-mailgateway-regression.md`.
+- The household-inbox adapter joins the external `mail-delivery` network in
+  its `docker-compose.yml` (tuppence 476a9fae, b99aa207), and the role creates
+  the network only if it is absent (subnet 10.251.0.0/24). This replaced the
+  runtime `docker network connect`. Deployed 2026-12-03, and verified by a
+  forced recreate of the adapter: the relay still resolves `adapter` and
+  `emailaddress.ie` delivers.
+- Mailgateway `feat/image-ctx-label` (09b0eab, d913a89, 1b34664, 34c6822;
+  merged to `main`, not yet deployed):
   - Images carry the label `ie.gingertechie.mailgateway.build-ctx`, equal to
     the build stamp. Until `feat/image-ctx-label` is deployed, still delete
     `/var/lib/mailgateway/build-sha` before redeploying after a foreign deploy
