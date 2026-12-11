@@ -198,7 +198,7 @@ class OpenRefineReconciliationMixin(object):
             query = queries[p].get("query", p)
             filters[query] = str(v)
         if not q:
-            return
+            return []
         return self._search_reconciliation_results(q, filters, limit)
 
     def _search_reconciliation_results(self, query, filters, limit):
