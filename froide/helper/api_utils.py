@@ -1,4 +1,5 @@
 import json
+import logging
 from collections import OrderedDict
 
 from django.conf import settings
@@ -15,6 +16,8 @@ from rest_framework.serializers import ListSerializer
 from rest_framework.test import APIRequestFactory
 from rest_framework.utils.serializer_helpers import ReturnDict
 from rest_framework_jsonp.renderers import JSONPRenderer
+
+logger = logging.getLogger(__name__)
 
 
 def get_fake_api_context(url="/"):
@@ -208,7 +211,12 @@ class OpenRefineReconciliationMixin(object):
         sqs = sqs.query(
             Q("multi_match", query=query, fields=self.RECONCILIATION_META.query_fields)
         )[:limit]
-        for r in sqs:
+        try:
+            response = sqs.execute()
+        except Exception as e:
+            logger.error("Elasticsearch error: %s", e)
+            return
+        for r in response:
             yield {
                 "id": str(r.meta.id),
                 "name": r.name,
