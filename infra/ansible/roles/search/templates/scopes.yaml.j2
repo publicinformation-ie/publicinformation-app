@@ -1,0 +1,22 @@
+# Managed by Ansible (roles/search). Format: scopes.example.yaml in
+# publicinformation-search. Only the sha256 of each key is stored here.
+{% set web_scopes = ['web-foi', 'web-motions', 'web-actions', 'web-allocations', 'web-bodies', 'web-spc', 'web-misc'] %}
+scopes:
+{% for scope in web_scopes %}
+  - name: {{ scope }}
+    facets: [body, status, year]
+{% endfor %}
+
+keys:
+  # Held server-side by the web site's search adapter.
+  - key_id: web-read
+    secret_sha256: "{{ vault_search_web_read_key_sha256 }}"
+    kind: read
+    scopes: [{{ web_scopes | join(', ') }}]
+    rate_per_min: 600
+
+  # Used by the web repo's rebuild job. Unlimited rate.
+  - key_id: web-ingest
+    secret_sha256: "{{ vault_search_web_ingest_key_sha256 }}"
+    kind: ingest
+    scopes: [{{ web_scopes | join(', ') }}]

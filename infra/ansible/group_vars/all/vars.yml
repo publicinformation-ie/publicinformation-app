@@ -20,6 +20,15 @@ bugsink_port: 8200
 bugsink_image: bugsink/bugsink:2.6.3
 bugsink_host: bugsink.publicinformation.ie
 
+# Shared search service (roles/search).
+search_host: search-api.publicinformation.ie
+search_port: 8095
+# A main commit SHA of publicinformation-search; CI pushes an image per commit.
+search_image_tag: c6a57ded71e463495e01d4bed065b7238014d749
+search_image: "ghcr.io/publicinformation-ie/publicinformation-search:{{ search_image_tag }}"
+search_meili_image: getmeili/meilisearch:v1.24
+search_ghcr_username: gingertechie
+
 # fail2ban (H9): IPs that must never be banned (loopback and the prod host are
 # added automatically from facts). Mail gateway = SSH break-glass path.
 fail2ban_never_ban:
