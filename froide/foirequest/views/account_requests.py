@@ -3,6 +3,7 @@ from datetime import timedelta
 from django import forms
 from django.conf import settings
 from django.contrib.auth.mixins import LoginRequiredMixin
+from django.core.paginator import Paginator
 from django.db.models import Q
 from django.http import HttpResponse
 from django.utils import timezone
@@ -120,6 +121,32 @@ class MyRequestsView(BaseAccountMixin, MyBaseListRequestView):
     def get_base_search(self):
         return self.document.search().filter("term", user=self.request.user.pk)
 
+    def get_without_search(self):
+        """List the user's requests from the database: no filters or facets."""
+        requests = (
+            FoiRequest.objects.filter(user=self.request.user)
+            .select_related("public_body", "jurisdiction")
+            .order_by("-created_at", "-pk")
+        )
+        paginator = Paginator(requests, self.paginate_by)
+        page = paginator.get_page(self.request.GET.get(self.page_kwarg))
+        self.object_list = page.object_list
+        return self.render_to_response(
+            {
+                "view": self,
+                "menu": self.menu_item,
+                "search_unavailable": True,
+                "object_list": page.object_list,
+                "paginator": paginator,
+                "page_obj": page,
+                "is_paginated": page.has_other_pages(),
+                "is_filtered": False,
+                "facet_config": {},
+                "facets": {},
+                "getvars": "",
+            }
+        )
+
 
 class FollowingRequestsView(BaseAccountMixin, ListView):
     template_name = "foirequest/account/list_following.html"
@@ -188,6 +215,7 @@ class RequestSubscriptionsView(BaseAccountMixin, TemplateView):
 
 class UserRequestFeedView(ListRequestView):
     feed = None
+    uses_search_engine = False
 
     def get_queryset(self):
         token = self.kwargs["token"]

@@ -11,31 +11,12 @@ services:
     ports:
       - 127.0.0.1:5432:5432
 
-  # SECURITY (F6): Elasticsearch runs with xpack.security disabled and Redis/ES/DB
-  # are protected ONLY by the 127.0.0.1 port binds below. Docker's iptables rules can
-  # bypass UFW for published ports, so NEVER change these binds to 0.0.0.0. Redis adds
-  # requirepass as a second layer; ES relies on the loopback bind alone.
-  elasticsearch:
-    image: docker.elastic.co/elasticsearch/elasticsearch:8.14.3
-    restart: unless-stopped
-    volumes:
-      - {{ data_dir }}/elasticsearch:/usr/share/elasticsearch/data
-    environment:
-      - xpack.security.enabled=false
-      - discovery.type=single-node
-      - cluster.routing.allocation.disk.threshold_enabled=false
-      - cluster.routing.allocation.disk.watermark.low=3gb
-      - cluster.routing.allocation.disk.watermark.high=2gb
-      - cluster.routing.allocation.disk.watermark.flood_stage=1gb
-      # MEMORY: small index (new portal) — 256m heap is ample; ML reserves native
-      # memory we never use; geoip downloader phones home and wastes RAM/disk.
-      - "ES_JAVA_OPTS=-Xms256m -Xmx256m"
-      - xpack.ml.enabled=false
-      - ingest.geoip.downloader.enabled=false
-    mem_limit: 1g
-    ports:
-      - 127.0.0.1:9200:9200
-
+  # SECURITY (F6): Redis and the DB are protected by the 127.0.0.1 port binds.
+  # Docker's iptables rules can bypass UFW for published ports, so NEVER change
+  # these binds to 0.0.0.0. Redis adds requirepass as a second layer.
+  #
+  # There is no Elasticsearch in production: the VPS does not have the memory
+  # for it (settings: FROIDE_SEARCH_ENABLED = False).
   redis:
     image: redis:7-alpine
     restart: unless-stopped
@@ -53,9 +34,9 @@ services:
   # no Caddy route and no DNS record for it — see Task 11's rewritten
   # rationale for why that's no longer needed.
   #
-  # Bound to 127.0.0.1 only, same constraint as db/redis/elasticsearch
-  # above: Docker's iptables rules can bypass UFW for published ports,
-  # so NEVER change this to 0.0.0.0.
+  # Bound to 127.0.0.1 only, same constraint as db/redis above: Docker's
+  # iptables rules can bypass UFW for published ports, so NEVER change this
+  # to 0.0.0.0.
   practice-responder:
     build:
       context: {{ data_dir }}/froide/app/practice-responder

@@ -18,27 +18,10 @@
     - "{{ data_dir }}/postgres"
     - "{{ data_dir }}/redis"
 
-# The elasticsearch:8.14.3 image's entrypoint drops privileges to a fixed
-# internal user (uid=1000, gid=0 — verified via `docker run --rm
-# docker.elastic.co/elasticsearch/elasticsearch:8.14.3 id`) and does NOT
-# chown its bind-mounted data directory for security reasons, unlike the
-# Postgres/Redis images (which run their container process as root and can
-# write anywhere regardless of host ownership). owner:froide group:froide
-# mode:0750 above is correct for the app's own directories but leaves this
-# one unwritable by the ES process, so it gets separate ownership matching
-# Elastic's documented recommendation (chown 1000:0, mode 0770).
-- name: Create elasticsearch data directory (separate ownership — container runs as uid 1000, gid 0)
-  ansible.builtin.file:
-    path: "{{ data_dir }}/elasticsearch"
-    state: directory
-    owner: "1000"
-    group: "0"
-    mode: "0770"
-
 # practice-responder's Dockerfile creates a fixed non-root user (uid 10001,
-# `useradd --uid 10001 responder`) and runs as it (USER responder) — same
-# shape as Elasticsearch above, not Postgres/Redis (which run as container
-# root). owner:froide mode:0750 left this unwritable by the container,
+# `useradd --uid 10001 responder`) and runs as it (USER responder) — unlike
+# Postgres/Redis (which run as container root). owner:froide mode:0750 left
+# this unwritable by the container,
 # crash-looping on `sqlite3.OperationalError: unable to open database file`
 # (caught live during Task 11's prod deploy). Chown to the matching uid.
 - name: Create practice-responder data directory (separate ownership — container runs as uid 10001)
@@ -49,7 +32,7 @@
     group: "10001"
     mode: "0770"
 
-- name: Deploy Postgres/Elasticsearch/Redis compose file
+- name: Deploy Postgres/Redis compose file
   ansible.builtin.template:
     src: compose-prod.yaml.j2
     dest: "{{ data_dir }}/froide/compose-prod.yaml"
@@ -57,19 +40,24 @@
     group: root
     mode: "0600"
 
-# Scoped to services with no build context: db/elasticsearch/redis pull
+# Scoped to services with no build context: db/redis pull
 # prebuilt images, so they can start before the app checkout below exists.
 # practice-responder builds from {{ data_dir }}/froide/app/practice-responder
 # and is started separately, after the checkout task provides that context.
-- name: Start Postgres/Elasticsearch/Redis
+#
+# remove_orphans deletes containers of this compose project whose service is no
+# longer in the compose file, which is how the retired Elasticsearch container
+# gets stopped and removed. Services that are in the file but not listed here
+# (practice-responder) are not orphans. Data directories are left alone.
+- name: Start Postgres/Redis
   community.docker.docker_compose_v2:
     project_src: "{{ data_dir }}/froide"
     files:
       - compose-prod.yaml
     services:
       - db
-      - elasticsearch
       - redis
+    remove_orphans: true
     state: present
 
 - name: Install build prerequisites

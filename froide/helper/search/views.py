@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.http import Http404
 from django.urls import reverse
 from django.utils.functional import cached_property
@@ -29,6 +30,21 @@ class BaseSearchView(ListView):
     search_url_name = ""
     search_manager_kwargs = {}
     object_template = None
+    # False for subclasses that build their list from the database
+    uses_search_engine = True
+
+    def get(self, request, *args, **kwargs):
+        if self.uses_search_engine and not settings.FROIDE_SEARCH_ENABLED:
+            return self.get_without_search()
+        return super().get(request, *args, **kwargs)
+
+    def get_without_search(self):
+        """Render a "search is unavailable" notice (feeds come out empty)."""
+        self.object_list = []
+        self.filtered_objs = {}
+        return self.render_to_response(
+            {"view": self, "object_list": [], "search_unavailable": True}
+        )
 
     def get_search_manager(self):
         get_data = dict(self.request.GET.items())

@@ -16,8 +16,12 @@
     <div class="row">
         <div class="col-12 mt-2">
             <h1 class="h2 mb-3">{% translate "Your requests" %}</h1>
-            {% url "account-requests" as search_url %}
-            {% include "foirequest/_request_search.html" with search_url=search_url %}
+            {% if search_unavailable %}
+                <div class="alert alert-warning" role="status">{% translate "Search is unavailable" %}</div>
+            {% else %}
+                {% url "account-requests" as search_url %}
+                {% include "foirequest/_request_search.html" with search_url=search_url %}
+            {% endif %}
             <h2 class="heading-reset">
                 {% if is_filtered %}
                     {% blocktrans trimmed with request_count=page_obj.paginator.count|intcomma count counter=page_obj.paginator.count %}

@@ -306,7 +306,23 @@ class PublicBodyViewSet(
 
     @action(detail=False, methods=["get"])
     def search(self, request):
+        if not settings.FROIDE_SEARCH_ENABLED:
+            return self.database_search_view(request)
         return self.search_view(request)
+
+    def database_search_view(self, request):
+        """
+        Name match only (other filters are ignored, no facet counts), in the
+        same response shape as the Elasticsearch search.
+        """
+        # Same bodies the search index holds: confirmed, minus practice bodies
+        qs = exclude_practice_bodies(PublicBody.objects.get_directory())
+        query = request.GET.get("q")
+        if query:
+            qs = qs.filter(name__icontains=query)
+        page = self.paginate_queryset(self.optimize_query(qs.order_by("name", "pk")))
+        serializer = self.get_serializer(page, many=True)
+        return self.get_paginated_response(serializer.data)
 
     @action(
         detail=False, methods=["get"], url_path="autocomplete", url_name="autocomplete"
