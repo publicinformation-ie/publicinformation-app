@@ -2,6 +2,7 @@ import difflib
 import logging
 import re
 
+from django.conf import settings
 from django.utils.safestring import mark_safe
 
 from elasticsearch_dsl import A
@@ -80,6 +81,9 @@ class SearchQuerySetWrapper(object):
         return self.get_response()
 
     def get_response(self):
+        if not settings.FROIDE_SEARCH_ENABLED:
+            # No Elasticsearch here: an empty result, not an error to report
+            self.broken_query = True
         if self.broken_query:
             return EmtpyResponse()
         if not hasattr(self.sqs, "_response"):

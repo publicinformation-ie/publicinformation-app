@@ -4,17 +4,17 @@
 {% load searchtags %}
 {% load search_helper %}
 {% block app_body %}
-    {% if search_unavailable %}
-        <div class="alert alert-warning mt-3" role="status">{% translate "Search is unavailable" %}</div>
-    {% else %}
-        <div class="row">
-            <div class="col-md-8 order-2">
-                <div class="mb-3 mt-2">
-                    <h1 class="h2">
-                        {% block search_title %}
-                        {% endblock search_title %}
-                    </h1>
-                </div>
+    <div class="row">
+        <div class="col-md-8 order-2">
+            <div class="mb-3 mt-2">
+                <h1 class="h2">
+                    {% block search_title %}
+                    {% endblock search_title %}
+                </h1>
+            </div>
+            {% if search_unavailable %}
+                <div class="alert alert-warning" role="status">{% translate "Search is unavailable" %}</div>
+            {% else %}
                 {% block search_form %}
                     <form action="{{ search_url }}"
                           method="get"
@@ -73,7 +73,9 @@
                         {% include "pagination/pagination.html" with page_obj=page_obj %}
                     {% endif %}
                 {% endblock search_results %}
-            </div>
+            {% endif %}
+        </div>
+        {% if not search_unavailable %}
             <div class="col-md-4 order-1">
                 {% render_search_list search_name query=form.q.value num_results=page_obj.paginator.formatted_count %}
                 {% block sidebar_facets %}
@@ -92,6 +94,6 @@
                 {% block sidebar_bottom %}
                 {% endblock sidebar_bottom %}
             </div>
-        </div>
-    {% endif %}
+        {% endif %}
+    </div>
 {% endblock app_body %}

@@ -4,6 +4,7 @@ Elasticsearch). None of these tests need Elasticsearch to be running.
 """
 
 import json
+import logging
 from datetime import timedelta
 from unittest import mock
 
@@ -12,7 +13,9 @@ from django.urls import reverse
 from django.utils import timezone
 
 import pytest
-from django_elasticsearch_dsl.registries import registry
+from django_elasticsearch_dsl import Document
+from django_elasticsearch_dsl.signals import RealTimeSignalProcessor
+from elasticsearch_dsl.connections import connections
 
 from froide import settings as froide_settings
 from froide.accesstoken.models import AccessToken
@@ -152,6 +155,7 @@ def test_search_pages_show_unavailable_notice(client, es_query, url_name):
     assert response.status_code == 200
     content = response.content.decode()
     assert NOTICE in content
+    assert "<h1" in content
     assert "No results" not in content
     assert "No requests" not in content
     es_query.assert_not_called()
@@ -164,10 +168,32 @@ def test_search_pages_show_unavailable_notice(client, es_query, url_name):
 )
 @search_disabled
 def test_search_feeds_are_empty(client, es_query, url_name):
+    FoiRequestFactory()
+
     response = client.get(reverse(url_name))
 
     assert response.status_code == 200
+    # No RSS <item> or Atom <entry> elements
+    assert b"<item>" not in response.content
+    assert b"<entry>" not in response.content
     es_query.assert_not_called()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("url", ["/api/v1/request/search/", "/api/v1/page/"])
+@search_disabled
+def test_search_apis_are_empty_without_touching_elasticsearch(
+    client, es_query, caplog, url
+):
+    FoiRequestFactory()
+
+    response = client.get(url + "?q=request")
+
+    assert response.status_code == 200
+    assert response.json()["objects"] == []
+    assert response.json()["meta"]["total_count"] == 0
+    es_query.assert_not_called()
+    assert [r for r in caplog.records if r.levelno >= logging.ERROR] == []
 
 
 @pytest.mark.django_db
@@ -202,18 +228,19 @@ def test_reconciliation_returns_empty_results(client, es_query):
 
 
 @pytest.mark.django_db
-@override_settings(
-    FROIDE_SEARCH_ENABLED=False,
-    ELASTICSEARCH_DSL_AUTOSYNC=False,
-    ELASTICSEARCH_DSL_SIGNAL_PROCESSOR=(
-        "django_elasticsearch_dsl.signals.BaseSignalProcessor"
-    ),
-)
-def test_saving_a_request_makes_no_registry_calls(django_capture_on_commit_callbacks):
-    with mock.patch.object(registry, "update") as update:
-        with django_capture_on_commit_callbacks(execute=True):
-            foirequest = FoiRequestFactory()
-            foirequest.title = "Changed"
-            foirequest.save()
+@override_settings(ELASTICSEARCH_DSL_AUTOSYNC=False)
+def test_saving_with_autosync_off_does_not_index(django_capture_on_commit_callbacks):
+    """Even with the realtime signal processor connected, nothing reaches ES."""
+    processor = RealTimeSignalProcessor(connections)
+    processor.setup()
+    try:
+        with mock.patch.object(Document, "update") as index_document:
+            with django_capture_on_commit_callbacks(execute=True):
+                foirequest = FoiRequestFactory()
+                foirequest.title = "Changed"
+                foirequest.save()
+                foirequest.delete()
+    finally:
+        processor.teardown()
 
-    update.assert_not_called()
+    index_document.assert_not_called()

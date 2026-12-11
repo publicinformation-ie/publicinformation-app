@@ -40,19 +40,15 @@
     group: root
     mode: "0600"
 
-# Elasticsearch was retired from production. Dropping the service from the
-# compose file does not stop a container that is already running, so remove it
-# explicitly. The name is <compose project>-<service>-1, where the project is
-# the project_src directory name ("froide"). Its data directory is left alone.
-- name: Remove the retired Elasticsearch container
-  community.docker.docker_container:
-    name: froide-elasticsearch-1
-    state: absent
-
 # Scoped to services with no build context: db/redis pull
 # prebuilt images, so they can start before the app checkout below exists.
 # practice-responder builds from {{ data_dir }}/froide/app/practice-responder
 # and is started separately, after the checkout task provides that context.
+#
+# remove_orphans deletes containers of this compose project whose service is no
+# longer in the compose file, which is how the retired Elasticsearch container
+# gets stopped and removed. Services that are in the file but not listed here
+# (practice-responder) are not orphans. Data directories are left alone.
 - name: Start Postgres/Redis
   community.docker.docker_compose_v2:
     project_src: "{{ data_dir }}/froide"
@@ -61,6 +57,7 @@
     services:
       - db
       - redis
+    remove_orphans: true
     state: present
 
 - name: Install build prerequisites
