@@ -6,6 +6,9 @@
 local_*.py
 data/
 files/
+# The rule above is for Froide's media dir; Ansible role files/ dirs must be
+# tracked or the playbook only works from a checkout that happens to have them.
+!infra/ansible/roles/*/files/
 seed-data/
 froide/tests/testdata/*/
 .coverage*
