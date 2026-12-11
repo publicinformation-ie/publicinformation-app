@@ -20,9 +20,14 @@ Celery Redis URLs, the `.env` task in `infra/ansible/roles/froide/tasks/main.yml
   every queue in `CELERY_TASK_ROUTES` via `-Q`), `froide-celery-beat`, `caddy`,
   `netdata`, `froide-backup.timer`, `bunny-trusted-proxies-refresh.timer`.
 - **Docker compose** (`/mnt/data/froide/compose-prod.yaml`): `db`
-  (Postgres/PostGIS), `elasticsearch`, `redis`, `practice-responder` — every
-  port bound to `127.0.0.1` only (Docker's iptables rules bypass UFW, so never
-  `0.0.0.0`).
+  (Postgres/PostGIS), `redis`, `practice-responder` — every port bound to
+  `127.0.0.1` only (Docker's iptables rules bypass UFW, so never `0.0.0.0`).
+- **No Elasticsearch.** It was retired to free memory on the VPS.
+  `Production` sets `FROIDE_SEARCH_ENABLED = False` and turns index syncing
+  off: search pages show "Search is unavailable", "Your requests" and the
+  public body picker read from Postgres, and the other search APIs and feeds
+  return empty results. Dev, test and CI still use Elasticsearch. The old index
+  directory `/mnt/data/elasticsearch` is no longer used and can be deleted.
 - **Redis requires a password** (`--requirepass`, vault `vault_redis_password`);
   the Celery broker/result URLs in `.env` carry it, as does the Netdata
   queue-depth module config. Any ad-hoc `manage.py` or ansible task that queues
@@ -59,12 +64,6 @@ ssh root@<server-ip> "journalctl -u froide-celery-worker -f"
 ssh root@<server-ip> "journalctl -u froide-gunicorn -f"
 ssh root@<server-ip> "journalctl -u caddy -f"
 ssh root@<server-ip> "docker compose -f /mnt/data/froide/compose-prod.yaml logs practice-responder --tail 200"
-
-# Rebuild the Elasticsearch index from Postgres (it is never backed up directly).
-# Loads .env for DB/ES credentials — see the one-off manage.py note below.
-ssh root@<server-ip> "sudo -u froide bash -c 'cd /mnt/data/froide/app && \
-  set -a && . ./.env && set +a && \
-  /usr/local/bin/uv run python manage.py search_index --rebuild -f'"
 
 # Reseed the public-body directory from the latest published dataset
 # (data.publicinformation.ie). Downloads a fresh CSV and re-imports every

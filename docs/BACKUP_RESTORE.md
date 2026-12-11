@@ -2,10 +2,10 @@
 
 Nightly Restic backups of the production Postgres DB and media files run at
 03:00 UTC via `froide-backup.timer` (see `infra/ansible/roles/backup/`).
-Retention: 7 daily / 4 weekly / 3 monthly. Elasticsearch, Redis, and Caddy
-state are deliberately not backed up (see the backups design decisions -
-ES is a derived index, Redis is a transient Celery broker, TLS certs
-re-issue via ACME).
+Retention: 7 daily / 4 weekly / 3 monthly. Redis and Caddy state are
+deliberately not backed up (see the backups design decisions - Redis is a
+transient Celery broker, TLS certs re-issue via ACME). Production runs no
+Elasticsearch, so there is no search index to back up or rebuild.
 
 Monitoring: on success the script pings a Healthchecks.io URL (vault
 `vault_backup_healthchecks_url`, dead-man's switch), and the Netdata
@@ -31,7 +31,7 @@ ssh root@<server-ip> "RESTIC_PASSWORD_FILE=/root/.config/froide-backup/restic.pa
 # 3a. Stop the app services so nothing holds a connection, then recreate the database empty
 #     (migrate already ran the schema in step 1 - the dump carries its own schema, so this
 #     must be empty before the restore, not pre-migrated). The app runs as host systemd
-#     units, not containers; only db/redis/elasticsearch/practice-responder are in compose.
+#     units, not containers; only db/redis/practice-responder are in compose.
 ssh root@<server-ip> "systemctl stop froide-gunicorn froide-celery-worker froide-celery-beat"
 ssh root@<server-ip> "docker compose -f /mnt/data/froide/compose-prod.yaml exec -T db \
   psql -U froide -d postgres -c 'DROP DATABASE froide;' -c 'CREATE DATABASE froide OWNER froide;'"
@@ -49,19 +49,13 @@ ssh root@<server-ip> "RESTIC_PASSWORD_FILE=/root/.config/froide-backup/restic.pa
   -o sftp.args='-i /root/.ssh/storagebox -p 23 -o UserKnownHostsFile=/root/.ssh/storagebox_known_hosts -o StrictHostKeyChecking=yes' \
   restore latest --tag froide-prod-media --target /"
 
-# 5. Elasticsearch is derived, never restored - rebuild it. Load .env first: it carries
-#    DJANGO_CONFIGURATION=Production and the DB/Redis/ES credentials the shell lacks.
-ssh root@<server-ip> "sudo -u froide bash -c 'cd /mnt/data/froide/app && \
-  set -a && . ./.env && set +a && \
-  /usr/local/bin/uv run python manage.py search_index --rebuild -f'"
-
-# 6. Restart the app services stopped in step 3a, then verify: homepage request
-#    count is nonzero, search returns hits, admin login works.
+# 5. Restart the app services stopped in step 3a, then verify: homepage request
+#    count is nonzero, "Your requests" lists requests, admin login works.
 ssh root@<server-ip> "systemctl start froide-gunicorn froide-celery-worker froide-celery-beat"
 ```
 
-RPO ~24h (single nightly run); RTO ~30-45 min, dominated by the Ansible run
-and the Elasticsearch rebuild, not data transfer (the dataset is ~28 MB).
+RPO ~24h (single nightly run); RTO ~30-45 min, dominated by the Ansible run,
+not data transfer (the dataset is ~28 MB).
 
 ## Re-run the drill after
 

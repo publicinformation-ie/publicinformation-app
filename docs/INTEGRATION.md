@@ -88,9 +88,8 @@ C4Container
   Container_Boundary(foi, "FOI app") {
     Container(caddy, "Caddy", "Reverse proxy, TLS", "Serves static files and protected media")
     Container(web, "Django web", "gunicorn, 3 workers", "Pages, REST API /api/v1/, OAuth2 /account/")
-    Container(worker, "Celery worker + beat", "Python", "Sends mail, processes inbound mail, OCR, indexing, TEM polling")
+    Container(worker, "Celery worker + beat", "Python", "Sends mail, processes inbound mail, OCR, TEM polling")
     ContainerDb(pg, "Postgres + PostGIS", "Docker", "All app data")
-    ContainerDb(es, "Elasticsearch", "Docker, 256 MB heap", "Search: requests, public bodies, document pages")
     ContainerDb(redis, "Redis", "Docker", "Celery broker, cache")
     ContainerDb(media, "Media files", "/mnt/data volume", "Attachments, document PDFs, page images")
   }
@@ -99,10 +98,8 @@ C4Container
   Rel(gateway, caddy, "IF-12", "HTTPS")
   Rel(caddy, web, "Proxies", "HTTP loopback")
   Rel(web, pg, "Reads/writes")
-  Rel(web, es, "Searches")
   Rel(web, redis, "Queues tasks")
   Rel(worker, pg, "Reads/writes")
-  Rel(worker, es, "Indexes")
   Rel(worker, media, "Stores files")
   Rel(worker, tem, "SMTP send and status API", "SMTP / HTTPS")
 ```
@@ -203,8 +200,20 @@ https://foi.publicinformation.ie/make-request/to/meath-county-council/
 | Protocol | HTTPS JSON (also CSV) |
 | Auth | Anonymous for public objects. OAuth (IF-03) for the user's own private objects. |
 | Contract | OpenAPI: `/api/v1/schema/`, `froide/openapi-schema.yaml` |
-| Status | **Available** |
+| Status | **Available, with caveats** (no search engine in production, see below) |
 | Limits | 50 per page. Server-side callers only (no CORS). |
+
+**Search endpoints in production** — production runs without Elasticsearch
+(`FROIDE_SEARCH_ENABLED = False`), until search moves to the shared search service:
+
+| Endpoint | What it returns in production |
+|---|---|
+| `publicbody/search/` | Database fallback: `q` matches the body name only, ordered by name. Same response shape; `facets.fields` is empty and all other filters are ignored. |
+| `request/search/`, `page/` (including `format=rss`) | 200 with no results. |
+| `publicbody/reconciliation/` (OpenRefine) | 200 with an empty result list per query. |
+| Search-backed web feeds (request list, document search) | Valid feeds with no items. Per-request and per-user-token feeds are unaffected. |
+
+The non-search list routes (`request/`, `publicbody/`, …) read from Postgres and are unaffected.
 
 **Routes** (registered in each app's `apps.py`)
 
@@ -216,7 +225,8 @@ https://foi.publicinformation.ie/make-request/to/meath-county-council/
 | Documents | `document/`, `documentcollection/`, `documentportal/`, `page/`, `pageannotation/` (`froide/document/apps.py:34-45`) |
 | Other | `campaign/`, `following/` (IF-05), `user/` (needs auth), `userpreference/<key>/`, `upload/`, `problemreport/` (moderators only) |
 
-**Document page search** — `GET /api/v1/page/?q=…` runs on Elasticsearch. Filters: `campaign`,
+**Document page search** — `GET /api/v1/page/?q=…` runs on Elasticsearch (so it returns no
+results in production, see above). Filters: `campaign`,
 `jurisdiction`, `tag`, `foirequest`, `publicbody`, `collection`, `directory`, `portal`,
 `document`; `format=rss` gives a feed (`froide/document/filters.py:66-125`,
 `froide/document/api_views.py:92-101`). Anonymous callers see `public=True` documents only.
@@ -345,7 +355,7 @@ Example: `POST /api/v1/following/ {"request": 456}`; `GET /api/v1/following/?req
 | Protocol | Atom (`feed/`) and RSS (`rss/`), 15 items each |
 | Auth | None for public feeds; a secret token in the URL for per-user feeds |
 | Contract | `froide/foirequest/urls/list_requests_urls.py:30-128`, `request_urls.py:243-244`, `froide/document/urls.py:23-27` |
-| Status | **Available** |
+| Status | **Available, with caveats** — in production the search-backed feeds (all requests, by topic/tag/body/status/jurisdiction, document search) have no items, because there is no Elasticsearch. The per-request and per-user-token feeds work. |
 
 | Feed | Path |
 |---|---|
