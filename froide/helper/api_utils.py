@@ -202,6 +202,8 @@ class OpenRefineReconciliationMixin(object):
         return self._search_reconciliation_results(q, filters, limit)
 
     def _search_reconciliation_results(self, query, filters, limit):
+        if not settings.FROIDE_SEARCH_ENABLED:
+            return
         sqs = self.RECONCILIATION_META.document.search()
         for key, val in filters.items():
             try:

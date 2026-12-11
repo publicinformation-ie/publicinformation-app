@@ -568,6 +568,10 @@ class Base(Configuration):
 
     # ######## Search ###########
 
+    # False when there is no Elasticsearch: search pages show a notice,
+    # "My requests" and the public body picker read from the database.
+    FROIDE_SEARCH_ENABLED = True
+
     ELASTICSEARCH_INDEX_PREFIX = "froide"
     ELASTICSEARCH_HOST = values.Value("localhost")
     ELASTICSEARCH_DSL = {
@@ -1009,6 +1013,14 @@ class SSLSite(object):
 
 class Production(SSLSite, Base):
     DEBUG = False
+
+    # Production runs without Elasticsearch (not enough memory on the VPS):
+    # never query it and never try to index into it.
+    FROIDE_SEARCH_ENABLED = False
+    ELASTICSEARCH_DSL_AUTOSYNC = False
+    ELASTICSEARCH_DSL_SIGNAL_PROCESSOR = (
+        "django_elasticsearch_dsl.signals.BaseSignalProcessor"
+    )
 
     @property
     def TEMPLATES(self):
