@@ -48,3 +48,15 @@ resource "bunnynet_dns_record" "bugsink" {
   ttl         = 300
   accelerated = true
 }
+
+# Shared search gateway (Ansible `search` role, PR #17). Accelerated like
+# bugsink/foi: UFW only admits Bunny edges on 80/443, and Caddy terminates
+# the origin side. The gateway itself only listens on loopback.
+resource "bunnynet_dns_record" "search_api" {
+  zone        = data.bunnynet_dns_zone.root.id
+  name        = "search-api"
+  type        = "A"
+  value       = hcloud_server.vps.ipv4_address
+  ttl         = 300
+  accelerated = true
+}
