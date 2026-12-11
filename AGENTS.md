@@ -8,6 +8,8 @@ the orientation docs, not `README.md`. Open/incomplete work is indexed in
 `docs/STATUS.md`. Planning history lives in `docs/superpowers/{decisions,plans}`,
 which is **gitignored and local to the maintainer's machine only** — not in the repo.
 Production app hostname: `foi.publicinformation.ie` (apex is the separate Astro site).
+What peer repos and external apps can integrate with (request links, REST API, OAuth,
+feeds, gaps) is in `docs/INTEGRATION.md` — update it when an interface changes.
 
 ## Commands
 
@@ -47,8 +49,9 @@ Generic Froide fixes (apply to any instance) commit separately from Ireland work
 ## Architecture
 
 - Fork-only Django apps (see `CLAUDE.md` for detail):
-  - `froide/emailconnect_adapter/` — emailconnect.eu JSON webhook
-    (`/api/emailconnect-webhook/?token=…`, query-string token) → RFC822 →
+  - `froide/emailconnect_adapter/` — JSON webhook from the mail gateway
+    (`POST /api/emailconnect-webhook/`, HMAC-SHA256 of the body in
+    `X-Webhook-Signature`; see `docs/INBOUND_MAIL.md`) → RFC822 →
     `foirequest.tasks.process_mail`; inbound matches by recipient
     `<secret>@in.publicinformation.ie` (`FOI_EMAIL_DOMAIN`).
   - `froide/practice/` — `/practice/` practice public body (replies from the
