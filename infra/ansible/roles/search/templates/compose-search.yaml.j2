@@ -1,0 +1,23 @@
+services:
+  meilisearch:
+    image: {{ search_meili_image }}
+    restart: unless-stopped
+    # No `ports:` on purpose: only the gateway may reach the engine.
+    env_file:
+      - /etc/search-meili.env
+    mem_limit: 1g
+    volumes:
+      - {{ data_dir }}/search/meili:/meili_data
+
+  gateway:
+    image: {{ search_image }}
+    restart: unless-stopped
+    depends_on:
+      - meilisearch
+    ports:
+      - "127.0.0.1:{{ search_port }}:8080"
+    env_file:
+      - /etc/search.env
+    mem_limit: 256m
+    volumes:
+      - {{ data_dir }}/search/scopes.yaml:/config/scopes.yaml:ro

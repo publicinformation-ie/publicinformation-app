@@ -1,0 +1,116 @@
+---
+# Shared search service (publicinformation-search): a FastAPI gateway in front of
+# Meilisearch. Only the gateway is published, on loopback; Caddy (caddy role,
+# runs after this one) proxies {{ search_host }} to it. Meilisearch is reachable
+# on the compose network only. See roles/search/README.md.
+
+# Fail before touching the host. No no_log here, so the message is readable;
+# assert prints the failed expression, never the variable's value.
+- name: Check the search vault variables
+  ansible.builtin.assert:
+    that:
+      - vault_meili_master_key is defined
+      - vault_ghcr_read_token is defined
+      - vault_search_github_dispatch_token is defined
+      - vault_search_web_read_key_sha256 is defined
+      - vault_search_web_ingest_key_sha256 is defined
+      - vault_meili_master_key | length >= 32
+      - vault_search_web_read_key_sha256 is match('^[0-9a-f]{64}$')
+      - vault_search_web_ingest_key_sha256 is match('^[0-9a-f]{64}$')
+    quiet: true
+    fail_msg: >-
+      Missing or invalid search vault variables. group_vars/all/vault.yml needs
+      vault_meili_master_key (at least 32 characters), vault_ghcr_read_token,
+      vault_search_github_dispatch_token (may be empty),
+      vault_search_web_read_key_sha256 and vault_search_web_ingest_key_sha256
+      (64 lowercase hex characters each). See roles/search/README.md.
+
+- name: Create search directory (also the compose project directory, project "search")
+  ansible.builtin.file:
+    path: "{{ data_dir }}/search"
+    state: directory
+    owner: root
+    group: root
+    mode: "0750"
+
+- name: Create Meilisearch data directory
+  ansible.builtin.file:
+    path: "{{ data_dir }}/search/meili"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: Deploy search gateway env file (secrets, root-only)
+  ansible.builtin.template:
+    src: search.env.j2
+    dest: /etc/search.env
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+  notify: recreate search gateway
+
+# Separate from /etc/search.env so the engine never sees the GitHub token.
+- name: Deploy Meilisearch env file (secrets, root-only)
+  ansible.builtin.template:
+    src: search-meili.env.j2
+    dest: /etc/search-meili.env
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+
+# Holds key hashes only. Owned by uid 10001, the user the gateway container runs
+# as. Its gid is not 10001, so group permissions can't be used to grant access.
+- name: Deploy search scopes and keys config
+  ansible.builtin.template:
+    src: scopes.yaml.j2
+    dest: "{{ data_dir }}/search/scopes.yaml"
+    owner: "10001"
+    group: root
+    mode: "0440"
+  no_log: true
+  notify: recreate search gateway
+
+- name: Deploy search compose file
+  ansible.builtin.template:
+    src: compose-search.yaml.j2
+    dest: "{{ data_dir }}/search/compose.yaml"
+    owner: root
+    group: root
+    mode: "0600"
+
+- name: Install python3-requests (needed by docker_login)
+  ansible.builtin.apt:
+    name: python3-requests
+    state: present
+
+- name: Log in to GHCR (the gateway image is private)
+  community.docker.docker_login:
+    registry_url: ghcr.io
+    username: "{{ search_ghcr_username }}"
+    password: "{{ vault_ghcr_read_token }}"
+  no_log: true
+
+# `docker compose up`: pulls a missing image, and recreates a container whose
+# compose definition or env file changed.
+- name: Start search stack
+  community.docker.docker_compose_v2:
+    project_src: "{{ data_dir }}/search"
+    files:
+      - compose.yaml
+    state: present
+
+- name: Apply gateway config changes before the health check
+  ansible.builtin.meta: flush_handlers
+
+# 200 only if the gateway can reach Meilisearch with the master key.
+- name: Smoke test - search gateway is healthy
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ search_port }}/v1/health"
+    status_code: 200
+  register: search_health
+  retries: 12
+  delay: 5
+  until: search_health.status == 200

@@ -110,3 +110,30 @@ http://{{ bugsink_host }}, {{ bugsink_host }} {
 
   reverse_proxy 127.0.0.1:{{ bugsink_port }}
 }
+
+# Shared search API (roles/search). Bunny-accelerated like bugsink, so same
+# http:// + https:// pairing and trusted-proxy setup. Never cached by the Bunny
+# pull zone: responses depend on the caller's API key.
+http://{{ search_host }}, {{ search_host }} {
+  tls {
+    dns bunny {{ vault_bunny_api_key }}
+  }
+
+  encode gzip
+
+  # Deferred so it replaces the upstream header instead of adding a second one.
+  header Cache-Control "no-store" {
+    defer
+  }
+
+  # The gateway doesn't limit body size itself. The largest legitimate request is
+  # an ingest batch of 1000 documents with 20,000 characters of text each: about
+  # 20.1 MB as ASCII JSON, more with fadas and other multi-byte characters. 20MB
+  # would reject that; 32MB leaves headroom and stays small next to the
+  # gateway's 256m memory limit.
+  request_body {
+    max_size 32MB
+  }
+
+  reverse_proxy 127.0.0.1:{{ search_port }}
+}
