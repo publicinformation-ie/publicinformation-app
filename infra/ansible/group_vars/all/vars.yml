@@ -24,7 +24,7 @@ bugsink_host: bugsink.publicinformation.ie
 search_host: search-api.publicinformation.ie
 search_port: 8095
 # A main commit SHA of publicinformation-search; CI pushes an image per commit.
-search_image_tag: c6a57ded71e463495e01d4bed065b7238014d749
+search_image_tag: ce3dd60d4e01734beb276bc13b33960386a10e8c
 search_image: "ghcr.io/publicinformation-ie/publicinformation-search:{{ search_image_tag }}"
 search_meili_image: getmeili/meilisearch:v1.24
 search_ghcr_username: gingertechie
