@@ -3,8 +3,20 @@ name: Froide CI
 on:
   push:
     branches: [main, ci-scanning, "sync/**"]
+    paths-ignore: &docs-only
+      - "docs/**"
+      - "openspec/**"
+      - "*.md"
   pull_request:
     branches: [main]
+    paths-ignore: *docs-only
+  workflow_dispatch:
+
+# PR runs: a newer push to the same PR cancels the older run.
+# Push runs: grouped per commit, so they are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   lint:
