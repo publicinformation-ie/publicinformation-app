@@ -1,6 +1,6 @@
 # Project status and open work
 
-**Audited 2026-11-16, updated 2026-12-01** against code, `infra/` and git history on branch
+**Audited 2026-11-16, updated 2026-12-02** against code, `infra/` and git history on branch
 `prod-hardening`. This is the canonical, **tracked** index of incomplete
 work. Detailed plans, specs and the July security review live in
 `docs/superpowers/`. That directory is **gitignored**, so it exists only on the
@@ -70,6 +70,8 @@ These are not yet verified by tests. Treat them as leads for the reviewer.
 - **Publish-response web UI:** it is gated on `is_trusted`. Unlike the retired CLI, it does not refuse superusers; that rule is documented as convention only.
 - **Backups anti-tamper:** the Storage Box snapshot plan is a console setting, and nothing in the repo shows it is enabled.
 - **Netdata** has no auth of its own; access relies on SSH tunnelling.
+- **OAuth app self-registration is still open (found 2026-12-11):** the `oauth_apps` feature flag blocks only views under `oauth2_provider.views.application.` (`froide/features/utils.py:9`, `froide/features/middleware.py:10-19`). `/account/applications/register/` and `/account/applications/<pk>/update/` resolve to `froide/account/oauth_urls.py:70-75,82-101`, so any logged-in user can register an OAuth client in prod. The test checks only the list page (`froide/features/tests/test_features.py:71`). See `docs/INTEGRATION.md` IF-03 / G-09.
+- **Create-request API checks less than the web form (found 2026-12-11):** `POST /api/v1/request/` accepts a public body with no email and then silently skips the send (the form refuses this, `make_request.py:734-748`). It also allows several bodies without `foirequest.create_batch` and skips the 5,000-character body limit for untrusted users (`forms/request.py:34,140-143`). See `docs/INTEGRATION.md` IF-04 / G-10.
 - **Upstream lag:** ✅ synced 2026-12-02 (176 commits, upstream `fc36819e2`), deployed. A monthly workflow (`.github/workflows/upstream-lag.yml`) opens an issue if `main` falls more than 40 commits behind (`docs/UPSTREAM_SYNC.md`).
 
 ## 5. Other open (non-security) work
@@ -86,6 +88,8 @@ These are not yet verified by tests. Treat them as leads for the reviewer.
 - Websockets are not served under WSGI (moderation live updates).
 - Campaign and georegion APIs were kept because the make-request frontend uses them (`similar-request-search.vue`, publicbody choosers).
 - Outbound delivery status is tracked. Upstream gets it from Postfix logs (`check_mail_log` -> `email_left_queue` -> `froide/foirequest/signals.py:461`), but prod sends straight to Scaleway TEM and has no Postfix. The fork now polls the TEM Emails API, keyed by the `250 … queued as <uuid>` captured at send time; see `docs/TEM_DELIVERY_STATUS.md`. `DJANGO_TEM_DELIVERY_TRACKING_ENABLED` ships `false` but is `true` in prod since 2026-12-02, after the live delivered and hard-bounce probes passed (`openspec/changes/archive/2026-12-02-track-tem-delivery-status/tasks.md` 5.3–5.4).
+- Inbound mail path restored 2026-12-02 after the tuppence playbook overwrote `/opt/mailgateway` with the old pre-extraction gateway and the `household-inbox` deploy dropped the shared `mail-delivery` network. Both routes pass the gateway smoke test. See `docs/INBOUND_MAIL.md`. Open: tuppence's `mailgateway` role still deploys over `/opt/mailgateway`; the adapter's `mail-delivery` attachment is runtime-only and must be put in the household-inbox compose; the mailgateway build stamp can hide a stale image after a foreign deploy.
+- `hide_public` pre-fill parameter never forces `public=True` on GET: the check at `froide/foirequest/views/make_request.py:112` runs before the hide flags are merged in at line 128 (found 2026-12-11; likely an upstream bug, candidate `fix(upstream):`).
 - Contributions backlog for the 10 `fix(upstream):` commits is listed in `docs/UPSTREAM_ALIGNMENT.md` ("Contribution backlog"); none sent upstream yet.
 - openspec `2026-08-17-show-full-letter-preview` was archived with 0 of 12 tasks done. It was superseded by `1d9a02c39` (the request body is prefilled with the letter template).
 
