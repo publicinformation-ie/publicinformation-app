@@ -1,14 +1,24 @@
 # CI and security scanning
 
-Triaged 2026-12-01. CI runs on GitHub Actions (`github.com/publicinformation-ie/publicinformation-app`, private; `origin`). The `codeberg` remote is legacy.
+Triaged 2026-12-01; updated 2026-12-15. CI runs on GitHub Actions (`github.com/publicinformation-ie/publicinformation-app`, **public since 2026-12-15**; `origin`). The `codeberg` remote is legacy.
 
 ## Workflows
 
 | File | What it does |
 |---|---|
-| `.github/workflows/ci.yml` | Upstream Froide CI: lint via prek, pytest matrix (Python 3.12/3.13/3.14) with PostGIS and Elasticsearch services. Triggers: push to `main` and `ci-scanning`, PRs to `main`. |
-| `.github/workflows/security.yml` | ruff (with bandit `S` rules), `pip-audit`, `pnpm audit --prod`, gitleaks over full history. Triggers: push, PR, weekly Monday cron. |
+| `.github/workflows/ci.yml` | Upstream Froide CI: lint via prek, pytest matrix (Python 3.12 and 3.14 — the 3.13 translations step is dead) with PostGIS and Elasticsearch services. Triggers: push to `main`, `ci-scanning`, `sync/**`; PRs to `main`; `workflow_dispatch`. Changes touching only `docs/**`, `openspec/**` or root `*.md` are skipped (`paths-ignore`). Superseded PR runs are cancelled; push runs are grouped per commit and never cancelled. |
+| `.github/workflows/security.yml` | One job `scan` running ruff (with bandit `S` rules), `pip-audit`, `pnpm audit --prod`, gitleaks over full history; every check step uses `if: ${{ !cancelled() }}` so all four report and any failure fails the job. Triggers: push to `main`/`ci-scanning`, PRs to `main`, weekly Monday cron. Not path-filtered (a secret can land in a doc). |
 | `.github/dependabot.yml` | Weekly npm/uv update PRs (fills the Renovate role). |
+| `.pre-commit-config.yaml` | Local hooks via `prek`, including gitleaks v8.30.1 (same version as CI). Blocks a secret before commit. |
+
+## GitHub Actions quota (org-wide, learned 2026-12-15)
+
+- Org `publicinformation-ie` (id `337692099`) is on **GitHub Free for organizations**: $12/month included compute = 2,000 Linux 2-core minutes at $0.006/min. The org has **no payment method**, so Actions on private repos **stop** when the allowance runs out until the 1st of the month — there is no overage and no budget-cap setting needed.
+- **Public repos are free** (`publicinformation-app`, `publicinformation-data`); Dependabot-triggered update runs are free. Still private and billable: `publicinformation-web`, `publicinformation-search`, `publicinformation-news`.
+- **Branch protection and rulesets are unavailable** on private repos in a Free org (API returns 403) — do not rely on required checks there.
+- Billing is reported per job, **rounded up to the whole minute**, so many tiny jobs waste minutes; hence the single `scan` job. Use `gh api "/organizations/337692099/settings/billing/usage?year=YYYY&month=M"` (the old `/orgs/.../settings/billing/actions` endpoint returns 410). Each item has `repositoryName`, `quantity` (minutes), `unitType`.
+- Dec 1–15 2026 baseline (before the trim): app 1,324 chargeable min (661 of them `Froide CI` on push to `main`; security scans 184), web 378 (~10–12 min per deploy), search 51, news 42; Dependabot runs 275 (free). After the 2026-12-15 trim, private usage is about 25–27 min/day. Re-measure a normal week before drawing conclusions — 1–2 Dec included one-off setup and 17 Dependabot PRs.
+- `publicinformation-app` was made public on 2026-12-15 after a full-history gitleaks scan (clean with `.gitleaks.toml`; 42 default-rule hits are all 2012–2018 upstream placeholders/old bundles). Its tracked files and history still contain the maintainer's personal email and the prod server IP/`ansible_user: root` in `infra/ansible/inventory.yml` — accepted as-is (not secrets).
 
 ## Run locally
 
@@ -30,4 +40,4 @@ Needs `uv`, `pnpm`, `gitleaks` (`brew install gitleaks`), the dev services from 
 
 ## Known test status
 
-See the "Test status" section below, kept current as failures are triaged.
+`Froide CI` test jobs occasionally fail with Elasticsearch index races under `pytest -n auto` (`test_request_list_path_filter@sequential`, `resource_already_exists_exception`/`index_not_found_exception`, `BulkIndexError`). Seen 2026-12-15 on unchanged tests; the same commit passed on rerun. Not caused by workflow changes. Removing Elasticsearch (unused in production, `FROIDE_SEARCH_ENABLED = False`) would remove this flake — deferred work, see `docs/STATUS.md` §5 and the local note `docs/superpowers/specs/2026-12-15-elasticsearch-removal-note.md`.
