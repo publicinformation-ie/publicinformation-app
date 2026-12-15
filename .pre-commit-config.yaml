@@ -30,3 +30,8 @@ repos:
       - id: unlink-frontend
       - id: ensure-consistent-dependencies
       - id: relink-frontend
+
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.1
+    hooks:
+      - id: gitleaks
