@@ -15,6 +15,7 @@
     - froide
     - bugsink
     - { role: search, tags: [search] }
+    - { role: news, tags: [news] }
     - { role: caddy, tags: [caddy] }
     - netdata
     - backup

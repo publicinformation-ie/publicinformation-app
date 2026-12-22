@@ -1,0 +1,16 @@
+[Unit]
+Description=Network isolation for the news crawler (pinews0)
+# Before Docker, so no container can start ahead of the rules. Deliberately not
+# Required by Docker: a failure here must never stop the FOI app's containers.
+Wants=network-online.target
+After=network-online.target ufw.service
+Before=docker.service
+PartOf=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/news-firewall apply
+
+[Install]
+WantedBy=multi-user.target docker.service
