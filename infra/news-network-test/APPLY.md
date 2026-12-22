@@ -1,7 +1,11 @@
 # Applying the news crawler network isolation
 
 Installs isolation only; no crawler is deployed. Run from `infra/ansible`, with
-this branch checked out and the same vault password file as a normal deploy.
+this branch checked out. The gitignored vault password file exists only in the
+main checkout, so every command below passes
+`--vault-id default@../../../publicinformation-app/infra/ansible/.vault_pass`
+(the path is relative to `infra/ansible`; `ansible.cfg` does not set a vault
+password file).
 
 ## Before you start
 
@@ -19,11 +23,11 @@ this branch checked out and the same vault password file as a normal deploy.
 
 ```bash
 # 1. only the news role must be listed
-ansible-playbook --vault-id default@.vault_pass playbook.yml --tags news --list-tasks
+ansible-playbook --vault-id default@../../../publicinformation-app/infra/ansible/.vault_pass playbook.yml --tags news --list-tasks
 # 2. dry run
-ansible-playbook --vault-id default@.vault_pass playbook.yml --tags news --check --diff
+ansible-playbook --vault-id default@../../../publicinformation-app/infra/ansible/.vault_pass playbook.yml --tags news --check --diff
 # 3. apply
-ansible-playbook --vault-id default@.vault_pass playbook.yml --tags news
+ansible-playbook --vault-id default@../../../publicinformation-app/infra/ansible/.vault_pass playbook.yml --tags news
 ```
 
 The dry run shows the two new files and the network creation as skipped; it
