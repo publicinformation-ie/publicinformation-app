@@ -1,6 +1,7 @@
 # Applying the news crawler network isolation
 
-Installs isolation only; no crawler is deployed. Run from `infra/ansible`, with
+Installs isolation only while `news_image` is empty; for the job see
+`../ansible/roles/news/README.md`. Run from `infra/ansible`, with
 this branch checked out. The gitignored vault password file exists only in the
 main checkout, so every command below passes
 `--vault-id default@../../../publicinformation-app/infra/ansible/.vault_pass`
