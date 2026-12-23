@@ -47,17 +47,20 @@ image() { on cat "/opt/test/image-$1"; }
 apply() { # <image letter> <timer true|false> [ansible arguments]
   local img=$1 timer=$2; shift 2
   cat > "$TMP/vars.json" <<JSON
-{"news_image": "$(image "$img")", "news_mode": "live", "news_timer_enabled": $timer,
+{"news_image": "$(image "$img")", "news_mode": "${NEWS_MODE:-live}", "news_timer_enabled": $timer,
  "maintainer_email": "owner@example.test",
  "vault_news_ping_pass_url": "http://127.0.0.1:8099/pass",
  "vault_news_ping_version_url": "http://127.0.0.1:8099/version",
+ "vault_news_trial_ping_pass_url": "http://127.0.0.1:8099/trial-pass",
+ "vault_news_trial_ping_version_url": "http://127.0.0.1:8099/trial-version",
+ "news_trial_size": "64M",
  "vault_news_state_bunny_key": "test-state-key", "vault_news_feeds_bunny_key": "test-feeds-key",
  "vault_news_restic_password": "test-restic-password",
  "news_registry": "localhost:5000", "news_registry_username": "tester",
  "news_registry_password": "test-password", "news_storage_base": "http://127.0.0.1:8099",
  "news_restic_repo": "/var/lib/news-copy-repo", "news_restic_bin": "/usr/bin/restic",
  "news_memory": "128m",
- "news_job_env_extra": {"STAND_IN_FAIL": "", "STAND_IN_HANG": ""},
+ "news_job_env_extra": {"STAND_IN_FAIL": "", "STAND_IN_HANG": "", "STAND_IN_FILL": ""},
  "news_pass_env_extra": {"NEWS_RETRY_SECONDS": "1"}}
 JSON
   ANSIBLE_CONFIG="$TMP/ansible.cfg" ANSIBLE_ROLES_PATH="$ROLES" \
@@ -86,6 +89,8 @@ verify registry_down
 
 echo "=== commands, limits, stop, monthly copy ==="
 verify commands
+verify dry_run
+verify disk_output
 verify limits_and_stop
 verify copy
 
@@ -106,4 +111,12 @@ on grep -qx /pass /srv/mock/pings || { on journalctl -u news-pass -n 40 --no-pag
 echo "  ok: a pass ran by itself after the reboot"
 sleep 3
 verify probe "after a reboot"
+verify disk_output
+
+echo "=== trial mode: its folder has a fixed size ==="
+NEWS_MODE=trial apply B false
+verify disk_trial
+docker restart "$NAME" >/dev/null; booted
+on mountpoint -q /var/lib/news-trial || { echo "FAIL: the trial folder was not mounted after a reboot"; exit 1; }
+echo "  ok: it is mounted again after a reboot"
 echo PASS

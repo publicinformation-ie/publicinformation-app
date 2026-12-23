@@ -38,8 +38,18 @@ fresh() {
   ok "A completes a good pass and is recorded; both checks pinged"
 }
 
+# The record as at the next start time: the images, and no good pass for this one.
+next_start() {
+  python3 -c 'import json; p="/var/lib/news/images.json"; d=json.load(open(p)); d.pop("last", None); json.dump(d, open(p,"w"))'
+}
+
 b_faulty() {
   faulty B
+  pass "B B A" || bad "no fallback from faulty B"
+  grep -qx /version/log /srv/mock/pings && ! grep -q '/fail$' /srv/mock/pings ||
+    bad "a run after the good pass of its start time raised an alert"
+  ok "after the good pass of a start time, a faulty run raises no alert"
+  next_start
   pass "B B A" || bad "no fallback from faulty B"
   grep -qx /version/fail /srv/mock/pings || bad "version check not failed"
   [ "$(record)" = "$(img A)" ] || bad "record: $(record)"
@@ -91,8 +101,8 @@ commands() {
   grep -q '^command status version B' <<<"$(news status)" || bad "news status"
   mkdir -p /root/in; echo hello > /root/in/a-file; chmod -R a+rX /root/in
   news --input /root/in import --snapshot /input/a-file > out
-  grep -qx 'uid 10001 input a-file' out && grep -qx 'read hello' out || bad "import input: $(cat out)"
-  ok "news status and news --input FOLDER import work, as user 10001"
+  grep -qx 'uid 10710 input a-file' out && grep -qx 'read hello' out || bad "import input: $(cat out)"
+  ok "news status and news --input FOLDER import work, as user 10710"
   # The lock: a command waits and says who holds it.
   flock /var/lib/news/work.lock sleep 4 & sleep 1
   grep -q 'waiting for the lock' <<<"$(news status)" || bad "no wait for the lock"; wait
@@ -103,6 +113,53 @@ commands() {
   ok "news-tests runs test-sources --due"
 }
 
+# A dry run with an image that is not released: it runs, and the record stays.
+dry_run() {
+  local before; before=$(cat /var/lib/news/images.json)
+  news --image "$(img C)" run --dry-run > out || bad "dry run: $(cat out)"
+  grep -qx 'dry run by version C' out || bad "dry run: $(cat out)"
+  [ "$(cat /var/lib/news/images.json)" = "$before" ] || bad "a dry run changed the record"
+  ! news --image "$(img C)" publish >/dev/null 2>&1 || bad "--image ran another command"
+  ok "news --image NEW run --dry-run works, records nothing, and allows nothing else"
+}
+
+requires() {  # requires FOLDER: neither unit runs without that mount
+  local u
+  for u in news-pass news-tests; do
+    systemctl show -p RequiresMountsFor --value $u.service | tr ' ' '\n' | grep -qx "$1" ||
+      bad "$u.service does not require $1"
+  done
+}
+
+size_of() { df --output=size -B1M "$1" | tail -1 | tr -d ' '; }
+
+# A job that writes without end fills its own filesystem, not the server's.
+disk_output() {
+  mountpoint -q /var/lib/news/output || bad "output is not a filesystem of its own"
+  requires /var/lib/news/output
+  [ "$(findmnt -no FSTYPE /var/lib/news/output)" = tmpfs ] || bad "output is not in memory"
+  [ "$(size_of /var/lib/news/output)" = 16 ] || bad "output: $(size_of /var/lib/news/output) MB"
+  sed -i 's/^STAND_IN_FILL=.*/STAND_IN_FILL=1/' /etc/news/job.env
+  local since; since=$(mark)
+  ! systemctl start news-pass.service || bad "a pass with a full output folder was good"
+  journalctl --sync
+  grep -qx 'filled /output after 1[0-9] MB' <<<"$(logged news-pass "$since")" || bad "no limit on /output"
+  sed -i 's/^STAND_IN_FILL=.*/STAND_IN_FILL=/' /etc/news/job.env
+  pass B || bad "the next pass did not clear the folder"
+  ok "a job that fills /output stops at 16 MB, and the next pass runs"
+}
+
+disk_trial() {
+  local dir=/var/lib/news-trial
+  mountpoint -q $dir || bad "the trial folder is not a filesystem of its own"
+  requires $dir
+  [ "$(size_of $dir)" -le 64 ] || bad "trial: $(size_of $dir) MB"
+  news fill /trial/state > out || bad "fill: $(cat out)"
+  grep -Eqx 'filled /trial/state after [0-9]{2} MB' out || bad "no limit on /trial: $(cat out)"
+  rm -f $dir/state/fill
+  ok "a job that fills the trial folder stops at its size"
+}
+
 running() { docker ps -q --filter name='^/news-job$'; }
 
 limits_and_stop() {
@@ -110,8 +167,8 @@ limits_and_stop() {
   systemctl start --no-block news-pass.service
   for _ in $(seq 30); do [ -n "$(running)" ] && break; sleep 1; done
   local got
-  got=$(docker inspect news-job -f '{{.HostConfig.Memory}} {{.HostConfig.MemorySwap}} {{.HostConfig.NanoCpus}} {{.HostConfig.PidsLimit}} {{.HostConfig.ReadonlyRootfs}} {{.HostConfig.CapDrop}} {{.Config.User}} {{.HostConfig.NetworkMode}} {{.HostConfig.OomScoreAdj}}')
-  [ "$got" = "134217728 134217728 1000000000 256 true [ALL] 10001:10001 pinews 500" ] || bad "limits: $got"
+  got=$(docker inspect news-job -f '{{.HostConfig.Memory}} {{.HostConfig.MemorySwap}} {{.HostConfig.NanoCpus}} {{.HostConfig.PidsLimit}} {{.HostConfig.ReadonlyRootfs}} {{.HostConfig.CapDrop}} {{.Config.User}} {{.HostConfig.NetworkMode}} {{.HostConfig.OomScoreAdj}} {{.HostConfig.LogConfig.Type}} {{index .HostConfig.LogConfig.Config "max-size"}} {{index .HostConfig.LogConfig.Config "max-file"}}')
+  [ "$got" = "134217728 134217728 1000000000 256 true [ALL] 10710:10710 pinews 500 json-file 10m 2" ] || bad "limits: $got"
   ! grep -Eq 'PING|/pass|/version' <<<"$(docker inspect news-job -f '{{json .Config.Env}}')" || bad "ping address in the container"
   ok "container limits as set, and it has no ping address"
   systemctl stop news-pass.service

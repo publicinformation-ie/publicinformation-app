@@ -39,6 +39,47 @@
     - { path: "{{ news_dir }}", mode: "0755" }
     - { path: "{{ news_trial_dir }}", mode: "0755" }
 
+- name: Create the job's output folder
+  ansible.builtin.file:
+    path: "{{ news_dir }}/output"
+    state: directory
+
+# Made under another name first, so that a half-made file is never mounted.
+- name: Create the trial folder's filesystem
+  ansible.builtin.shell: >-
+    truncate -s {{ news_trial_size | quote }} {{ (news_trial_dir ~ '.img.new') | quote }} &&
+    mkfs.ext4 -q -F -m 0 {{ (news_trial_dir ~ '.img.new') | quote }} &&
+    mv {{ (news_trial_dir ~ '.img.new') | quote }} {{ (news_trial_dir ~ '.img') | quote }}
+  args:
+    creates: "{{ news_trial_dir }}.img"
+  when: news_mode == 'trial'
+
+# nofail: a filesystem that cannot be mounted must not stop the server from booting.
+# The units require the mounts, so no job runs without them.
+- name: Record the job's filesystems in fstab
+  ansible.builtin.lineinfile:
+    path: /etc/fstab
+    regexp: "^\\S+\\s+{{ item.path | regex_escape }}\\s"
+    line: "{{ item.what }} {{ item.path }} {{ item.type }} {{ item.options }},nofail 0 0"
+  loop: "{{ news_mounts }}"
+  register: news_fstab
+
+- name: Reload systemd for the new fstab
+  ansible.builtin.systemd:
+    daemon_reload: true
+  when: news_fstab is changed and not ansible_check_mode
+
+- name: Mount the job's filesystems
+  ansible.builtin.shell: >-
+    if ! mountpoint -q {{ item.item.path | quote }}; then
+    mount {{ item.item.path | quote }} && echo changed;
+    elif [ {{ item.changed | bool | int }} = 1 ] && [ {{ item.item.type }} = tmpfs ]; then
+    mount -o remount {{ item.item.path | quote }} && echo changed; fi
+  register: news_mount
+  changed_when: "'changed' in news_mount.stdout"
+  loop: "{{ news_fstab.results }}"
+  when: not ansible_check_mode
+
 - name: Install python3-requests (needed by docker_login)
   ansible.builtin.apt:
     name: python3-requests

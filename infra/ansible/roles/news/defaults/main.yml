@@ -25,6 +25,17 @@ news_memory: 512m
 news_cpus: "1"
 news_pids: "256"
 news_tmpfs: 128m
+# What the job writes on the server has a filesystem of its own, so that it cannot
+# fill the server's disk: its output in memory, and a trial's state and feeds in a
+# file of a fixed size. The second size is set when the file is made.
+news_output_size: 16m
+news_trial_size: 1G
+
+news_mounts: >-
+  {{ [{'what': 'tmpfs', 'path': news_dir ~ '/output', 'type': 'tmpfs',
+       'options': 'size=' ~ news_output_size ~ ',nr_inodes=1024,mode=0755,nosuid,nodev,noexec'}]
+     + ([{'what': news_trial_dir ~ '.img', 'path': news_trial_dir, 'type': 'ext4',
+          'options': 'loop,nosuid,nodev,noexec'}] if news_mode == 'trial' else []) }}
 
 # The server's public addresses; the job refuses to connect to them. Private and
 # link-local ones are left out: the job refuses those anyway, and Docker's bridges

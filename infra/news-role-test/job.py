@@ -7,11 +7,33 @@ import sys
 import time
 
 version, args = os.environ["VERSION"], sys.argv[1:]
-if args[0] == "run":
+
+
+def fill(folder):
+    """Write until the filesystem refuses, or far past any limit it should have."""
+    written = 0
+    try:
+        with open(folder + "/fill", "wb", buffering=0) as f:
+            while written < 512:
+                f.write(bytes(1 << 20))
+                written += 1
+    except OSError:
+        pass
+    print(f"filled {folder} after {written} MB", flush=True)
+
+
+if args[:2] == ["run", "--dry-run"]:
+    print("dry run by version", version)
+elif args[0] == "fill":
+    fill(args[1])
+elif args[0] == "run":
     if version in os.environ.get("STAND_IN_FAIL", "").split():
         sys.exit(f"{version} is faulty")
     if os.environ.get("STAND_IN_HANG"):
         time.sleep(600)
+    if os.environ.get("STAND_IN_FILL"):
+        fill("/output")
+        sys.exit(1)
     with open("/output/result.json", "w") as f:
         json.dump(
             {
