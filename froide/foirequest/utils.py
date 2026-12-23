@@ -1,3 +1,4 @@
+import base64
 import datetime
 import json
 import re
@@ -8,6 +9,7 @@ from functools import lru_cache
 from io import BytesIO
 from pathlib import PurePath
 from typing import TYPE_CHECKING, Iterator, List, Optional, Tuple, Union
+from urllib.parse import unquote
 
 from django import forms
 from django.conf import settings
@@ -158,6 +160,59 @@ def get_secret_url_replacements():
     return replacements
 
 
+URL_RE = re.compile(r"https?://[^\s<>\"]+")
+# "aHR0c" is how the base64 form of "http" starts.
+BASE64_URL_RE = re.compile(r"aHR0c[A-Za-z0-9+/_-]*")
+MAX_URL_DECODE_DEPTH = 3
+
+
+def _decode_url_once(url: str) -> Iterator[str]:
+    yield unquote(url)
+    # Proofpoint v2 writes "%" as "-" and "/" as "_"
+    if "-3A__" in url:
+        yield unquote(re.sub(r"-([0-9A-F]{2})", r"%\1", url).replace("_", "/"))
+    for encoded in BASE64_URL_RE.findall(url):
+        # Whole groups only; altchars accepts the URL-safe alphabet as well
+        encoded = encoded[: len(encoded) // 4 * 4]
+        yield base64.b64decode(encoded, altchars=b"-_").decode("latin-1")
+
+
+def _get_decoded_urls(url: str) -> set[str]:
+    """Everything hidden in the URL by up to three layers of encoding."""
+    seen = {url}
+    current = {url}
+    for _depth in range(MAX_URL_DECODE_DEPTH):
+        current = {d for u in current for d in _decode_url_once(u)} - seen
+        seen |= current
+    return seen - {url}
+
+
+def redact_encoded_secret_urls(content: str) -> str:
+    """Redact links that carry a secret URL or address in encoded form.
+
+    Mail security gateways rewrite links in messages they receive, so a quoted
+    message can contain our secret URLs in a form the plain patterns miss.
+    """
+    replacements = get_secret_url_replacements()
+    domains = "|".join(re.escape(domain) for domain in get_foi_mail_domains())
+    # Bounded, so that long input without an address stays fast
+    secret_address_re = re.compile(r"[\w.+-]{1,64}@(?:%s)\b" % domains, re.IGNORECASE)
+
+    def redact(match):
+        decoded_urls = _get_decoded_urls(match.group(0))
+        for decoded in decoded_urls:
+            for pattern, replacement in replacements.items():
+                secret_match = pattern.search(decoded)
+                if secret_match:
+                    path = secret_match.expand(replacement).rstrip("/")
+                    return f"{settings.SITE_URL}{path}/"
+        if any(secret_address_re.search(decoded) for decoded in decoded_urls):
+            return str(_("<<email address>>"))
+        return match.group(0)
+
+    return URL_RE.sub(redact, content)
+
+
 def short_request_url(name, foirequest, message=None):
     params = {"slug": foirequest.slug}
     if message:
@@ -180,6 +235,7 @@ def get_minimum_redaction_replacements(foirequest: FoiRequest):
 
 
 def apply_minimum_redaction(foirequest: FoiRequest, plaintext: str) -> str:
+    plaintext = redact_encoded_secret_urls(plaintext)
     replacements = get_minimum_redaction_replacements(foirequest)
     plaintext = apply_text_replacements(plaintext, replacements)
     return plaintext
@@ -191,7 +247,7 @@ def redact_plaintext_with_request(
     replacements = get_secret_url_replacements()
     user_replacements = foirequest.user.get_redactions()
     return redact_plaintext(
-        plaintext,
+        redact_encoded_secret_urls(plaintext),
         redact_greeting=redact_greeting,
         redact_closing=redact_closing,
         user_replacements=user_replacements,
