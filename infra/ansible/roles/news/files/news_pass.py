@@ -4,6 +4,8 @@
     news-pass                 the pass for the latest start time (the timer and boot runs)
     news-pass tests           the source tests (the `news-tests` unit)
     news-pass command ARGS    a `news` command, for the owner
+    news-pass command --image NAME@sha256:DIGEST run --dry-run
+                              a dry run with an image before it is released
     news-pass command --input FOLDER ARGS
                               the same, with FOLDER readable at /input (for `import`)
     news-pass fallback        the image a third attempt would use
@@ -31,7 +33,7 @@ import time
 import urllib.request
 import uuid
 from collections import deque
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta, timezone
 from email.message import EmailMessage
 from pathlib import Path
@@ -40,13 +42,17 @@ from zoneinfo import ZoneInfo
 UTC = timezone.utc  # `datetime.UTC` needs Python 3.11
 IRISH = ZoneInfo("Europe/Dublin")
 STARTS = (10, 18)  # o'clock, Irish time; as job/schedule.py
-UID = 10001  # the image's user
+UID = 10710  # the image's user; no other service on the server runs as it
 ATTEMPTS = 3
 MESSAGE_BYTES = 10_000  # healthchecks.io keeps this much of a ping's body
 RESULT_BYTES = 1_000_000
 TESTS_FOR = timedelta(hours=3)
 TESTS_END = (17, 30)  # Irish time
 TESTS_GRACE = 900  # for the job to stop by itself and save
+# What the job prints is kept by Docker until the container is removed.
+LOG_LIMITS = ("--log-driver", "json-file", "--log-opt", "max-size=10m", "--log-opt", "max-file=2")
+BY_DIGEST = re.compile(r"[A-Za-z0-9][A-Za-z0-9._/:-]*@sha256:[0-9a-f]{64}")
+DRY_RUN = ["run", "--dry-run"]  # all that an image not yet released may do
 # The commands the job advises. Nothing else from its output becomes the next step.
 ADVICE = re.compile(r"run: (news (?:accept-loss|state use state/news-\d{8}T\d{6}Z\.db\.gz))")
 
@@ -400,7 +406,7 @@ class NewsPass:
             env |= {"PIN_STATE_DIR": "/trial/state", "PIN_PUBLISH_DIR": "/trial/publish"}
             mounts = [*mounts, f"{s.trial_dir}:/trial"]
         args = [s.docker, "run", "--rm", "--name", s.container, "--init", "--pull=never",
-                "--network", s.network, "--memory", s.memory, "--memory-swap", s.memory,
+                *LOG_LIMITS, "--network", s.network, "--memory", s.memory, "--memory-swap", s.memory,
                 "--cpus", s.cpus, "--pids-limit", s.pids, "--oom-score-adj", "500",
                 "--user", f"{UID}:{UID}", "--read-only", "--cap-drop", "ALL",
                 "--security-opt", "no-new-privileges",
@@ -498,6 +504,12 @@ class NewsPass:
         def superseded() -> bool:
             return latest_start(self.clock()) != start
 
+        # A catch-up or boot run can fail, storage being down, after the pass of this
+        # start time was good. That is logged, and raises no alert.
+        last = read_json(s.directory / "images.json").get("last")
+        had_good = isinstance(last, dict) and last.get("start") == start_id
+        alert = "/log" if had_good else "/fail"
+
         for n in range(1, ATTEMPTS + 1):
             if n > 1:
                 if not superseded():
@@ -511,10 +523,10 @@ class NewsPass:
             self.keep_list(done.result)
             text = self.message(start_id, image, n, done)
             if previous:
-                ping(s.ping_version, "/fail", text)
+                ping(s.ping_version, alert, text)
             if not done.good:
                 say(f"attempt {n} failed: {self.clean(done.error)}")
-                ping(s.ping_pass, "/fail" if n == ATTEMPTS else "/log", text)
+                ping(s.ping_pass, alert if n == ATTEMPTS else "/log", text)
                 continue
             if not done.already:
                 self.record_good(start_id, image)
@@ -594,6 +606,7 @@ def main(argv: list[str] | None = None, env=None, *, clock=lambda: datetime.now(
     sub.add_parser("fallback", help="print the image a third attempt would use")
     command = sub.add_parser("command", help="run a `news` command")
     command.add_argument("--input", help="a folder of input files, mounted read-only at /input")
+    command.add_argument("--image", help="another image, by digest; only for `run --dry-run`")
     command.add_argument("args", nargs=argparse.REMAINDER)
     args = parser.parse_args(argv)
     try:
@@ -611,6 +624,12 @@ def main(argv: list[str] | None = None, env=None, *, clock=lambda: datetime.now(
         say(fallback_image(settings.directory, settings.image))
         return 0
     if args.what == "command":
+        if args.image is not None:
+            if args.args != DRY_RUN or args.input or not BY_DIGEST.fullmatch(args.image):
+                say("error: --image takes NAME@sha256:DIGEST and only: run --dry-run")
+                return 2
+            # `other` records nothing, so the record of good images stays as it is.
+            news = NewsPass(replace(settings, image=args.image), clock, sleep)
         mounts = ()
         if folder := args.input:
             # Docker would create a missing folder, and ":" would change the mount.
