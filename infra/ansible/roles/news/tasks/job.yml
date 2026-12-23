@@ -1,0 +1,175 @@
+---
+# Fail before changing anything. assert prints the expression, never the value.
+- name: Check the news settings and vault variables
+  ansible.builtin.assert:
+    that:
+      - news_mode in ['live', 'trial']
+      - news_image is search('@sha256:[0-9a-f]{64}$')
+      - news_ping_pass_url | length > 0
+      - news_ping_version_url | length > 0
+      - "\"'\" not in news_ping_pass_url ~ news_ping_version_url"
+      - news_mode == 'trial' or news_state_key | length > 0
+      - news_mode == 'trial' or news_feeds_key | length > 0
+      - news_mode == 'trial' or news_restic_password | length > 0
+    quiet: true
+    fail_msg: >-
+      Missing or invalid news settings. news_image is name@sha256:digest. The
+      vault needs, for trial mode, vault_news_trial_ping_pass_url and
+      vault_news_trial_ping_version_url; for live mode,
+      vault_news_ping_pass_url, vault_news_ping_version_url,
+      vault_news_state_bunny_key, vault_news_feeds_bunny_key and
+      vault_news_restic_password. Both use vault_ghcr_read_token.
+
+# Installed by the netdata and backup roles, which `--tags news` does not run.
+- name: Look for msmtp and restic
+  ansible.builtin.shell: command -v msmtp && { [ {{ news_mode }} = trial ] || test -x {{ news_restic_bin }}; }
+  changed_when: false
+  check_mode: false
+
+- name: Create the news folders
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: "{{ news_config_dir }}", mode: "0700" }
+    - { path: /usr/local/lib/news, mode: "0755" }
+    - { path: "{{ news_dir }}", mode: "0755" }
+    - { path: "{{ news_trial_dir }}", mode: "0755" }
+
+- name: Install python3-requests (needed by docker_login)
+  ansible.builtin.apt:
+    name: python3-requests
+    state: present
+
+- name: Log in to the registry (the news image is private)
+  community.docker.docker_login:
+    registry_url: "{{ news_registry }}"
+    username: "{{ news_registry_username }}"
+    password: "{{ news_registry_password }}"
+  when: news_registry_username | length > 0
+  no_log: true
+
+# Before the settings name it: the job's container is run with --pull=never.
+- name: Pull the released image by digest
+  ansible.builtin.command: docker pull {{ news_image | quote }}
+  register: news_pull
+  changed_when: "'Downloaded newer image' in news_pull.stdout"
+
+- name: Install news-pass, news and the state copy
+  ansible.builtin.copy:
+    src: "{{ item.src }}"
+    dest: "{{ item.dest }}"
+    owner: root
+    group: root
+    mode: "{{ item.mode }}"
+  loop:
+    - { src: news_pass.py, dest: /usr/local/lib/news/news_pass.py, mode: "0644" }
+    - { src: news-pass, dest: /usr/local/sbin/news-pass, mode: "0755" }
+    - { src: news, dest: /usr/local/sbin/news, mode: "0755" }
+    - { src: news-state-copy, dest: /usr/local/sbin/news-state-copy, mode: "0755" }
+
+- name: Write the secrets and settings files (root only)
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "{{ news_config_dir }}/{{ item }}"
+    owner: root
+    group: root
+    mode: "0600"
+  loop: [job.env, news-pass.env]
+  no_log: true
+
+# news-pass knows the record (news_dir/images.json). Recorded images are never
+# removed by this role. A new server has no record and prints nothing.
+- name: Ask news-pass for the previous good image
+  ansible.builtin.command: /usr/local/sbin/news-pass fallback
+  register: news_fallback
+  changed_when: false
+  when: not ansible_check_mode
+
+- name: Pull the previous image by digest
+  ansible.builtin.command: docker pull {{ news_fallback.stdout | trim | quote }}
+  register: news_pull_previous
+  changed_when: "'Downloaded newer image' in news_pull_previous.stdout"
+  when:
+    - not ansible_check_mode
+    - news_fallback.stdout | trim | length > 0
+
+- name: Deploy the news units
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    mode: "0644"
+  loop:
+    - news-pass.service
+    - news-tests.service
+    - news-pass.timer
+    - news-state-copy.service
+    - news-state-copy.timer
+  register: news_units
+
+- name: Reload systemd
+  ansible.builtin.systemd:
+    daemon_reload: true
+  when: news_units is changed and not ansible_check_mode
+
+# A first --check run has no units yet.
+- name: Turn the pass timer on or off (boot, pass and catch-up runs)
+  ansible.builtin.systemd:
+    name: news-pass.timer
+    enabled: "{{ news_timer_enabled }}"
+    state: "{{ 'started' if news_timer_enabled else 'stopped' }}"
+  when: not ansible_check_mode
+
+- name: Apply changed timer times
+  ansible.builtin.systemd:
+    name: news-pass.timer
+    state: restarted
+  when:
+    - not ansible_check_mode
+    - news_timer_enabled
+    - news_units.results | selectattr('item', 'eq', 'news-pass.timer') | selectattr('changed') | list | length > 0
+
+- name: Set up the monthly state copy
+  when: news_mode == 'live'
+  block:
+    - name: Write the state copy's password file (root only)
+      ansible.builtin.copy:
+        content: "{{ news_restic_password }}\n"
+        dest: "{{ news_config_dir }}/restic.pass"
+        owner: root
+        group: root
+        mode: "0600"
+      no_log: true
+
+    - name: Write the state copy's settings
+      ansible.builtin.template:
+        src: state-copy.env.j2
+        dest: "{{ news_config_dir }}/state-copy.env"
+        owner: root
+        group: root
+        mode: "0600"
+
+    - name: Initialise the state copy's own restic repository (idempotent)
+      ansible.builtin.command:
+        argv: "{{ [news_restic_bin, '-r', news_restic_repo]
+                  + (['-o', 'sftp.args=' ~ news_restic_sftp_args] if news_restic_repo.startswith('sftp:') else [])
+                  + ['init'] }}"
+      environment:
+        RESTIC_PASSWORD_FILE: "{{ news_config_dir }}/restic.pass"
+        HOME: /root
+      register: news_restic_init
+      failed_when: >
+        news_restic_init.rc != 0 and
+        ('already initialized' not in news_restic_init.stderr) and
+        ('config file already exists' not in news_restic_init.stderr)
+      changed_when: news_restic_init.rc == 0
+
+- name: Turn the monthly state copy on or off
+  ansible.builtin.systemd:
+    name: news-state-copy.timer
+    enabled: "{{ news_mode == 'live' and news_timer_enabled }}"
+    state: "{{ 'started' if news_mode == 'live' and news_timer_enabled else 'stopped' }}"
+  when: not ansible_check_mode

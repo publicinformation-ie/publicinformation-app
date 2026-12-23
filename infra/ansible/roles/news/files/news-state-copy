@@ -1,0 +1,87 @@
+#!/usr/bin/env python3
+"""Put the latest saved state into its own restic repository; keep 12 months.
+
+Run by news-state-copy.service, with its settings from /etc/news/state-copy.env.
+It only reads the state zone. The storage key stays out of argv and messages.
+"""
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import urllib.request
+from email.message import EmailMessage
+from pathlib import Path
+
+NAME = re.compile(r"state/news-\d{8}T\d{6}Z\.db\.gz")
+env = os.environ
+
+
+def job_env() -> dict:
+    lines = Path(env.get("NEWS_JOB_ENV", "/etc/news/job.env")).read_text().splitlines()
+    return dict(line.split("=", 1) for line in lines if "=" in line and line[0] != "#")
+
+
+def fetch(settings: dict, key: str) -> bytes:
+    base = env.get("NEWS_STORAGE_BASE", "https://storage.bunnycdn.com")
+    request = urllib.request.Request(f"{base}/{settings['STATE_BUNNY_ZONE']}/{key}",
+                                     headers={"AccessKey": settings["STATE_BUNNY_KEY"]})
+    with urllib.request.urlopen(request, timeout=120) as response:
+        return response.read()
+
+
+def restic(*args: str) -> None:
+    command = [env.get("NEWS_RESTIC", "/usr/local/bin/restic")]
+    if sftp := env.get("NEWS_RESTIC_SFTP_ARGS"):
+        command += ["-o", f"sftp.args={sftp}"]
+    subprocess.run([*command, *args], check=True)
+
+
+def copy() -> str:
+    settings = job_env()
+    folder = Path(env.get("NEWS_COPY_DIR", "/var/lib/news-state-copy"))
+    shutil.rmtree(folder, ignore_errors=True)
+    folder.mkdir(mode=0o700, parents=True)
+    # The same file names every month: restic groups snapshots by path.
+    for attempt in (1, 2):  # a pass may save a new state between the two reads
+        latest = fetch(settings, "state/latest.json")
+        pointer = json.loads(latest)
+        if not NAME.fullmatch(pointer["state"]):
+            raise ValueError("state/latest.json does not name a state object")
+        state = fetch(settings, pointer["state"])
+        if len(state) == pointer["size"] and hashlib.sha256(state).hexdigest() == pointer["sha256"]:
+            break
+        if attempt == 2:
+            raise ValueError(f"{pointer['state']} does not match state/latest.json")
+    (folder / "latest.json").write_bytes(latest)
+    (folder / "state.db.gz").write_bytes(state)
+    (folder / "good.json").write_bytes(fetch(settings, "state/good.json"))
+    restic("unlock")  # removes only locks of processes that are gone
+    restic("backup", "--host", "news", "--tag", "news-state", str(folder))
+    restic("forget", "--host", "news", "--tag", "news-state", "--group-by", "host,tags",
+           "--keep-monthly", "12", "--prune")
+    restic("check")
+    shutil.rmtree(folder)
+    return pointer["state"]
+
+
+def tell(problem: str) -> None:
+    mail = EmailMessage()
+    mail["To"] = env["NEWS_MAIL_TO"]
+    if env.get("NEWS_MAIL_FROM"):
+        mail["From"] = env["NEWS_MAIL_FROM"]
+    mail["Subject"] = "News: the monthly state copy failed"
+    mail.set_content(f"{problem}\n\non the server: journalctl -u news-state-copy\n")
+    subprocess.run([env.get("NEWS_MSMTP", "msmtp"), "-t"], input=bytes(mail), timeout=120, check=True)
+
+
+if __name__ == "__main__":
+    try:
+        print(f"copied {copy()}")
+    except Exception as e:
+        problem = f"{type(e).__name__}: {e}"
+        print(f"error: {problem}", file=sys.stderr)
+        tell(problem)
+        sys.exit(1)

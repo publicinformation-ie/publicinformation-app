@@ -1,0 +1,14 @@
+[Unit]
+Description=News: source tests
+# Wants, not Requires: news-pass checks the rules itself and reports what fails.
+Wants=network-online.target docker.service news-firewall.service
+After=network-online.target docker.service news-firewall.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/news-pass tests
+# news-pass has its own limits.
+TimeoutStartSec=infinity
+# On a stop, only news-pass is signalled; it kills its container and cleans up.
+KillMode=mixed
+TimeoutStopSec=180

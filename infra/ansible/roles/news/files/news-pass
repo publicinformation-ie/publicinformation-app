@@ -1,0 +1,7 @@
+#!/bin/sh
+# `news-pass`: news_pass.py with its settings. Run as root.
+set -eu
+set -a
+. /etc/news/news-pass.env
+set +a
+exec /usr/bin/python3 /usr/local/lib/news/news_pass.py "$@"

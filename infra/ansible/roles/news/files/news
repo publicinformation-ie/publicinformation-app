@@ -1,0 +1,4 @@
+#!/bin/sh
+# Owner commands: `news status`, `news held`, ... in the job's container, under
+# the same lock as a pass. For `import`: news --input /folder import ...
+exec /usr/local/sbin/news-pass command "$@"

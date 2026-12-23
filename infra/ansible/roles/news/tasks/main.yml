@@ -1,5 +1,5 @@
-# Network isolation only; the crawler job itself is not deployed yet.
-# Whatever runs it must first pass `news-firewall check`.
+# Network isolation first; the job (job.yml) once news_image is set.
+# news-pass runs `news-firewall check` before every container.
 - name: Install news firewall script
   ansible.builtin.copy:
     src: news-firewall
@@ -44,3 +44,7 @@
   ansible.builtin.command: /usr/local/sbin/news-firewall check
   changed_when: false
   when: not ansible_check_mode
+
+- name: Install the news job
+  ansible.builtin.import_tasks: job.yml
+  when: news_image | length > 0

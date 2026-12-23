@@ -123,7 +123,8 @@ universal = true
 include = ["froide*"]
 
 [tool.ruff]
-exclude = ["migrations", "build", "node_modules"]
+# news_pass.py is a copy from publicinformation-news and keeps that repository's style.
+exclude = ["migrations", "build", "node_modules", "infra/ansible/roles/news/files/news_pass.py"]
 
 [tool.ruff.lint]
 ignore = ["E501", "C901"]
