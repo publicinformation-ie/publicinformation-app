@@ -11,7 +11,7 @@ The index in `{{ data_dir }}/search/meili` is a derived copy and can be rebuilt 
 
 ## Vault variables
 
-All are required, in `group_vars/all/vault.yml`. A full playbook run fails at this role until they exist.
+All are required, in `group_vars/all/vault.yml`. Add them before any full playbook run: the `froide` role runs first, so a missing one updates the app and then fails the play at this role.
 
 | Variable | Value |
 | --- | --- |
@@ -20,8 +20,10 @@ All are required, in `group_vars/all/vault.yml`. A full playbook run fails at th
 | `vault_search_github_dispatch_token` | Fine-grained GitHub token with *Contents: write* on `publicinformation-web` only. May be `""`, which turns rebuild requests off |
 | `vault_search_web_read_key_sha256` | sha256 (64 lowercase hex characters) of the web read key |
 | `vault_search_web_ingest_key_sha256` | sha256 of the web ingest key |
+| `vault_search_app_read_key` | Plaintext read key for the FOI app (`app-requests` scope); the template derives its sha256. Set it as `search_gateway_read_key: "{{ vault_search_app_read_key }}"` in `group_vars/all/vars.yml` at rollout step 5 of `docs/PRODUCTION_DEPLOY.md` (it becomes `DJANGO_SEARCH_GATEWAY_READ_KEY` in the app env) |
+| `vault_search_app_ingest_key` | Plaintext ingest key for the FOI app (`app-requests` scope); the template derives its sha256. Set it as `search_gateway_ingest_key: "{{ vault_search_app_ingest_key }}"` in `group_vars/all/vars.yml` at rollout step 3, after the content review (it becomes `DJANGO_SEARCH_GATEWAY_INGEST_KEY` in the app env). Must differ from the read key |
 
-Generate an API key and its hash (the plaintext goes to the consumer, only the hash to the vault):
+The two app keys go into the vault in plaintext: `openssl rand -hex 32` each. For a web key, generate the key and its hash (the plaintext goes to the consumer, only the hash to the vault):
 
 ```bash
 key=$(openssl rand -hex 32); echo "key:    $key"; echo "sha256: $(printf %s "$key" | shasum -a 256 | cut -d' ' -f1)"

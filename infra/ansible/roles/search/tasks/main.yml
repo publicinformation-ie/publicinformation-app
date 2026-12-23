@@ -14,16 +14,23 @@
       - vault_search_github_dispatch_token is defined
       - vault_search_web_read_key_sha256 is defined
       - vault_search_web_ingest_key_sha256 is defined
+      - vault_search_app_read_key is defined
+      - vault_search_app_ingest_key is defined
       - vault_meili_master_key | length >= 32
       - vault_search_web_read_key_sha256 is match('^[0-9a-f]{64}$')
       - vault_search_web_ingest_key_sha256 is match('^[0-9a-f]{64}$')
+      - vault_search_app_read_key | length >= 32
+      - vault_search_app_ingest_key | length >= 32
+      - vault_search_app_read_key != vault_search_app_ingest_key
     quiet: true
     fail_msg: >-
       Missing or invalid search vault variables. group_vars/all/vault.yml needs
       vault_meili_master_key (at least 32 characters), vault_ghcr_read_token,
       vault_search_github_dispatch_token (may be empty),
       vault_search_web_read_key_sha256 and vault_search_web_ingest_key_sha256
-      (64 lowercase hex characters each). See roles/search/README.md.
+      (64 lowercase hex characters each), and vault_search_app_read_key and
+      vault_search_app_ingest_key (at least 32 characters each, different
+      from each other). See roles/search/README.md.
 
 - name: Create search directory (also the compose project directory, project "search")
   ansible.builtin.file:
