@@ -900,7 +900,11 @@ class TestBase(Base):
 
     ALLOWED_HOSTS = ("localhost", "testserver")
 
-    ELASTICSEARCH_INDEX_PREFIX = "froide_test"
+    # One set of indices per pytest-xdist worker: tests rebuild them, which
+    # would otherwise delete an index another worker is searching.
+    ELASTICSEARCH_INDEX_PREFIX = "_".join(
+        filter(None, ("froide_test", os.environ.get("PYTEST_XDIST_WORKER")))
+    )
 
     MESSAGE_STORAGE = "django.contrib.messages.storage.cookie.CookieStorage"
     CACHES = {
