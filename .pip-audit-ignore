@@ -1,2 +1,3 @@
-# pip-audit ignore list. Empty after the 2026-12-02 upstream sync (all earlier entries were fixed by upstream bumps).
+# pip-audit ignore list. Add an ID only with a reason and date; remove it once a fixed release is out.
 # Format: <vuln-id>  # package installed -> fixed-in
+CVE-2026-137940  # pillow 13.0.0 -> none yet (2026-12-23). Crash in ImageMath integer divide/modulo; neither the app nor its dependencies call ImageMath.
