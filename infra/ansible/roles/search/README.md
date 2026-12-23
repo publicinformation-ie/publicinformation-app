@@ -9,6 +9,10 @@ Runs the shared search service ([publicinformation-search](https://github.com/pu
 
 The index in `{{ data_dir }}/search/meili` is a derived copy and can be rebuilt from the producers.
 
+## Logs
+
+The gateway runs with `--no-access-log`, because request lines contain what people search for; warnings and engine calls are still logged. Both containers keep at most 3 log files of 10 MB. The `command` in `compose-search.yaml.j2` repeats the image's own command, so check it when the gateway's Dockerfile changes.
+
 ## Vault variables
 
 All are required, in `group_vars/all/vault.yml`. Add them before any full playbook run: the `froide` role runs first, so a missing one updates the app and then fails the play at this role.
