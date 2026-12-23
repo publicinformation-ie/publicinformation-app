@@ -4,10 +4,12 @@ from django.utils.translation import gettext_lazy as _
 import django_filters
 
 from froide.georegion.models import GeoRegion
+from froide.helper.search.database import DatabaseFilterSetMixin
 from froide.helper.search.filters import BaseSearchFilterSet
 from froide.helper.widgets import BootstrapSelect
 
 from .models import Category, Classification, Jurisdiction, PublicBody
+from .querysets import filter_public_bodies_by_name
 
 
 class PublicBodySearchMixin:
@@ -109,3 +111,50 @@ class PublicBodyAPIFilterSet(PublicBodySearchMixin, BaseSearchFilterSet):
             "regions",
             "regions_kind",
         ]
+
+
+class PublicBodyDatabaseFilterSet(DatabaseFilterSetMixin, PublicBodyFilterSet):
+    """Directory filters applied with the Django ORM."""
+
+    def auto_query(self, qs, name, value):
+        if value:
+            return filter_public_bodies_by_name(qs, value)
+        return qs.order_by("name", "pk")
+
+    def filter_jurisdiction(self, qs, name, value):
+        return qs.filter(jurisdiction_id=value.id)
+
+    def filter_category(self, qs, name, value):
+        return qs.filter(categories__in=Category.get_tree(parent=value)).distinct()
+
+    def filter_classification(self, qs, name, value):
+        return qs.filter(classification__in=Classification.get_tree(parent=value))
+
+
+class PublicBodyAPIDatabaseFilterSet(DatabaseFilterSetMixin, PublicBodyAPIFilterSet):
+    """API search filters applied with the Django ORM."""
+
+    def auto_query(self, qs, name, value):
+        if value:
+            return filter_public_bodies_by_name(qs, value)
+        return qs.order_by("name", "pk")
+
+    def filter_jurisdiction(self, qs, name, value):
+        return qs.filter(jurisdiction_id=value.id)
+
+    def filter_category(self, qs, name, value):
+        return qs.filter(categories__in=Category.get_tree(parent=value)).distinct()
+
+    def filter_classification(self, qs, name, value):
+        return qs.filter(classification__in=Classification.get_tree(parent=value))
+
+    def filter_regions(self, qs, name, value):
+        if not value:
+            return qs
+        region_ids = []
+        for region in value:
+            region_ids.extend(r.pk for r in GeoRegion.get_tree(parent=region))
+        return qs.filter(regions__in=region_ids).distinct()
+
+    def filter_regions_kind(self, qs, name, value):
+        return qs.filter(regions__kind=value).distinct()

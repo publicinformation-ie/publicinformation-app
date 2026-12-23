@@ -49,9 +49,13 @@ def test_production_config_turns_search_off():
 
 
 def test_search_stays_on_outside_production():
-    assert froide_settings.Base.FROIDE_SEARCH_ENABLED is True
-    assert froide_settings.Dev.FROIDE_SEARCH_ENABLED is True
-    assert froide_settings.Test.FROIDE_SEARCH_ENABLED is True
+    def is_on(config):
+        value = config.FROIDE_SEARCH_ENABLED
+        return value.default if hasattr(value, "default") else value
+
+    assert is_on(froide_settings.Base) is True
+    assert is_on(froide_settings.Dev) is True
+    assert is_on(froide_settings.Test) is True
 
 
 @pytest.mark.django_db
@@ -106,13 +110,21 @@ def test_public_body_search_api_answers_from_database(client, es_query):
         name="Practice Finance Body", extra_data={PRACTICE_MARKER_KEY: True}
     )
 
+    # The search index query includes the same bodies: confirmed, minus
+    # practice bodies.
     response = client.get(reverse("api:publicbody-search") + "?q=financ&language=en")
 
     assert response.status_code == 200
     data = response.json()
     # The keys read by the picker (store/index.js setSearchResults, pagination)
     assert set(data) == {"meta", "objects", "facets"}
-    assert data["facets"] == {"fields": {}}
+    assert set(data["facets"]["fields"]) == {
+        "jurisdiction",
+        "classification",
+        "categories",
+        "regions",
+    }
+    assert data["facets"]["fields"]["jurisdiction"] == [[body.jurisdiction_id, 1]]
     assert data["meta"]["total_count"] == 1
     assert data["meta"]["next"] is None
     assert data["meta"]["previous"] is None
@@ -145,9 +157,7 @@ def test_public_body_search_api_orders_by_name_and_paginates(client, es_query):
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize(
-    "url_name", ["foirequest-list", "publicbody-list", "document-search"]
-)
+@pytest.mark.parametrize("url_name", ["foirequest-list", "document-search"])
 @search_disabled
 def test_search_pages_show_unavailable_notice(client, es_query, url_name):
     response = client.get(reverse(url_name) + "?q=anything")
@@ -164,7 +174,7 @@ def test_search_pages_show_unavailable_notice(client, es_query, url_name):
 @pytest.mark.django_db
 @pytest.mark.parametrize(
     "url_name",
-    ["foirequest-list_feed", "foirequest-list_feed_atom", "document-search_feed"],
+    ["document-search_feed"],
 )
 @search_disabled
 def test_search_feeds_are_empty(client, es_query, url_name):
@@ -180,20 +190,31 @@ def test_search_feeds_are_empty(client, es_query, url_name):
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("url", ["/api/v1/request/search/", "/api/v1/page/"])
 @search_disabled
-def test_search_apis_are_empty_without_touching_elasticsearch(
-    client, es_query, caplog, url
+def test_document_search_api_is_empty_without_touching_elasticsearch(
+    client, es_query, caplog
 ):
     FoiRequestFactory()
 
-    response = client.get(url + "?q=request")
+    response = client.get("/api/v1/page/?q=request")
 
     assert response.status_code == 200
     assert response.json()["objects"] == []
     assert response.json()["meta"]["total_count"] == 0
     es_query.assert_not_called()
     assert [r for r in caplog.records if r.levelno >= logging.ERROR] == []
+
+
+@pytest.mark.django_db
+@search_disabled
+def test_request_search_api_reports_unavailable_without_gateway(client, es_query):
+    FoiRequestFactory()
+
+    response = client.get("/api/v1/request/search/?q=request")
+
+    assert response.status_code == 503
+    assert response["Retry-After"]
+    es_query.assert_not_called()
 
 
 @pytest.mark.django_db

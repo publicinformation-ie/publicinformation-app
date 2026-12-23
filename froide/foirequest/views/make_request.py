@@ -386,6 +386,9 @@ class MakeRequestView(FormView):
                     "Skip this part next time and start at “Choose public body” (optional)"
                 ),
                 "error": _("Error"),
+                "searchUnavailable": _(
+                    "Search is unavailable right now. You can continue with your request."
+                ),
                 "none": _("None chosen"),
                 "toPb": _("To:"),
                 "to": _("to"),

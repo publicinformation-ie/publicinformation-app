@@ -5,6 +5,7 @@ from django.db.models import Prefetch, Q
 from django_filters import rest_framework as filters
 from rest_framework import viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import ValidationError
 from rest_framework.settings import api_settings
 from rest_framework_jsonp.renderers import JSONPRenderer
 
@@ -14,8 +15,12 @@ from froide.helper.api_utils import (
 )
 from froide.helper.search import SearchQuerySetWrapper
 from froide.helper.search.api_views import ESQueryMixin
+from froide.helper.search.database import get_database_facets
 from froide.practice.predicates import exclude_practice_bodies
-from froide.publicbody.filters import PublicBodyAPIFilterSet
+from froide.publicbody.filters import (
+    PublicBodyAPIDatabaseFilterSet,
+    PublicBodyAPIFilterSet,
+)
 
 from .documents import PublicBodyDocument
 from .models import (
@@ -311,16 +316,41 @@ class PublicBodyViewSet(
         return self.search_view(request)
 
     def database_search_view(self, request):
-        """
-        Name match only (other filters are ignored, no facet counts), in the
-        same response shape as the Elasticsearch search.
-        """
-        # Same bodies the search index holds: confirmed, minus practice bodies
-        qs = exclude_practice_bodies(PublicBody.objects.get_directory())
-        query = request.GET.get("q")
-        if query:
-            qs = qs.filter(name__icontains=query)
-        page = self.paginate_queryset(self.optimize_query(qs.order_by("name", "pk")))
+        """Search the directory from Postgres when no search engine is configured."""
+        base_qs = exclude_practice_bodies(PublicBody.objects.get_directory())
+        filterset = PublicBodyAPIDatabaseFilterSet(
+            request.GET,
+            queryset=base_qs,
+        )
+        if not filterset.is_valid():
+            raise ValidationError(filterset.errors)
+        qs = filterset.qs
+
+        facet_config = {
+            "jurisdiction": {},
+            "classification": {},
+            "categories": {},
+            "regions": {},
+        }
+        facet_data = get_database_facets(
+            base_qs,
+            filterset,
+            facet_config,
+            {
+                "jurisdiction": "jurisdiction_id",
+                "classification": "classification_id",
+                "categories": "categories",
+                "regions": "regions",
+            },
+        )
+        self.database_facets = {
+            "fields": {
+                key: [[b["key"], b["doc_count"]] for b in info["buckets"]]
+                for key, info in facet_data.items()
+            }
+        }
+
+        page = self.paginate_queryset(self.optimize_query(qs))
         serializer = self.get_serializer(page, many=True)
         return self.get_paginated_response(serializer.data)
 
@@ -338,6 +368,8 @@ class PublicBodyViewSet(
         if self.action == "search":
             if hasattr(self, "sqs"):
                 ctx["facets"] = self.sqs.get_aggregations()
+            elif hasattr(self, "database_facets"):
+                ctx["facets"] = self.database_facets
         return ctx
 
     def get_searchqueryset(self):

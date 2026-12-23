@@ -262,17 +262,8 @@
 
     <!-- API errors -->
 
-    <div v-if="apiError" class="alert alert-danger alert-dismissible">
-      <strong>{{ i18n.error }}</strong
-      ><br />
-      <!-- ugly, but better than nothing? -->
-      <small>{{ apiError }}</small>
-      <button
-        type="button"
-        class="btn-close"
-        :aria-label="i18n.close"
-        @click="apiError = null"
-      ></button>
+    <div v-if="searchUnavailable" class="alert alert-warning" role="status">
+      {{ i18n.searchUnavailable }}
     </div>
 
     <!-- Results with count + pagination -->
@@ -446,10 +437,11 @@ const resultsMeta = ref({})
 const results = ref([])
 
 const isSearching = ref(false)
-const apiError = ref(null)
+const searchUnavailable = ref(false)
 
 const search = () => {
   isSearching.value = true
+  searchUnavailable.value = false
   requestSearchRetrieve({
     query: query.value,
     throwOnError: true
@@ -460,8 +452,10 @@ const search = () => {
       resultsMeta.value = resp.data.meta
       results.value = resp.data.objects
     })
-    .catch((err) => {
-      apiError.value = err
+    .catch(() => {
+      showResults.value = false
+      results.value = []
+      searchUnavailable.value = true
     })
     .finally(() => {
       isSearching.value = false

@@ -23,11 +23,16 @@ Celery Redis URLs, the `.env` task in `infra/ansible/roles/froide/tasks/main.yml
   (Postgres/PostGIS), `redis`, `practice-responder` — every port bound to
   `127.0.0.1` only (Docker's iptables rules bypass UFW, so never `0.0.0.0`).
 - **No Elasticsearch.** It was retired to free memory on the VPS.
-  `Production` sets `FROIDE_SEARCH_ENABLED = False` and turns index syncing
-  off: search pages show "Search is unavailable", "Your requests" and the
-  public body picker read from Postgres, and the other search APIs and feeds
-  return empty results. Dev, test and CI still use Elasticsearch. The old index
-  directory `/mnt/data/elasticsearch` is no longer used and can be deleted.
+  `Production` sets `FROIDE_SEARCH_ENABLED = False` and turns Elasticsearch
+  syncing off. Listing, filtering, facets and feeds come from Postgres; public
+  body search matches names and alternative names through Postgres `unaccent`
+  (migration `publicbody.0056`); request text search uses the shared search
+  gateway (`publicinformation-search`, `app-requests` scope). Document page
+  search and OpenRefine reconciliation remain off. If the gateway is empty in
+  the env or unreachable, browsing still works and text search shows the
+  unavailable notice (503 with `Retry-After` for the search API and feeds).
+  Dev, test and CI still use Elasticsearch. The old index directory
+  `/mnt/data/elasticsearch` is no longer used and can be deleted.
 - **Redis requires a password** (`--requirepass`, vault `vault_redis_password`);
   the Celery broker/result URLs in `.env` carry it, as does the Netdata
   queue-depth module config. Any ad-hoc `manage.py` or ansible task that queues
@@ -95,6 +100,100 @@ ansible all -b --become-user froide --vault-id default@.vault_pass -m shell -a \
 Nightly backups (Postgres + media, Restic to Hetzner Storage Box) and a
 verified restore drill are deployed — see `docs/BACKUP_RESTORE.md` for the
 restore procedure and drill record.
+
+## App request search (shared search gateway)
+
+The FOI app publishes public, listable requests to the `app-requests` scope
+and searches that scope for text queries. Browsing (`/requests/`, directory,
+filters, feeds) never depends on the gateway. Each production deploy below
+needs the maintainer's go-ahead.
+
+**Before you start:**
+
+- Production checks out `main` from GitHub, so merge the change first. Run the
+  playbooks from a clean, up-to-date `main` checkout.
+- Both app keys must be in the vault before ANY full playbook run. The `froide`
+  role runs before the `search` role, so a missing key updates the app and then
+  fails the play part-way. Generate each with `openssl rand -hex 32` (hex is
+  also safe when a shell sources `.env`), and add them as
+  `vault_search_app_read_key` and `vault_search_app_ingest_key` (plaintext,
+  different from each other):
+  ```bash
+  cd infra/ansible
+  ansible-vault edit --vault-id default@.vault_pass group_vars/all/vault.yml
+  ```
+
+**Rollout (staged):**
+
+1. Deploy the scope and keys (`scopes.yaml.j2` hashes the plaintext):
+   ```bash
+   cd infra/ansible
+   ansible-playbook --vault-id default@.vault_pass playbook.yml --tags search,caddy
+   ```
+   Check `curl -s https://search-api.publicinformation.ie/v1/health` lists
+   `app-requests` alongside the seven `web-*` scopes, and that a website
+   search still returns results. Check that each app key is refused (403) on a
+   `web-*` scope: `app-read` on `GET /v1/search?scope=web-foi&q=test`, and
+   `app-ingest` on `GET /v1/scopes/web-foi/rebuild`, each sent as
+   `Authorization: Bearer <key>`. `web-read` has no access to `app-requests`.
+2. Deploy the app with the gateway settings still empty: in
+   `infra/ansible/group_vars/all/vars.yml` keep `search_gateway_url`,
+   `search_gateway_read_key` and `search_gateway_ingest_key` as `""`. The
+   `publicbody.0056` migration enables Postgres `unaccent`. Verify the request
+   list, directory, filters and feeds show content in production and text
+   search still shows the unavailable notice.
+3. Review the text, then index it.
+   - Print exactly the records a sync would send, as JSON. The dry run needs no
+     gateway settings, sends nothing and writes nothing:
+     ```bash
+     cd infra/ansible
+     ansible all -b --become-user froide --vault-id default@.vault_pass -m shell -a \
+       "cd /mnt/data/froide/app && set -a && . ./.env && set +a && \
+        /usr/local/bin/uv run python manage.py sync_search_gateway --dry-run"
+     ```
+   - A person reads every record for private content and approves. With only a
+     handful of public requests this is a manual review; never skip it.
+   - Only then, in `group_vars/all/vars.yml` set
+     `search_gateway_url: "http://127.0.0.1:8095"` and
+     `search_gateway_ingest_key: "{{ vault_search_app_ingest_key }}"`, keep the
+     read key empty, deploy the app, and run the command above without
+     `--dry-run`.
+4. Check the index: compare the gateway's `app-requests` count (health) with the
+   number of records in the dry run, then edit a test request and check the
+   change reaches the index.
+5. Enable text search: set
+   `search_gateway_read_key: "{{ vault_search_app_read_key }}"` in
+   `group_vars/all/vars.yml`, deploy the app, and verify the request list
+   text search, search API, feeds and request wizard's similar-request step.
+   Hide a message on a test request and check its text no longer appears in
+   search results. Check available memory on the VPS after a day.
+
+**Indexing:** saves queue an update of the request's record. Failed updates are
+retried for about 6 hours, and the nightly `sync-search-gateway` beat task
+(01:30 UTC) catches anything after that; it shares an advisory lock with update
+tasks. To remove text sooner, run `sync_search_gateway` by hand.
+
+**Re-sync / full replacement:** run the `manage.py sync_search_gateway` command
+from step 3 without `--dry-run` (or wait for the nightly task). It aborts on any
+rejected document and uses the gateway's rebuild session, so a failed
+replacement leaves the live records searchable.
+
+**Rollback:**
+
+- Text search only: empty `search_gateway_read_key` and deploy the app.
+  Browsing keeps working.
+- Indexing too: empty all three `search_gateway_*` vars and deploy the app.
+  Updates stop, so records left in the gateway go stale until withdrawn or
+  re-synced.
+- Withdraw the app's records: remove the `app-requests` scope and
+  `app-read`/`app-ingest` keys from `roles/search/templates/scopes.yaml.j2`,
+  redeploy `--tags search,caddy`, and delete the `app-requests` index in the
+  engine (the gateway runbook has no procedure for this).
+- Undo the app change: revert the merge on `main` and redeploy. The `unaccent`
+  extension can stay.
+
+**Elasticsearch removal** remains a later project (document page search still
+needs a privacy review), tracked in `docs/STATUS.md`.
 
 ## Outbound circuit breaker alerting
 

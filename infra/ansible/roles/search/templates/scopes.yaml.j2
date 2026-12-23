@@ -6,6 +6,8 @@ scopes:
   - name: {{ scope }}
     facets: [body, status, year]
 {% endfor %}
+  - name: app-requests
+    facets: [body, status, year]
 
 keys:
   # Held server-side by the web site's search adapter.
@@ -20,3 +22,16 @@ keys:
     secret_sha256: "{{ vault_search_web_ingest_key_sha256 }}"
     kind: ingest
     scopes: [{{ web_scopes | join(', ') }}]
+
+  # Held server-side by the FOI app (publicinformation-app).
+  - key_id: app-read
+    secret_sha256: "{{ vault_search_app_read_key | hash('sha256') }}"
+    kind: read
+    scopes: [app-requests]
+    rate_per_min: 600
+
+  # Used by the FOI app's updates and nightly rebuild.
+  - key_id: app-ingest
+    secret_sha256: "{{ vault_search_app_ingest_key | hash('sha256') }}"
+    kind: ingest
+    scopes: [app-requests]

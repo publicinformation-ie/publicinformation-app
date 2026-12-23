@@ -239,6 +239,7 @@
     owner: froide
     group: froide
     mode: "0600"
+  no_log: true
   notify: reload systemd and restart froide services
 
 # DATABASE_URL must be set explicitly here: froide/settings.py's

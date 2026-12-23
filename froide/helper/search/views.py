@@ -4,9 +4,10 @@ from django.urls import reverse
 from django.utils.functional import cached_property
 from django.views.generic import ListView
 
+from .database import get_database_facets
 from .facets import SearchManager
 from .filters import BaseSearchFilterSet
-from .paginator import ElasticsearchPaginator
+from .paginator import DatabasePaginator, ElasticsearchPaginator
 from .queryset import SearchQuerySetWrapper
 
 
@@ -32,11 +33,46 @@ class BaseSearchView(ListView):
     object_template = None
     # False for subclasses that build their list from the database
     uses_search_engine = True
+    # Set to use Postgres when FROIDE_SEARCH_ENABLED is False. The default
+    # (None) keeps the "search is unavailable" notice.
+    database_filterset = None
+    # Facet key -> ORM field (or relation) to group counts by.
+    database_facet_fields = {}
+    # Set by a database-backed view when only the first N gateway matches
+    # were read, so the displayed total is marked incomplete.
+    database_capped = False
+    using_database = False
 
     def get(self, request, *args, **kwargs):
         if self.uses_search_engine and not settings.FROIDE_SEARCH_ENABLED:
-            return self.get_without_search()
-        return super().get(request, *args, **kwargs)
+            if self.database_filterset is None:
+                return self.get_without_search()
+            self.using_database = True
+        else:
+            self.using_database = False
+        try:
+            return super().get(request, *args, **kwargs)
+        except Exception as exc:
+            from froide.search_gateway.client import SearchGatewayUnavailable
+
+            if self.using_database and isinstance(exc, SearchGatewayUnavailable):
+                return self.get_database_unavailable()
+            raise
+
+    def get_database_unavailable(self):
+        """A page whose text query could not be answered by the gateway."""
+        self.object_list = []
+        self.filtered_objs = {}
+        return self.render_to_response(
+            {
+                "view": self,
+                "object_list": [],
+                "search_unavailable": True,
+                "search_browse_url": reverse(self.search_url_name)
+                if self.search_url_name
+                else "",
+            }
+        )
 
     def get_without_search(self):
         """Render a "search is unavailable" notice (feeds come out empty)."""
@@ -87,7 +123,90 @@ class BaseSearchView(ListView):
             s = s.sort("_score")
         return s
 
+    def get_paginator(
+        self, queryset, per_page, orphans=0, allow_empty_first_page=True, **kwargs
+    ):
+        if self.using_database:
+            return DatabasePaginator(
+                queryset,
+                per_page,
+                orphans=orphans,
+                allow_empty_first_page=allow_empty_first_page,
+            )
+        return super().get_paginator(
+            queryset,
+            per_page,
+            orphans=orphans,
+            allow_empty_first_page=allow_empty_first_page,
+            **kwargs,
+        )
+
+    def get_database_base_queryset(self):
+        """Queryset for database mode; required when a view sets a database filterset."""
+        raise NotImplementedError
+
+    def get_database_queryset(self):
+        self.search_manager = self.get_search_manager()
+        self.has_query = self.request.GET.get("q")
+        base_qs = self.get_database_base_queryset()
+        self.database_base_queryset = base_qs
+        qs = self.apply_database_query(base_qs)
+        self.database_queryset_base = qs
+
+        filtered = self.get_database_filterset(
+            self.search_manager.filter_data,
+            queryset=qs,
+        )
+        self.form = None
+        self.database_filterset_obj = None
+        self.filtered_objs = {}
+        if filtered is not None:
+            self.form = filtered.form
+            if not self.form.is_valid():
+                raise Http404
+            data_clean_only = {
+                k: v
+                for k, v in self.search_manager.filter_data.items()
+                if k in self.form.cleaned_data
+            }
+            for _n, field in filtered.form.fields.items():
+                field.widget.data = data_clean_only
+            self.database_filterset_obj = filtered
+            qs = filtered.qs
+            filtered_objs = filtered.form.cleaned_data
+            self.filtered_objs = {k: v for k, v in filtered_objs.items() if v}
+
+        if self.select_related:
+            qs = qs.select_related(*self.select_related)
+        if self.prefetch_related:
+            qs = qs.prefetch_related(*self.prefetch_related)
+        return qs
+
+    def apply_database_query(self, qs):
+        """Hook for narrowing a database queryset to text-search matches."""
+        return qs
+
+    def get_database_filterset(self, *args, **kwargs):
+        return self.database_filterset(
+            *args, **kwargs, view=self, facet_config=self.facet_config
+        )
+
+    def get_database_facets(self, queryset):
+        if not self.show_facets() or not self.facet_config:
+            return {}
+        if not queryset.exists():
+            return {k: {"buckets": []} for k in self.facet_config}
+        facet_data = get_database_facets(
+            self.database_queryset_base,
+            self.database_filterset_obj,
+            self.facet_config,
+            self.database_facet_fields,
+        )
+        return self.search_manager.get_facets(facet_data)
+
     def get_queryset(self):
+        if self.using_database:
+            return self.get_database_queryset()
         s = self.get_search()
         sqs = SearchQuerySetWrapper(s, self.model)
 
@@ -127,7 +246,26 @@ class BaseSearchView(ListView):
             sqs = sqs.add_aggregation(list(self.facet_config.keys()))
         return sqs
 
-    def paginate_queryset(self, sqs, page_size):
+    def paginate_queryset(self, qs, page_size):
+        if self.using_database:
+            return self.paginate_database_queryset(qs, page_size)
+        return self.paginate_search_queryset(qs, page_size)
+
+    def paginate_database_queryset(self, qs, page_size):
+        paginator, page, object_list, is_paginated = super().paginate_queryset(
+            qs, page_size
+        )
+        paginator.capped = self.database_capped
+        self.count = paginator.count
+        self.facets = self.get_database_facets(object_list)
+        object_list = self.decorate_database_page(object_list)
+        return (paginator, page, object_list, is_paginated)
+
+    def decorate_database_page(self, object_list):
+        """Hook to add per-object display data after pagination."""
+        return object_list
+
+    def paginate_search_queryset(self, sqs, page_size):
         """
         Paginate with SearchQuerySet, but return queryset
         """
