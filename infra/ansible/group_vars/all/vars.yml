@@ -28,7 +28,7 @@ search_port: 8095
 # and the read key last at step 5. Point each at the matching vault value
 # (search_gateway_read_key: "{{ vault_search_app_read_key }}") only then.
 search_gateway_url: "http://127.0.0.1:{{ search_port }}"
-search_gateway_read_key: ""
+search_gateway_read_key: "{{ vault_search_app_read_key }}"
 search_gateway_ingest_key: "{{ vault_search_app_ingest_key }}"
 # A main commit SHA of publicinformation-search; CI pushes an image per commit.
 search_image_tag: ce3dd60d4e01734beb276bc13b33960386a10e8c
