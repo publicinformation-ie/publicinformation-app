@@ -200,18 +200,25 @@ https://foi.publicinformation.ie/make-request/to/meath-county-council/
 | Protocol | HTTPS JSON (also CSV) |
 | Auth | Anonymous for public objects. OAuth (IF-03) for the user's own private objects. |
 | Contract | OpenAPI: `/api/v1/schema/`, `froide/openapi-schema.yaml` |
-| Status | **Available, with caveats** (no search engine in production, see below) |
+| Status | **Available** (request listing uses Postgres; request text search uses the shared search gateway; document search is still off, see below) |
 | Limits | 50 per page. Server-side callers only (no CORS). |
 
 **Search endpoints in production** — production runs without Elasticsearch
-(`FROIDE_SEARCH_ENABLED = False`), until search moves to the shared search service:
+(`FROIDE_SEARCH_ENABLED = False`). Search runs against Postgres, with request text search
+using the shared search gateway (`app-requests` scope):
 
 | Endpoint | What it returns in production |
 |---|---|
-| `publicbody/search/` | Database fallback: `q` matches the body name only, ordered by name. Same response shape; `facets.fields` is empty and all other filters are ignored. |
-| `request/search/`, `page/` (including `format=rss`) | 200 with no results. |
-| `publicbody/reconciliation/` (OpenRefine) | 200 with an empty result list per query. |
-| Search-backed web feeds (request list, document search) | Valid feeds with no items. Per-request and per-user-token feeds are unaffected. |
+| `publicbody/search/` | Postgres search over the body's name and alternative names, ignoring case and accents. All filters and facet counts are applied. Same response shape as before. |
+| `request/search/` | Without `q`: public requests from Postgres, newest activity first, with filters and paging. With `q`: requests whose published text matches every word of the query, ordered by relevance (or the chosen sort), then filtered in Postgres. Only public requests are returned, for everyone. If the gateway is unconfigured or unavailable, the response is **503** with a `Retry-After` header. |
+| `request/search/` filters and sort | The filters offered by the request list page (jurisdiction, status, category, classification, campaign, tag, public body, user, organisation, date ranges, duplicate hiding and sort) apply with or without `q`. |
+| `page/` (including `format=rss`) | Still Elasticsearch-only: 200 with no results. Document search is not indexed in the shared gateway. |
+| `publicbody/reconciliation/` (OpenRefine) | 200 with an empty result list per query (unchanged). |
+| Search-backed web feeds (request list, document search) | Request list feeds list the same requests as the list page, for the same filters and query; document search feeds are empty. When the gateway is unavailable, a request feed with a text query answers **503** with `Retry-After`. Per-request and per-user-token feeds are unaffected. |
+
+Request list pages that cannot answer a text query show the "Search is unavailable" notice
+with a link to browse all requests. An empty request index (search gateway configured, no
+matches) is a normal empty result, not an error.
 
 The non-search list routes (`request/`, `publicbody/`, …) read from Postgres and are unaffected.
 
