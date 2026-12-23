@@ -1,6 +1,6 @@
 # Project status and open work
 
-**Audited 2026-11-16, updated 2026-12-02** against code, `infra/` and git history on branch
+**Audited 2026-11-16, updated 2026-12-23** against code, `infra/` and git history on branch
 `prod-hardening`. This is the canonical, **tracked** index of incomplete
 work. Detailed plans, specs and the July security review live in
 `docs/superpowers/`. That directory is **gitignored**, so it exists only on the
@@ -85,7 +85,11 @@ These are not yet verified by tests. Treat them as leads for the reviewer.
 - Snaglist (`docs/Snaglist.md`): Help page; public bodies without email (data repo); "Propose change" gives a 404.
 - Help and knowledge-base content: `content_urls.help`/`throttled` are `/about/` placeholders and the post-upload/attachment help links are hidden until real URLs exist.
 - Search alerts: if `searchalert` is ever re-enabled, `search_alert_update_due` must be added to the beat schedule.
-- **Elasticsearch removal (deferred, separate project; not started).** Production already runs without Elasticsearch (`FROIDE_SEARCH_ENABLED = False`), and Meilisearch in the shared `publicinformation-search` gateway has **not** replaced it in the app (the app does not call the gateway yet). Dev and CI still run Elasticsearch 8.19.25 via `compose-dev.yaml`; 20 app files import Elasticsearch libraries, and the Dec 2026 CI test flakes are Elasticsearch index races. Decide first: port app search to the Meilisearch gateway, or drop the app's search feature and delete Elasticsearch with it. Scope and facts: `docs/superpowers/specs/2026-12-15-elasticsearch-removal-note.md` (local, gitignored).
+- **App search restored (2026-12-23).** Production has no Elasticsearch (`FROIDE_SEARCH_ENABLED = False`). Lists, filters, facets, feeds and public body search read from Postgres. Request text search uses the shared `publicinformation-search` gateway (`app-requests` scope): it returns ranked ids, and Postgres decides what is visible. Requests are indexed on save and fully replaced at 01:30 UTC. Rollout and rollback: `docs/PRODUCTION_DEPLOY.md`. Open:
+  - Record available memory on the VPS after a day of use (1,861 MB available right after launch).
+  - The gateway writes search terms to its container log, which has no size limit. Turn off its access log and set log rotation.
+  - The gateway runbook has no steps for deleting a scope's index.
+- **Elasticsearch removal (deferred, separate project; not started).** Decide on document page search first: it still depends on Elasticsearch, is off in production, and needs a privacy review before it could move to the gateway. After that, Elasticsearch can go from the code, dev and CI. Scope and facts: `docs/superpowers/specs/2026-12-15-elasticsearch-removal-note.md` (local, gitignored).
 - Websockets are not served under WSGI (moderation live updates).
 - Campaign and georegion APIs were kept because the make-request frontend uses them (`similar-request-search.vue`, publicbody choosers).
 - Outbound delivery status is tracked. Upstream gets it from Postfix logs (`check_mail_log` -> `email_left_queue` -> `froide/foirequest/signals.py:461`), but prod sends straight to Scaleway TEM and has no Postfix. The fork now polls the TEM Emails API, keyed by the `250 … queued as <uuid>` captured at send time; see `docs/TEM_DELIVERY_STATUS.md`. `DJANGO_TEM_DELIVERY_TRACKING_ENABLED` ships `false` but is `true` in prod since 2026-12-02, after the live delivered and hard-bounce probes passed (`openspec/changes/archive/2026-12-02-track-tem-delivery-status/tasks.md` 5.3–5.4).
