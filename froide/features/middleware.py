@@ -11,7 +11,9 @@ class DisabledFeatureMiddleware(MiddlewareMixin):
         disabled = disabled_features()
         if not disabled:
             return None
-        name = f"{view_func.__module__}.{view_func.__name__}"
+        # Class instances used as views (e.g. feeds) have no __name__
+        view_name = getattr(view_func, "__name__", type(view_func).__name__)
+        name = f"{view_func.__module__}.{view_name}"
         for feature in disabled:
             for prefix in FEATURE_VIEW_PREFIXES.get(feature, ()):
                 if name.startswith(prefix):
