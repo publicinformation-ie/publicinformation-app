@@ -43,6 +43,7 @@ class Base(Configuration):
             "django.contrib.sitemaps",
             "django.contrib.humanize",
             "django.contrib.gis",
+            "django.contrib.postgres",
             "channels",
             # external
             "django_elasticsearch_dsl",
@@ -82,6 +83,7 @@ class Base(Configuration):
             "froide.practice",
             "froide.outbound_breaker",
             "froide.tem_status",
+            "froide.search_gateway",
             "froide.seeding",
             "froide.features",
             # Semi-external
@@ -476,6 +478,13 @@ class Base(Configuration):
     TEM_DELIVERY_LOOKBACK_HOURS = values.IntegerValue(48)
     TEM_DELIVERY_MAX_OLDER_LOOKUPS = values.IntegerValue(50)
 
+    # Shared search gateway (fork-only, app-requests scope). Empty settings
+    # mean text search is unavailable and nothing is indexed; browsing still
+    # reads from Postgres.
+    SEARCH_GATEWAY_URL = values.Value("")
+    SEARCH_GATEWAY_READ_KEY = values.Value("")
+    SEARCH_GATEWAY_INGEST_KEY = values.Value("")
+
     # ######## Celery #############
 
     CELERY_BEAT_SCHEDULER = "django_celery_beat.schedulers:DatabaseScheduler"
@@ -544,6 +553,7 @@ class Base(Configuration):
         "froide.foirequest.tasks.process_mail": {"queue": "email"},
         "djcelery_email_send_multiple": {"queue": "emailsend"},
         "froide.helper.tasks.search_*": {"queue": "searchindex"},
+        "froide.search_gateway.tasks.*": {"queue": "searchindex"},
         "froide.foirequest.tasks.redact_attachment_task": {"queue": "redact"},
         "froide.foirequest.tasks.ocr_pdf_task": {"queue": "ocr"},
         "filingcabinet.tasks.*": {"queue": "document"},
@@ -570,7 +580,7 @@ class Base(Configuration):
 
     # False when there is no Elasticsearch: search pages show a notice,
     # "My requests" and the public body picker read from the database.
-    FROIDE_SEARCH_ENABLED = True
+    FROIDE_SEARCH_ENABLED = values.BooleanValue(True)
 
     ELASTICSEARCH_INDEX_PREFIX = "froide"
     ELASTICSEARCH_HOST = values.Value("localhost")
@@ -1053,6 +1063,12 @@ class Production(SSLSite, Base):
         k: v
         for k, v in Base.CELERY_BEAT_SCHEDULE.items()
         if k not in ("fetch-mail", "check_mail_log")
+    }
+    # Nightly search gateway reconciliation. 01:30 UTC avoids the website's
+    # 03:00 UTC rebuild and shares the gateway with it sequentially.
+    CELERY_BEAT_SCHEDULE["sync-search-gateway"] = {
+        "task": "froide.search_gateway.tasks.sync_search_gateway",
+        "schedule": crontab(hour=1, minute=30),
     }
 
     # Bugsink DSN (Sentry protocol). Empty disables error reporting.

@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db.models import Q
 from django.utils.translation import gettext_lazy as _
@@ -5,12 +6,18 @@ from django.utils.translation import gettext_lazy as _
 from django_filters import rest_framework as filters
 from rest_framework import mixins, permissions, status, throttling, viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from taggit.models import Tag
 
 from froide.campaign.models import Campaign
 from froide.foirequest.permissions import WriteFoiRequestPermission
 from froide.helper.search.api_views import ESQueryMixin
+from froide.search_gateway.client import SearchGatewayUnavailable
+from froide.search_gateway.request_search import (
+    apply_request_text_search,
+    search_request_ids,
+)
 
 from ..auth import (
     CreateOnlyWithScopePermission,
@@ -20,8 +27,9 @@ from ..auth import (
     throttle_action,
 )
 from ..documents import FoiRequestDocument
-from ..filters import FoiRequestFilterSet
+from ..filters import FoiRequestDatabaseFilterSet, FoiRequestFilterSet
 from ..models import FoiRequest
+from ..querysets import listable_requests
 from ..serializers import (
     FoiRequestDetailSerializer,
     FoiRequestListSerializer,
@@ -214,7 +222,34 @@ class FoiRequestViewSet(
 
     @action(detail=False, methods=["get"])
     def search(self, request):
+        if not settings.FROIDE_SEARCH_ENABLED:
+            return self.database_search_view(request)
         return self.search_view(request)
+
+    def database_search_view(self, request):
+        """List or search public requests from Postgres when no search engine is configured."""
+        qs = listable_requests().order_by("-last_message", "-pk")
+        query = request.GET.get("q")
+        if query:
+            try:
+                result = search_request_ids(query)
+            except SearchGatewayUnavailable:
+                return Response(
+                    {"detail": _("Search is unavailable")},
+                    status=status.HTTP_503_SERVICE_UNAVAILABLE,
+                    headers={"Retry-After": "300"},
+                )
+            qs = apply_request_text_search(qs, result)
+        filterset = FoiRequestDatabaseFilterSet(
+            request.GET,
+            queryset=qs,
+        )
+        if not filterset.is_valid():
+            raise ValidationError(filterset.errors)
+        qs = filterset.qs
+        page = self.paginate_queryset(self.optimize_query(qs))
+        serializer = self.get_serializer(page, many=True)
+        return self.get_paginated_response(serializer.data)
 
     @action(
         detail=False,

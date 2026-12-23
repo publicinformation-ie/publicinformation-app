@@ -8,7 +8,9 @@ def test_production_beat_schedule_has_no_imap_fetch():
 
 
 def test_production_beat_schedule_keeps_other_entries():
-    expected = set(Base.CELERY_BEAT_SCHEDULE) - {"fetch-mail", "check_mail_log"}
+    expected = (set(Base.CELERY_BEAT_SCHEDULE) - {"fetch-mail", "check_mail_log"}) | {
+        "sync-search-gateway"
+    }
     assert set(Production.CELERY_BEAT_SCHEDULE) == expected
 
 

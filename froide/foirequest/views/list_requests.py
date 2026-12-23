@@ -1,17 +1,29 @@
 import re
 from urllib.parse import urlencode
 
+from django.http import HttpResponse
 from django.shortcuts import redirect
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 
 from froide.helper.search.views import BaseSearchView
 from froide.publicbody.models import Jurisdiction
+from froide.search_gateway.highlights import sanitize_highlight
+from froide.search_gateway.request_search import (
+    apply_request_text_search,
+    search_request_ids,
+)
 
 from ..documents import FoiRequestDocument
 from ..feeds import LatestFoiRequestsFeed, LatestFoiRequestsFeedAtom
-from ..filters import FILTER_ORDER, SUB_FILTERS, FoiRequestFilterSet
+from ..filters import (
+    FILTER_ORDER,
+    SUB_FILTERS,
+    FoiRequestDatabaseFilterSet,
+    FoiRequestFilterSet,
+)
 from ..models import FoiRequest
+from ..querysets import listable_requests
 
 # Bounded: int() refuses very long digit strings.
 NUM_RE = re.compile(r"^\[?\#?(\d{1,18})\]?$")
@@ -55,6 +67,36 @@ class ListRequestView(BaseListRequestView):
         "filter_order": FILTER_ORDER,
         "sub_filters": SUB_FILTERS,
     }
+    database_filterset = FoiRequestDatabaseFilterSet
+    database_facet_fields = {"jurisdiction": "jurisdiction_id"}
+
+    def get_database_base_queryset(self):
+        return listable_requests().order_by("-last_message", "-pk")
+
+    def apply_database_query(self, qs):
+        query = self.request.GET.get("q")
+        if not query:
+            return qs
+        result = search_request_ids(query)
+        self.database_search_result = result
+        self.database_capped = result.capped
+        return apply_request_text_search(qs, result)
+
+    def decorate_database_page(self, object_list):
+        result = getattr(self, "database_search_result", None)
+        if result is not None and result.highlights:
+            for obj in object_list:
+                highlight = result.highlights.get(obj.pk)
+                if highlight:
+                    obj.query_highlight = sanitize_highlight(highlight)
+        return object_list
+
+    def get_database_unavailable(self):
+        if self.feed is not None:
+            response = HttpResponse(status=503)
+            response["Retry-After"] = "300"
+            return response
+        return super().get_database_unavailable()
 
     def get(self, request, *args, **kwargs):
         q = request.GET.get("q", "")

@@ -21,7 +21,7 @@ from froide.helper.search.views import BaseSearchView
 from froide.practice.predicates import exclude_practice_bodies
 
 from .documents import PublicBodyDocument
-from .filters import PublicBodyFilterSet
+from .filters import PublicBodyDatabaseFilterSet, PublicBodyFilterSet
 from .forms import (
     PublicBodyAcceptProposalForm,
     PublicBodyChangeProposalForm,
@@ -72,6 +72,14 @@ class PublicBodySearch(BaseSearchView):
         "filter_order": ("jurisdiction", "category"),
         "sub_filters": {"jurisdiction": ("category",)},
     }
+    database_filterset = PublicBodyDatabaseFilterSet
+    database_facet_fields = {
+        "jurisdiction": "jurisdiction_id",
+        "categories": "categories",
+    }
+
+    def get_database_base_queryset(self):
+        return exclude_practice_bodies(PublicBody.objects.get_directory())
 
 
 @cache_anonymous_page(15 * 60)
