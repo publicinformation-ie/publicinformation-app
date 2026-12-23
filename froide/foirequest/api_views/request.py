@@ -76,6 +76,13 @@ def filter_by_authenticated_user_queryset(request):
     return User.objects.none()
 
 
+INTERNAL_TAG_PREFIX = FoiRequest.tags.INTERNAL_PREFIX
+
+
+def is_internal_tag(name):
+    return name.startswith(INTERNAL_TAG_PREFIX)
+
+
 class FoiRequestFilter(filters.FilterSet):
     user = filters.ModelChoiceFilter(queryset=filter_by_user_queryset)
     tags = filters.CharFilter(method="tag_filter")
@@ -134,6 +141,8 @@ class FoiRequestFilter(filters.FilterSet):
         )
 
     def tag_filter(self, queryset, name, value):
+        if is_internal_tag(value) and not self.request.user.is_staff:
+            return queryset.none()
         return queryset.filter(
             **{
                 "tags__name": value,
@@ -266,6 +275,9 @@ class FoiRequestViewSet(
                 .only("name")
                 .order_by("name")
             )
+            # The admin uses this endpoint too, so staff still see internal tags
+            if not request.user.is_staff:
+                tags = tags.exclude(name__startswith=INTERNAL_TAG_PREFIX)
 
         page = self.paginate_queryset(tags)
         return self.get_paginated_response(

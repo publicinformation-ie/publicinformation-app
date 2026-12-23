@@ -87,7 +87,6 @@ These are not yet verified by tests. Treat them as leads for the reviewer.
 - Search alerts: if `searchalert` is ever re-enabled, `search_alert_update_due` must be added to the beat schedule.
 - **App search restored (2026-12-23).** Production has no Elasticsearch (`FROIDE_SEARCH_ENABLED = False`). Lists, filters, facets, feeds and public body search read from Postgres. Request text search uses the shared `publicinformation-search` gateway (`app-requests` scope): it returns ranked ids, and Postgres decides what is visible. Requests are indexed on save and fully replaced at 01:30 UTC. Rollout and rollback: `docs/PRODUCTION_DEPLOY.md`. Open:
   - Record available memory on the VPS after a day of use (1,861 MB available right after launch).
-  - The gateway writes search terms to its container log, which has no size limit. Turn off its access log and set log rotation.
   - The gateway runbook has no steps for deleting a scope's index.
 - **Elasticsearch removal (deferred, separate project; not started).** Decide on document page search first: it still depends on Elasticsearch, is off in production, and needs a privacy review before it could move to the gateway. After that, Elasticsearch can go from the code, dev and CI. Scope and facts: `docs/superpowers/specs/2026-12-15-elasticsearch-removal-note.md` (local, gitignored).
 - Websockets are not served under WSGI (moderation live updates).
