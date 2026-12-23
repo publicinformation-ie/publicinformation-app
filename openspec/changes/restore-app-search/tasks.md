@@ -55,9 +55,9 @@ Each production deploy needs the maintainer's go-ahead.
 - [x] 7.1c Add `sync_search_gateway --dry-run`: print the exact records that would be sent, without needing gateway settings, taking the lock or calling the gateway. Verify with a test that no client is built, and that the output equals what a sync sends.
 - [x] 7.1d Add `no_log: true` to the froide role's `.env` task. Reorder `docs/PRODUCTION_DEPLOY.md` and `design.md` so the text is reviewed with the dry run before anything is sent, and state that the vault keys must exist before any full playbook run and that production deploys `main`. Verify with an Ansible syntax check.
 - [x] 7.1e Independent review of the whole change, then the full test suite and lint. Verify no new failures compared with `main`.
-- [ ] 7.1f Maintainer: add both app keys to the vault, then commit (without `.claude/` and `.github/{agents,hooks,skills}`), open a PR and merge to `main`. Verify CI passes.
-- [ ] 7.2 Migration plan step 1: from a clean `main`, deploy the scope and keys. Verify health lists `app-requests`, a website search still works, and each app key is refused on a `web-*` scope.
-- [ ] 7.3 Step 2: deploy the app with gateway settings empty. Verify that the request list, directory, filters and feeds show content in production.
+- [x] 7.1f Maintainer: add both app keys to the vault, then commit (without `.claude/` and `.github/{agents,hooks,skills}`), open a PR and merge to `main`. Verify CI passes.
+- [x] 7.2 Migration plan step 1: from a clean `main`, deploy the scope and keys. Verify health lists `app-requests`, a website search still works, and each app key is refused on a `web-*` scope.
+- [x] 7.3 Step 2: deploy the app with gateway settings empty. Verify that the request list, directory, filters and feeds show content in production.
 - [ ] 7.4 Steps 3 and 4: run the dry run in production and review the text of every request for private content. Only once approved, enable indexing and sync. Verify that the counts match and that an edit to a test request reaches the index.
 - [ ] 7.5 Step 5: enable text search. Verify the page, API, feed and wizard, and that hiding a message on a test request removes its text from search results, then record available memory on the VPS after a day of use.
 - [ ] 7.6 Update `docs/STATUS.md`: app search restored, and what is left (document search decision, then Elasticsearch removal). Verify the entry matches what was deployed.
