@@ -236,7 +236,11 @@ class CreateRequestService(BaseService):
         save_obj_with_slug(foirequest, count=sequence)
 
         if "tags" in data and data["tags"]:
-            foirequest.tags.add(*[t[:100] for t in data["tags"]])
+            # Internal tags are for moderators only
+            prefix = FoiRequest.tags.INTERNAL_PREFIX
+            foirequest.tags.add(
+                *[t[:100] for t in data["tags"] if not t.startswith(prefix)]
+            )
 
         subject = "%s [#%s]" % (foirequest.title, foirequest.pk)
 
