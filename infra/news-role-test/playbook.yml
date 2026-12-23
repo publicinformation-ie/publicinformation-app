@@ -1,0 +1,5 @@
+# Only for run_test.sh: the real role against the local test machine.
+- hosts: testmachine
+  become: false
+  roles:
+    - { role: news, tags: [news] }
