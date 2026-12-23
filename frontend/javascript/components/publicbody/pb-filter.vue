@@ -76,7 +76,11 @@ export default {
   components: { PbFilterList },
   data() {
     let choice = null
-    if (this.config.choices && !this.config.choicesNoneLabel) {
+    if (
+      this.config.choices &&
+      this.config.choices[1]?.length &&
+      !this.config.choicesNoneLabel
+    ) {
       choice = this.config.choices[1][0][0]
     }
     return {
@@ -96,7 +100,7 @@ export default {
       return this.config.hasSearch
     },
     hasChoices() {
-      return this.config.choices
+      return Boolean(this.config.choices && this.config.choices[1]?.length)
     },
     triggerSearch() {
       return debounce(this.runSearch, 300)
@@ -157,7 +161,7 @@ export default {
           ...this.config.initialFilters
         }
       }
-      if (this.config.choices) {
+      if (this.config.choices && this.config.choices[1]?.length) {
         filters[this.config.choices[0]] =
           this.choice === null
             ? // if no choice set, filter by "or all"

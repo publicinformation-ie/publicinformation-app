@@ -282,7 +282,9 @@ export default {
           label: this.i18n.location,
           key: 'regions',
           multi: true,
-          initialFilters: { kind: this.config.fixtures.georegion_kind[0][0] },
+          initialFilters: this.config.fixtures.georegion_kind.length
+            ? { kind: this.config.fixtures.georegion_kind[0][0] }
+            : {},
           getItems: (q, filters) => searcher.listGeoregions(q, filters),
           hasSearch: true,
           choices: ['kind', this.config.fixtures.georegion_kind],

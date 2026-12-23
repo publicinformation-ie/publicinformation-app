@@ -13,7 +13,8 @@ from ..feeds import LatestFoiRequestsFeed, LatestFoiRequestsFeedAtom
 from ..filters import FILTER_ORDER, SUB_FILTERS, FoiRequestFilterSet
 from ..models import FoiRequest
 
-NUM_RE = re.compile(r"^\[?\#?(\d+)\]?$")
+# Bounded: int() refuses very long digit strings.
+NUM_RE = re.compile(r"^\[?\#?(\d{1,18})\]?$")
 
 
 class BaseListRequestView(BaseSearchView):
