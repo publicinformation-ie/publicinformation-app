@@ -30,7 +30,7 @@ make audit-js      # pnpm audit --prod, fails on critical
 make secrets       # gitleaks over git history with .gitleaks.toml
 ```
 
-Needs `uv`, `pnpm`, `gitleaks` (`brew install gitleaks`), the dev services from `docs/DEV_SETUP.md` (Postgres + Elasticsearch) and the GDAL/GEOS/MAGICK env vars. `make secrets` scans git history only; a plain `gitleaks dir .` also reads gitignored local files (terraform tfvars/state, `.env.prod`), which hold real secrets by design and are not in the repo.
+Needs `uv`, `pnpm`, `gitleaks` (`brew install gitleaks`), the dev services from `docs/DEV_SETUP.md` (Postgres + Elasticsearch), the GDAL/GEOS/MAGICK env vars and, on macOS, `gettext` and `pango` (`make test` compiles the German translations and sets the library path; see `docs/DEV_SETUP.md`). `make secrets` scans git history only; a plain `gitleaks dir .` also reads gitignored local files (terraform tfvars/state, `.env.prod`), which hold real secrets by design and are not in the repo.
 
 ## Ignore and skip lists
 

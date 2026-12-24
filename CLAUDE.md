@@ -21,10 +21,10 @@ This is the one rule here with an irreversible cost: un-mixing a commit that con
 ## Commands
 
 ```bash
-# Backend (from a venv with GDAL_LIBRARY_PATH/GEOS_LIBRARY_PATH/MAGICK_HOME exported — see docs/DEV_SETUP.md)
+# Backend (from a venv with GDAL_LIBRARY_PATH/GEOS_LIBRARY_PATH/MAGICK_HOME/DYLD_FALLBACK_LIBRARY_PATH exported — see docs/DEV_SETUP.md)
 python manage.py runserver         # requires `pnpm run dev` running concurrently (see below)
 pytest path/to/test_file.py::TestClass::test_name   # single test
-make test                          # ruff check + pytest --cov froide/
+make test                          # ruff check + compile German .mo + pytest --cov froide/
 pytest froide/tests/live           # Playwright e2e only (needs `playwright install chromium`)
 # (there are no `make testci`/`make testui` targets despite upstream README text)
 bash infra/<name>-test/run_test.sh # infra proof harnesses (see Infra below)
