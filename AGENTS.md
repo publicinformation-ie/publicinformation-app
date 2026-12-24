@@ -18,12 +18,14 @@ feeds, gaps) is in `docs/INTEGRATION.md` — update it when an interface changes
 export GDAL_LIBRARY_PATH=/opt/homebrew/opt/gdal/lib/libgdal.dylib
 export GEOS_LIBRARY_PATH=/opt/homebrew/opt/geos/lib/libgeos_c.dylib
 export MAGICK_HOME=/opt/homebrew/opt/imagemagick
+export DYLD_FALLBACK_LIBRARY_PATH=/opt/homebrew/lib   # WeasyPrint; `make test` sets it itself
 
 docker compose -f compose-dev.yaml up -d   # Postgres+PostGIS + Elasticsearch only; app runs on host
 pnpm run dev &                             # Vite (localhost:5173) — REQUIRED alongside runserver
 python manage.py runserver                 # Dev needs manifest.dev.json (FRONTEND_DEBUG=True)
 
-make test                    # ruff check + pytest --cov froide/
+make test                    # ruff check + compile German .mo + pytest --cov froide/
+python manage.py compilemessages -l de -i node_modules -i .venv   # once before direct pytest
 pytest path/test.py::Class::test_name   # single test (addopts: --reuse-db)
 pytest froide/tests/live     # Playwright e2e (needs: playwright install chromium)
 ruff check / ruff format / pnpm run lint
