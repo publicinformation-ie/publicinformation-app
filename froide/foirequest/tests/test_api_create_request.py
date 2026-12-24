@@ -87,3 +87,19 @@ def test_trusted_user_may_exceed_body_limit(world, client, requester):
     )
 
     assert response.status_code == 201
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("batch", [False, True])
+def test_public_body_without_email_is_refused(world, client, requester, batch):
+    publicbodies = [PublicBodyFactory(email="")]
+    if batch:
+        grant_create_batch(requester)
+        publicbodies.append(PublicBodyFactory())
+
+    response = post_request(client, publicbodies)
+
+    assert response.status_code == 400
+    assert "publicbodies" in response.json()
+    assert not FoiRequest.objects.filter(user=requester).exists()
+    assert not FoiProject.objects.filter(user=requester).exists()
