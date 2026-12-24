@@ -135,7 +135,7 @@
                                 {% endif %}
                             {% endif %}
                         </a>
-                    {% else %}
+                    {% elif object.confirmed %}
                         <a class="btn btn-secondary"
                            href="{% url 'publicbody-change' pk=object.pk %}">{% trans "Propose change" %}</a>
                     {% endif %}

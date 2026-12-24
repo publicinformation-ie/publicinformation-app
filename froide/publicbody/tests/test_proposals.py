@@ -1,5 +1,6 @@
 from django.contrib.auth.models import Permission
 from django.contrib.contenttypes.models import ContentType
+from django.test import override_settings
 from django.urls import reverse
 
 import pytest
@@ -264,3 +265,64 @@ def test_accept_new_proposal_extra_contact(client, dummy_user):
     assert contact.category_id == data["contacts-1-category"]
     assert contact.confirmed is True
     assert contact.user == dummy_user
+
+
+@pytest.mark.django_db
+@override_settings(FROIDE_SEARCH_ENABLED=False)
+def test_change_proposal_for_public_body_without_email(client, dummy_user):
+    publicbody = PublicBodyFactory.create(email="")
+    change_url = reverse("publicbody-change", kwargs={"pk": publicbody.pk})
+    client.force_login(dummy_user)
+
+    response = client.get(publicbody.get_absolute_url())
+    assert change_url in response.content.decode()
+
+    response = client.get(change_url)
+    assert response.status_code == 200
+
+    data = {
+        "name": publicbody.name,
+        "email": "info@example.com",
+        "url": publicbody.url,
+        "address": publicbody.address,
+        "jurisdiction": publicbody.jurisdiction_id,
+        "contacts-TOTAL_FORMS": "0",
+        "contacts-INITIAL_FORMS": "0",
+    }
+    response = client.post(change_url, data)
+    assert response.status_code == 302
+    proposal = PublicBodyChangeProposal.objects.get(publicbody=publicbody)
+    assert proposal.email == "info@example.com"
+    publicbody.refresh_from_db()
+    assert publicbody.email == ""
+
+    ct = ContentType.objects.get_for_model(PublicBody)
+    moderator = UserFactory.create()
+    moderator.user_permissions.add(
+        Permission.objects.get(content_type=ct, codename="moderate")
+    )
+    client.force_login(moderator)
+    accept_url = reverse("publicbody-accept", kwargs={"pk": publicbody.pk})
+    assert client.get(accept_url).status_code == 200
+
+    response = client.post(
+        accept_url,
+        {**data, "proposal_id": proposal.pk},
+    )
+    assert response.status_code == 302
+    publicbody.refresh_from_db()
+    assert publicbody.email == "info@example.com"
+    assert not PublicBodyChangeProposal.objects.filter(pk=proposal.pk).exists()
+
+
+@pytest.mark.django_db
+def test_no_change_proposal_for_unconfirmed_public_body(client, dummy_user):
+    publicbody = PublicBodyFactory.create(confirmed=False, _created_by=dummy_user)
+    change_url = reverse("publicbody-change", kwargs={"pk": publicbody.pk})
+    client.force_login(dummy_user)
+
+    response = client.get(publicbody.get_absolute_url())
+    assert response.status_code == 200
+    assert change_url not in response.content.decode()
+
+    assert client.get(change_url).status_code == 404

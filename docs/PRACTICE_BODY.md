@@ -79,6 +79,34 @@ originally imagined this:
   the mechanism established by the emailconnect payload spike
   (`docs/superpowers/spikes/emailconnect-payload/RESULTS.md`).
 
+## Only usable through `/practice/`
+
+The practice body is `confirmed=True`, so ordinary request creation could
+otherwise select it by ID or slug. It is rejected there:
+
+- **Web form** (`/make-request/`, including drafts, batch requests and new
+  users): a 400 form error that points to `/practice/`
+  (`practice_body_error` in `predicates.py`, called from
+  `MakeRequestView.check_publicbodies`; `PracticeRequestView` overrides it).
+- **API** (`POST /api/v1/request/`): the body is not a valid choice for
+  `publicbodies` (400).
+
+- **"Request this too"** (`make_same_request`): refused with a 400.
+- **A GET of `/make-request/`** with the practice body named in the URL
+  redirects to `/practice/`.
+
+For the request page's script (fetch) submissions, `/practice/` answers the
+limit and an expired login with JSON form errors.
+
+The request page's forms post to `/practice/` when `is_practice` is set, so
+that the cap and `public=False` apply to submissions from the page. `/practice/`
+does not offer "save as draft", because drafts are sent through the ordinary
+view.
+
+`public=False` applies at creation only. The requester can still make a
+practice request public afterwards with the normal "make public" action
+(`PATCH` on the API does not change `public`).
+
 ## Operational commands
 
 **Seed the practice body** (idempotent, safe to re-run):

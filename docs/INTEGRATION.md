@@ -169,15 +169,15 @@ locale is configured, so a client sending `Accept-Language: de` *may* get German
 | `ref` | Stored as the request's `reference`. Use it to count requests from your app, e.g. `ref=councillor-library` (95-102) |
 | `tags` | Pre-fill tags (95-102) |
 | `redirect` | Where to send a logged-in user after success, with `?request=<pk>` or `?project=<pk>` appended (772-781). **Relative or same-host URLs only** (`ALLOWED_REDIRECT_HOSTS = ()`, `froide/settings.py:452`), so it cannot return the user to a peer site. Anonymous users go to the new-account page instead (786). |
-| `public=1\|0` | Default visibility (114) |
-| `full_text=1` | Show full text (122) |
-| `law_type`, `responsibility`, `jurisdiction` | Narrow the law/body selection (117-127) |
+| `public=1\|0` | Default visibility (128-129) |
+| `full_text=1` | Show full text (117-118) |
+| `law_type`, `responsibility`, `jurisdiction` | Narrow the law/body selection (112-122) |
 | `publicbody=<id>[+<id>]` | Preselect bodies (538) |
 | `topic` | Pre-fill the body search (856) |
 | `single` | Force single-body mode (838) |
 | `email`, `first_name`, `last_name` | Pre-fill the signup fields (481-486) |
 | `draft` | Load a saved draft (109) |
-| `hide_similar`, `hide_public`, `hide_draft`, `hide_publicbody`, `hide_full_text`, `hide_editing` | Hide parts of the form; presence is enough (84-91, 798-799). `hide_editing` also skips the "this is an FOI request" confirmation (843). Known bug: `hide_public` does not force `public=True` on GET (check at 112 runs before the merge at 128). |
+| `hide_similar`, `hide_public`, `hide_draft`, `hide_publicbody`, `hide_full_text`, `hide_editing` | Hide parts of the form; presence is enough (84-91, 798-799). `hide_editing` also skips the "this is an FOI request" confirmation (843). `hide_public` pre-fills `public=True` unless `public` is also given. |
 | `$name=value` | Substituted for `$name` in subject and body; up to 20 keys, key length < 30 (47-48, 131-137) |
 
 **Example**
@@ -305,6 +305,8 @@ revoke and authorised-token pages are not affected by the flag. An app with
 
 **Fields:** `publicbodies` (list of IDs, required), `subject` (≤230, required), `body`
 (required), `full_text` (default false), `public` (default true), `reference`, `tags`.
+The practice authority is not accepted in `publicbodies` (400), and the web form rejects it
+too: it can only be used at `/practice/` ([`PRACTICE_BODY.md`](PRACTICE_BODY.md)).
 
 **Response:** `201 {"status": "success", "url": "<absolute url>"}` plus a `Location` header
 (`api_views/request.py:241-247`).
