@@ -4,6 +4,7 @@ from urllib.parse import urlencode
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
+from django.forms.utils import ErrorList
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
@@ -53,6 +54,7 @@ class FakePublicBodyForm(object):
     def __init__(self, publicbodies):
         self.publicbodies = publicbodies
         self.valid = False
+        self.errors = {}
 
     def is_valid(self):
         self.valid = True
@@ -66,8 +68,15 @@ class FakePublicBodyForm(object):
         assert self.valid
         return self.publicbodies
 
+    def add_error(self, field, error):
+        self.errors.setdefault(field, ErrorList()).append(error)
+
     def as_data(self):
-        return {"fields": {"publicbody": {}}, "errors": {}, "nonFieldErrors": []}
+        return {
+            "fields": {"publicbody": {}},
+            "errors": {k: v.get_json_data() for k, v in self.errors.items()},
+            "nonFieldErrors": [],
+        }
 
     def as_json(self):
         return json.dumps(self.as_data())

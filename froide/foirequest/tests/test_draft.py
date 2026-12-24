@@ -228,6 +228,31 @@ class RequestDraftTest(TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertIn("subject", response.json()["request_form"]["errors"])
 
+    def test_prepared_draft_no_email_publicbody(self):
+        ok = self.client.login(email="dummy@example.org", password="froide")
+        self.assertTrue(ok)
+        user = User.objects.get(email="dummy@example.org")
+        draft = factories.RequestDraftFactory(user=user)
+        draft.publicbodies.add(
+            self.pb, PublicBodyFactory.create(email="", confirmed=True)
+        )
+        post = {
+            "subject": "Test-Subject",
+            "body": "This is another test body with Ümläut€n",
+            "draft": str(draft.pk),
+        }
+        baseline = FoiRequest.objects.count()
+        url = reverse("foirequest-make_request")
+
+        response = self.client.post(url, post, headers={"x-requested-with": "fetch"})
+        self.assertEqual(response.status_code, 400)
+        errors = response.json()["publicbody_form"]["errors"]["publicbody"]
+        self.assertIn("no contact email", errors[0]["message"])
+
+        response = self.client.post(url, post)
+        self.assertContains(response, "no contact email", status_code=400)
+        self.assertEqual(FoiRequest.objects.count(), baseline)
+
     def test_draft_make_request(self):
         ok = self.client.login(email="info@fragdenstaat.de", password="froide")
         self.assertTrue(ok)

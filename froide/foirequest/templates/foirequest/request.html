@@ -118,6 +118,7 @@
             <div class="alert alert-danger">
                 {% trans "You have JavaScript disabled. For a better experience please enable JavaScript." %}
             </div>
+            {% for error in publicbody_form.errors.publicbody %}<div class="alert alert-danger">{{ error }}</div>{% endfor %}
             {% if not request.user.is_authenticated %}
                 <div class="alert alert-warning">
                     <a href="{% url 'account-login' %}"
