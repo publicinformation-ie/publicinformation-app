@@ -91,7 +91,14 @@ otherwise select it by ID or slug. It is rejected there:
 - **API** (`POST /api/v1/request/`): the body is not a valid choice for
   `publicbodies` (400).
 
-The request page's form posts to `/practice/` when `is_practice` is set, so
+- **"Request this too"** (`make_same_request`): refused with a 400.
+- **A GET of `/make-request/`** with the practice body named in the URL
+  redirects to `/practice/`.
+
+For the request page's script (fetch) submissions, `/practice/` answers the
+limit and an expired login with JSON form errors.
+
+The request page's forms post to `/practice/` when `is_practice` is set, so
 that the cap and `public=False` apply to submissions from the page. `/practice/`
 does not offer "save as draft", because drafts are sent through the ordinary
 view.

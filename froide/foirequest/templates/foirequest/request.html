@@ -127,7 +127,8 @@
             {% else %}
                 {% if publicbodies %}
                     <h2>{% blocktrans with name=publicbodies.0.name %}To: {{ name }}{% endblocktrans %}</h2>
-                    <form method="post" action="{% url 'foirequest-make_request' %}">
+                    <form method="post"
+                          action="{% if is_practice %}{% url 'practice-make_request' %}{% else %}{% url 'foirequest-make_request' %}{% endif %}">
                         {% csrf_token %}
                         <input type="hidden" name="publicbody" value="{{ publicbodies.0.pk }}" />
                         {% render_form request_form %}

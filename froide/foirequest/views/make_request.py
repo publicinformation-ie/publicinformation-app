@@ -103,6 +103,14 @@ class MakeRequestView(FormView):
 
     draft = None
 
+    def get(self, request, *args, **kwargs):
+        # A body named in the URL that this view can't take: send the user on
+        # before they write anything.
+        publicbodies = MakeRequestView.get_publicbodies_from_context(self)
+        if self.check_publicbodies(publicbodies):
+            return redirect("practice-make_request")
+        return super().get(request, *args, **kwargs)
+
     def get_initial(self):
         request = self.request
         initial = {

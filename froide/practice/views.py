@@ -1,8 +1,10 @@
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.http import Http404
 from django.shortcuts import render
+from django.utils.translation import gettext as _
 
 from froide.foirequest.views.make_request import MakeRequestView
+from froide.helper.utils import is_fetch
 
 from .cap import practice_cap_reached, practice_requests_used
 from .constants import PRACTICE_REQUEST_LIMIT
@@ -40,6 +42,12 @@ class PracticeRequestView(LoginRequiredMixin, MakeRequestView):
             return None
         if not practice_cap_reached(request.user):
             return None
+        if request.method == "POST" and is_fetch(request):
+            return self._fetch_error(
+                _("You have already sent {limit} practice requests.").format(
+                    limit=PRACTICE_REQUEST_LIMIT
+                )
+            )
         return render(
             request,
             "practice/cap_reached.html",
@@ -47,6 +55,26 @@ class PracticeRequestView(LoginRequiredMixin, MakeRequestView):
                 "used": practice_requests_used(request.user),
                 "limit": PRACTICE_REQUEST_LIMIT,
             },
+        )
+
+    def handle_no_permission(self):
+        # A redirect to the login page looks like success to the request
+        # page's script, which would then discard the user's text.
+        if self.request.method == "POST" and is_fetch(self.request):
+            return self._fetch_error(
+                _("You are no longer logged in. Please log in and submit again.")
+            )
+        return super().handle_no_permission()
+
+    def _fetch_error(self, message):
+        """The request page's script reads a 400 as JSON form errors."""
+        request_form = self.get_form()
+        request_form.add_error(None, message)
+        return self.form_error_response(
+            request_form=request_form,
+            publicbody_form=self.get_publicbody_form(),
+            user_form=None,
+            proof_form=None,
         )
 
     def get_publicbodies(self):

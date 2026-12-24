@@ -1,6 +1,6 @@
 """The practice body can only be used through /practice/."""
 
-import re
+from html.parser import HTMLParser
 
 from django.core import mail
 from django.core.management import call_command
@@ -9,6 +9,7 @@ from django.urls import reverse
 import pytest
 
 from froide.foirequest.models import FoiProject, FoiRequest, RequestDraft
+from froide.practice.constants import PRACTICE_REQUEST_LIMIT
 from froide.practice.predicates import get_practice_body
 from froide.publicbody.models import Jurisdiction, PublicBody
 
@@ -188,13 +189,41 @@ def test_invalid_practice_submission_is_a_validation_error(
     _assert_nothing_created()
 
 
-def test_practice_page_form_submits_to_the_practice_view(seeded, client, user):
-    client.force_login(user)
-    page = client.get(reverse("practice-make_request")).content.decode()
-    form = re.search(r'name="make_request"\s+action="([^"#]*)', page)
-    assert form.group(1) == reverse("practice-make_request")
+class SubmittingForms(HTMLParser):
+    """Actions of the forms on a page that submit a request."""
 
-    response = client.post(form.group(1), _post_data(publicbody=seeded.pk), **FETCH)
+    def __init__(self):
+        super().__init__()
+        self.actions = []
+        self.current = None
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if tag == "form":
+            self.current = attrs
+        elif self.current is not None and (
+            self.current.get("name") == "make_request"
+            or attrs.get("name") in ("publicbody", "subject")
+        ):
+            self.actions.append(self.current["action"].split("#")[0])
+            self.current = None
+
+    def handle_endtag(self, tag):
+        if tag == "form":
+            self.current = None
+
+
+def test_every_form_on_the_practice_page_submits_to_the_practice_view(
+    seeded, client, user
+):
+    client.force_login(user)
+    url = reverse("practice-make_request")
+    parser = SubmittingForms()
+    parser.feed(client.get(url).content.decode())
+    # The script-driven form and the one inside <noscript>
+    assert parser.actions == [url, url]
+
+    response = client.post(url, _post_data(publicbody=seeded.pk), **FETCH)
     assert response.status_code == 302
     foirequest = FoiRequest.objects.get()
     assert foirequest.public_body == seeded
@@ -208,3 +237,89 @@ def test_practice_page_hides_options_it_does_not_offer(seeded, client, user, opt
     client.force_login(user)
     response = client.get(reverse("practice-make_request"))
     assert response.context["config"][option] is True
+
+
+def _fetch_errors(response):
+    assert response.status_code == 400
+    assert response["Content-Type"] == "application/json"
+    return response.json()["request_form"]["nonFieldErrors"]
+
+
+@pytest.mark.parametrize("headers", [{}, FETCH], ids=["html", "fetch"])
+def test_submission_over_the_limit(seeded, client, user, headers):
+    client.force_login(user)
+    url = reverse("practice-make_request")
+    for _i in range(PRACTICE_REQUEST_LIMIT):
+        client.post(url, _post_data())
+
+    response = client.post(url, _post_data(), **headers)
+
+    assert FoiRequest.objects.count() == PRACTICE_REQUEST_LIMIT
+    if headers:
+        assert str(PRACTICE_REQUEST_LIMIT) in str(_fetch_errors(response))
+    else:
+        assert response.status_code == 200
+        assert "practice/cap_reached.html" in [t.name for t in response.templates]
+
+
+def test_fetch_submission_after_login_expired(seeded, client):
+    response = client.post(reverse("practice-make_request"), _post_data(), **FETCH)
+    assert "log in" in str(_fetch_errors(response))
+    _assert_nothing_created()
+
+
+def test_plain_submission_after_login_expired(seeded, client):
+    response = client.post(reverse("practice-make_request"), _post_data())
+    assert response.status_code == 302
+    assert reverse("account-login") in response["Location"]
+    _assert_nothing_created()
+
+
+@pytest.mark.parametrize("headers", [{}, FETCH], ids=["html", "fetch"])
+def test_practice_body_without_email(seeded, client, user, headers):
+    PublicBody.objects.filter(pk=seeded.pk).update(email="")
+    client.force_login(user)
+    response = client.post(reverse("practice-make_request"), _post_data(), **headers)
+    assert response.status_code == 400
+    _assert_nothing_created()
+
+
+def test_request_this_too_is_not_offered_for_the_practice_body(
+    seeded, client, user, django_user_model
+):
+    client.force_login(user)
+    client.post(reverse("practice-make_request"), _post_data())
+    original = FoiRequest.objects.get()
+    FoiRequest.objects.filter(pk=original.pk).update(not_publishable=True)
+    other = django_user_model.objects.create_user(
+        username="other", email="other@example.invalid", password="secret123"
+    )
+    client.force_login(other)
+    mail.outbox.clear()
+
+    response = client.post(
+        reverse("foirequest-make_same_request", kwargs={"slug": original.slug}),
+        {"address": "1 Test Street, Dublin"},
+    )
+
+    assert response.status_code == 400
+    assert FoiRequest.objects.count() == 1
+    assert not mail.outbox
+
+
+@pytest.mark.parametrize("route", ["publicbody_slug", "publicbody_ids", "query"])
+def test_request_page_for_the_practice_body_redirects(seeded, client, user, route):
+    client.force_login(user)
+    if route == "query":
+        url = reverse("foirequest-make_request") + "?publicbody=%s" % seeded.pk
+    else:
+        value = seeded.slug if route == "publicbody_slug" else str(seeded.pk)
+        url = reverse("foirequest-make_request", kwargs={route: value})
+    response = client.get(url)
+    assert response.status_code == 302
+    assert response["Location"] == reverse("practice-make_request")
+
+
+def test_request_page_for_another_body_is_shown(real_body, client):
+    url = reverse("foirequest-make_request", kwargs={"publicbody_slug": real_body.slug})
+    assert client.get(url).status_code == 200
