@@ -334,7 +334,7 @@ class OAuthApiTest(OAuthAPIMixin, TestCase):
         mail.outbox = []
         data = {
             "subject": "OAUth-Test",
-            "body": "Testing",
+            "body": "Testing creation",
             "publicbodies": [self.pb.pk],
             "tags": ["test1", "test2"],
         }

@@ -34,7 +34,11 @@ from .fields import (
     FoiRequestCostsField,
     FoiRequestRelatedField,
 )
-from .forms.request import validate_body_length
+from .forms.request import (
+    MIN_BODY_LENGTH,
+    MIN_SUBJECT_LENGTH,
+    validate_body_length,
+)
 from .models import FoiAttachment, FoiEvent, FoiMessage, FoiRequest
 from .models.message import MESSAGE_KIND_USER_ALLOWED
 from .models.request import USER_ALLOWED_STATUS
@@ -241,11 +245,12 @@ class MakeRequestSerializer(serializers.Serializer):
     publicbodies = serializers.PrimaryKeyRelatedField(
         queryset=PublicBody.objects.all(),
         many=True,
+        allow_empty=False,
         style={"base_template": "input.html"},
     )
 
-    subject = serializers.CharField(max_length=230)
-    body = serializers.CharField()
+    subject = serializers.CharField(min_length=MIN_SUBJECT_LENGTH, max_length=230)
+    body = serializers.CharField(min_length=MIN_BODY_LENGTH)
 
     full_text = serializers.BooleanField(required=False, default=False)
     public = serializers.BooleanField(required=False, default=True)
@@ -255,6 +260,8 @@ class MakeRequestSerializer(serializers.Serializer):
     )
 
     def validate_publicbodies(self, value):
+        # Each public body counts once, as in the web form's multiple choice
+        value = list(dict.fromkeys(value))
         if len(value) > 1 and not can_create_batch(self.context["request"].user):
             raise PermissionDenied(
                 _("You do not have permission to create batch requests.")
@@ -270,6 +277,11 @@ class MakeRequestSerializer(serializers.Serializer):
         if value and cleaned_reference != value:
             raise serializers.ValidationError("Reference not clean")
         return cleaned_reference
+
+    def validate(self, attrs):
+        if self.context["request"].user.is_blocked:
+            raise PermissionDenied(_("Your account cannot send requests."))
+        return attrs
 
     def create(self, validated_data):
         service = CreateRequestService(validated_data)

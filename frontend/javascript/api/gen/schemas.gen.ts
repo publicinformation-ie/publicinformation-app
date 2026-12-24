@@ -1855,10 +1855,12 @@ export const MakeRequestSchema = {
     },
     subject: {
       type: 'string',
-      maxLength: 230
+      maxLength: 230,
+      minLength: 8
     },
     body: {
-      type: 'string'
+      type: 'string',
+      minLength: 8
     },
     full_text: {
       type: 'boolean',
