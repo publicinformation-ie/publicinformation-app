@@ -71,9 +71,11 @@ def dummy_staff_user():
 
 @pytest.fixture()
 def request_throttle_settings(settings):
-    froide_config = settings.FROIDE_CONFIG
-    froide_config["request_throttle"] = [(2, 60), (5, 60 * 60)]
-    settings.FROIDE_CONFIG = froide_config
+    # Copy, so that the change is undone after the test
+    settings.FROIDE_CONFIG = {
+        **settings.FROIDE_CONFIG,
+        "request_throttle": [(2, 60), (5, 60 * 60)],
+    }
 
 
 @pytest.fixture(autouse=True)
