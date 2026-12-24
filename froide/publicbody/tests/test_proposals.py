@@ -280,21 +280,39 @@ def test_change_proposal_for_public_body_without_email(client, dummy_user):
     response = client.get(change_url)
     assert response.status_code == 200
 
-    response = client.post(
-        change_url,
-        {
-            "name": publicbody.name,
-            "email": "info@example.com",
-            "url": publicbody.url,
-            "address": publicbody.address,
-            "jurisdiction": publicbody.jurisdiction_id,
-            "contacts-TOTAL_FORMS": "0",
-            "contacts-INITIAL_FORMS": "0",
-        },
-    )
+    data = {
+        "name": publicbody.name,
+        "email": "info@example.com",
+        "url": publicbody.url,
+        "address": publicbody.address,
+        "jurisdiction": publicbody.jurisdiction_id,
+        "contacts-TOTAL_FORMS": "0",
+        "contacts-INITIAL_FORMS": "0",
+    }
+    response = client.post(change_url, data)
     assert response.status_code == 302
     proposal = PublicBodyChangeProposal.objects.get(publicbody=publicbody)
     assert proposal.email == "info@example.com"
+    publicbody.refresh_from_db()
+    assert publicbody.email == ""
+
+    ct = ContentType.objects.get_for_model(PublicBody)
+    moderator = UserFactory.create()
+    moderator.user_permissions.add(
+        Permission.objects.get(content_type=ct, codename="moderate")
+    )
+    client.force_login(moderator)
+    accept_url = reverse("publicbody-accept", kwargs={"pk": publicbody.pk})
+    assert client.get(accept_url).status_code == 200
+
+    response = client.post(
+        accept_url,
+        {**data, "proposal_id": proposal.pk},
+    )
+    assert response.status_code == 302
+    publicbody.refresh_from_db()
+    assert publicbody.email == "info@example.com"
+    assert not PublicBodyChangeProposal.objects.filter(pk=proposal.pk).exists()
 
 
 @pytest.mark.django_db
