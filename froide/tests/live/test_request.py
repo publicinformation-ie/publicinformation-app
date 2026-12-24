@@ -393,13 +393,16 @@ async def test_edit_request_boilerplate(
 
     req = FoiRequest.objects.filter(user=dummy_user).order_by("-id")[0]
     assert req.title == req_title
-    assert req.description in req_body
-    assert req_body in req.messages[0].plaintext
-    assert all(
-        line.strip() not in req.messages[0].plaintext
-        for line in initial_template.split("\n")
-        if line.strip()
-    )
+    assert req.description == req_body
+    sent = [m for m in mail.outbox if pb.email in str(m.to)]
+    assert len(sent) == 1
+    for text in (req.messages[0].plaintext, sent[0].body):
+        assert req_body in text
+        assert all(
+            line.strip() not in text
+            for line in initial_template.split("\n")
+            if line.strip()
+        )
 
 
 @pytest.mark.django_db
