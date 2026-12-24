@@ -82,7 +82,7 @@ These are not yet verified by tests. Treat them as leads for the reviewer.
 - Phase 2: "Escalate to mediator" (OIC) has not been verified end to end. Phase 1: logged-out public-thread check.
 - Phase 4: the bounce/spam spike never ran, so `emailconnect_adapter/classification.py` still uses assumed header values.
 - Accessibility follow-ups: the share modal `<h1>` (`share_buttons.html`), and a modal heading convention.
-- Snaglist (`docs/Snaglist.md`): Help page; public bodies without email (data repo); "Propose change" gives a 404.
+- Snaglist (`docs/Snaglist.md`): Help page; public bodies without email (data repo).
 - Help and knowledge-base content: `content_urls.help`/`throttled` are `/about/` placeholders and the post-upload/attachment help links are hidden until real URLs exist.
 - Search alerts: if `searchalert` is ever re-enabled, `search_alert_update_due` must be added to the beat schedule.
 - **App search restored (2026-12-23).** Production has no Elasticsearch (`FROIDE_SEARCH_ENABLED = False`). Lists, filters, facets, feeds and public body search read from Postgres. Request text search uses the shared `publicinformation-search` gateway (`app-requests` scope): it returns ranked ids, and Postgres decides what is visible. Requests are indexed on save and fully replaced at 01:30 UTC. Rollout and rollback: `docs/PRODUCTION_DEPLOY.md`. Open:

@@ -279,7 +279,8 @@ class PublicBodyProposalView(LoginRequiredMixin, CreateView):
 class PublicBodyChangeProposalView(LoginRequiredMixin, UpdateView):
     template_name = "publicbody/add_proposal.html"
     form_class = PublicBodyChangeProposalForm
-    queryset = PublicBody.objects.all()
+    # Every confirmed public body, including those without an email address
+    queryset = PublicBody._default_manager.filter(confirmed=True)
 
     def post(self, request, *args, **kwargs):
         """
