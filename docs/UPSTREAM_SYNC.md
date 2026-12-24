@@ -116,7 +116,7 @@ Fork-only modules added: `froide/foirequest/querysets.py`,
 `froide/search_gateway/` (except its `signals.py` is app-local; no upstream
 edits). Docs updated: `docs/INTEGRATION.md`, `docs/PRODUCTION_DEPLOY.md`,
 `docs/DEV_SETUP.md`, `docs/UPSTREAM_SYNC.md`, `docs/STATUS.md`;
-`infra/ansible` and `openspec/changes/restore-app-search/` are fork-only.
+`infra/ansible` and `openspec/` are fork-only.
 
 ## Cadence
 
