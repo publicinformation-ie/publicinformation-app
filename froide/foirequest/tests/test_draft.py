@@ -212,6 +212,22 @@ class RequestDraftTest(TestCase):
         self.assertIn("publicbody", data["publicbody_form"]["errors"])
         self.assertEqual(FoiRequest.objects.count(), baseline)
 
+    def test_prepared_draft_errors_fetch_returns_json(self):
+        # A batch draft sent without batch permission keeps its own bodies.
+        ok = self.client.login(email="dummy@example.org", password="froide")
+        self.assertTrue(ok)
+        user = User.objects.get(email="dummy@example.org")
+        draft = factories.RequestDraftFactory(user=user)
+        draft.publicbodies.add(self.pb, PublicBodyFactory.create(confirmed=True))
+
+        response = self.client.post(
+            reverse("foirequest-make_request"),
+            {"subject": "", "body": "Test body", "draft": str(draft.pk)},
+            headers={"x-requested-with": "fetch"},
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("subject", response.json()["request_form"]["errors"])
+
     def test_draft_make_request(self):
         ok = self.client.login(email="info@fragdenstaat.de", password="froide")
         self.assertTrue(ok)

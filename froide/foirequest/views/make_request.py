@@ -65,10 +65,11 @@ class FakePublicBodyForm(object):
         assert self.valid
         return self.publicbodies
 
+    def as_data(self):
+        return {"fields": {"publicbody": {}}, "errors": {}, "nonFieldErrors": []}
+
     def as_json(self):
-        return json.dumps(
-            {"fields": {"publicbody": {}}, "errors": {}, "nonFieldErrors": []}
-        )
+        return json.dumps(self.as_data())
 
 
 def replace_user_vars(template_string, user_vars):
