@@ -22,6 +22,7 @@ from froide.publicbody.serializers import (
 from froide.upload.fields import UploadRelatedField
 
 from .auth import (
+    can_create_batch,
     can_moderate_pii_foirequest,
     can_read_foirequest_authenticated,
     can_write_foirequest,
@@ -33,6 +34,7 @@ from .fields import (
     FoiRequestCostsField,
     FoiRequestRelatedField,
 )
+from .forms.request import validate_body_length
 from .models import FoiAttachment, FoiEvent, FoiMessage, FoiRequest
 from .models.message import MESSAGE_KIND_USER_ALLOWED
 from .models.request import USER_ALLOWED_STATUS
@@ -251,6 +253,17 @@ class MakeRequestSerializer(serializers.Serializer):
     tags = serializers.ListField(
         required=False, child=serializers.CharField(max_length=255)
     )
+
+    def validate_publicbodies(self, value):
+        if len(value) > 1 and not can_create_batch(self.context["request"].user):
+            raise PermissionDenied(
+                _("You do not have permission to create batch requests.")
+            )
+        return value
+
+    def validate_body(self, value):
+        validate_body_length(value, self.context["request"].user)
+        return value
 
     def validate_reference(self, value):
         cleaned_reference = clean_reference(value)
