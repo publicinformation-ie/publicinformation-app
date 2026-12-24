@@ -65,7 +65,7 @@ Source: `docs/superpowers/specs/2026-11-15-production-hardening-design.md` and
 These are not yet verified by tests. Treat them as leads for the reviewer.
 
 - **Signup bypass:** the signup holding page blocks only `/account/signup/`. Submitting a request anonymously (`NewUserForm` in `froide/foirequest/views/make_request.py`, form in `froide/account/forms.py`) still creates accounts.
-- **Practice body caps (probable):** the practice body is `confirmed=True`, so posting its id to the normal `/make-request/` flow may bypass the per-user cap of 3 and the forced `public=False`. The responder's reply-domain allowlist and hourly limit still apply.
+- **Practice body:** ✅ usable only through `/practice/`, where the per-user cap and private visibility apply (PR #35). ⚠️ Open: whether a requester may make a practice request public afterwards.
 - **Practice responder reply target:** it is taken from the "Reply To:" line in the message body, but limited to `*@in.publicinformation.ie`.
 - **Publish-response web UI:** it is gated on `is_trusted`. Unlike the retired CLI, it does not refuse superusers; that rule is documented as convention only.
 - **Backups anti-tamper:** the Storage Box snapshot plan is a console setting, and nothing in the repo shows it is enabled.
@@ -82,7 +82,7 @@ These are not yet verified by tests. Treat them as leads for the reviewer.
 - Phase 2: "Escalate to mediator" (OIC) has not been verified end to end. Phase 1: logged-out public-thread check.
 - Phase 4: the bounce/spam spike never ran, so `emailconnect_adapter/classification.py` still uses assumed header values.
 - Accessibility follow-ups: the share modal `<h1>` (`share_buttons.html`), and a modal heading convention.
-- Snaglist (`docs/Snaglist.md`): Help page; public bodies without email (data repo); "Propose change" gives a 404.
+- Snaglist (`docs/Snaglist.md`): Help page; public bodies without email (data repo).
 - Help and knowledge-base content: `content_urls.help`/`throttled` are `/about/` placeholders and the post-upload/attachment help links are hidden until real URLs exist.
 - Search alerts: if `searchalert` is ever re-enabled, `search_alert_update_due` must be added to the beat schedule.
 - **App search restored (2026-12-23).** Production has no Elasticsearch (`FROIDE_SEARCH_ENABLED = False`). Lists, filters, facets, feeds and public body search read from Postgres. Request text search uses the shared `publicinformation-search` gateway (`app-requests` scope): it returns ranked ids, and Postgres decides what is visible. Requests are indexed on save and fully replaced at 01:30 UTC. Rollout and rollback: `docs/PRODUCTION_DEPLOY.md`. Open:
@@ -93,7 +93,6 @@ These are not yet verified by tests. Treat them as leads for the reviewer.
 - Campaign and georegion APIs were kept because the make-request frontend uses them (`similar-request-search.vue`, publicbody choosers).
 - Outbound delivery status is tracked. Upstream gets it from Postfix logs (`check_mail_log` -> `email_left_queue` -> `froide/foirequest/signals.py:461`), but prod sends straight to Scaleway TEM and has no Postfix. The fork now polls the TEM Emails API, keyed by the `250 … queued as <uuid>` captured at send time; see `docs/TEM_DELIVERY_STATUS.md`. `DJANGO_TEM_DELIVERY_TRACKING_ENABLED` ships `false` but is `true` in prod since 2026-12-02, after the live delivered and hard-bounce probes passed (`openspec/changes/archive/2026-12-02-track-tem-delivery-status/tasks.md` 5.3–5.4).
 - Inbound mail: no open app-side work. The 2026-12-02 recovery and the ownership/troubleshooting rules are in `docs/INBOUND_MAIL.md`. Follow-ups closed: the tuppence `mailgateway` role and tree were removed (`faefd189`), the household-inbox compose declares `mail-delivery`, and the gateway now labels images, alarms on drift and runs a labelled deploy (`1b34664`, `34c6822`, `5bb657f`).
-- `hide_public` pre-fill parameter never forces `public=True` on GET: the check at `froide/foirequest/views/make_request.py:112` runs before the hide flags are merged in at line 128 (found 2026-12-11; likely an upstream bug, candidate `fix(upstream):`).
 - Contributions backlog for the 10 `fix(upstream):` commits is listed in `docs/UPSTREAM_ALIGNMENT.md` ("Contribution backlog"); none sent upstream yet.
 - openspec `2026-08-17-show-full-letter-preview` was archived with 0 of 12 tasks done. It was superseded by `1d9a02c39` (the request body is prefilled with the letter template).
 

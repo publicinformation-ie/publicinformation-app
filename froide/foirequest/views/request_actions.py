@@ -16,6 +16,7 @@ from froide.foirequest.forms.project import AssignProjectForm
 from froide.foirequest.forms.request import RedactDescriptionForm
 from froide.helper.auth import can_manage_object
 from froide.helper.utils import get_redirect, is_ajax, render_400, render_403
+from froide.practice.predicates import practice_body_error
 from froide.team.views import AssignTeamView
 
 from ..auth import (
@@ -215,6 +216,10 @@ def make_same_request(request, slug):
         return redirect(foirequest)
     if foirequest.same_as is not None:
         foirequest = foirequest.same_as
+
+    if error := practice_body_error([foirequest.public_body]):
+        messages.add_message(request, messages.ERROR, error)
+        return render_400(request)
 
     if not request.user.is_authenticated:
         new_user_form = NewUserForm(request.POST, request=request)
