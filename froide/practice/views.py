@@ -62,7 +62,10 @@ class PracticeRequestView(LoginRequiredMixin, MakeRequestView):
         # page's script, which would then discard the user's text.
         if self.request.method == "POST" and is_fetch(self.request):
             return self._fetch_error(
-                _("You are no longer logged in. Please log in and submit again.")
+                _(
+                    "You are no longer logged in. Please log in in another tab, "
+                    "then reload this page and submit again."
+                )
             )
         return super().handle_no_permission()
 

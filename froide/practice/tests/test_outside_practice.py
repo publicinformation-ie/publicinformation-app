@@ -264,7 +264,7 @@ def test_submission_over_the_limit(seeded, client, user, headers):
 
 def test_fetch_submission_after_login_expired(seeded, client):
     response = client.post(reverse("practice-make_request"), _post_data(), **FETCH)
-    assert "log in" in str(_fetch_errors(response))
+    assert "reload this page" in str(_fetch_errors(response))
     _assert_nothing_created()
 
 
@@ -318,6 +318,31 @@ def test_request_page_for_the_practice_body_redirects(seeded, client, user, rout
     response = client.get(url)
     assert response.status_code == 302
     assert response["Location"] == reverse("practice-make_request")
+
+
+def test_request_page_redirect_keeps_prefilled_text(seeded, client, user):
+    client.force_login(user)
+    response = client.get(
+        reverse("foirequest-make_request"),
+        {"publicbody": seeded.pk, "subject": "Canal & lock records"},
+    )
+    assert response.status_code == 302
+    page = client.get(response["Location"])
+    assert page.status_code == 200
+    assert "publicbody=" not in response["Location"]
+    assert page.context["request_form"].initial["subject"] == "Canal & lock records"
+
+
+@pytest.mark.parametrize("headers", [{}, FETCH], ids=["html", "fetch"])
+def test_no_draft_for_the_practice_body(seeded, client, user, headers):
+    client.force_login(user)
+    response = client.post(
+        reverse("foirequest-make_request"),
+        _post_data(publicbody=str(seeded.pk), save_draft="true"),
+        **headers,
+    )
+    assert response.status_code == 400
+    assert not RequestDraft.objects.exists()
 
 
 def test_request_page_for_another_body_is_shown(real_body, client):

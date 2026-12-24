@@ -108,7 +108,10 @@ class MakeRequestView(FormView):
         # before they write anything.
         publicbodies = MakeRequestView.get_publicbodies_from_context(self)
         if self.check_publicbodies(publicbodies):
-            return redirect("practice-make_request")
+            params = request.GET.copy()
+            params.pop("publicbody", None)
+            url = reverse("practice-make_request")
+            return redirect(f"{url}?{params.urlencode()}" if params else url)
         return super().get(request, *args, **kwargs)
 
     def get_initial(self):
@@ -706,6 +709,15 @@ class MakeRequestView(FormView):
         )
 
     def save_draft(self, *, request_form, publicbody_form, user_form, proof_form):
+        if error := self.check_publicbodies(publicbody_form.get_publicbodies()):
+            request_form.add_error(None, error)
+            return self.form_error_response(
+                request_form=request_form,
+                publicbody_form=publicbody_form,
+                user_form=user_form,
+                proof_form=proof_form,
+            )
+
         user = self.request.user
         user_form.save(user=user)
 
