@@ -4,8 +4,16 @@ export PYTHONWARNINGS=default
 
 RUN = uv run --no-sync
 
+# macOS: WeasyPrint loads Homebrew's GLib and Pango by name. SIP drops DYLD_*
+# variables when running /usr/bin/make, so set it here. Recipe lines that need
+# it must not use shell syntax, as /bin/sh drops it again.
+ifneq ($(wildcard /opt/homebrew/lib),)
+export DYLD_FALLBACK_LIBRARY_PATH = /opt/homebrew/lib
+endif
+
 test:
 	$(RUN) ruff check
+	$(RUN) python manage.py compilemessages -l de -i node_modules -i .venv
 	$(RUN) pytest --cov froide/
 
 .PHONY: htmlcov
