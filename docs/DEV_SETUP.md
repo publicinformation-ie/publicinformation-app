@@ -5,7 +5,7 @@ Froide is forked into this repo (see git history: "Merge okfde/froide fork as ap
 ## One-time setup
 
 ```bash
-brew install gdal poppler cmake pkg-config uv
+brew install gdal poppler pango gettext cmake pkg-config uv
 corepack enable   # or: npm install -g pnpm, if corepack isn't available in your Node install
 uv venv -p 3.13
 source .venv/bin/activate
@@ -23,11 +23,29 @@ Django's GIS backend can't find Homebrew's GDAL/GEOS by their default search nam
 export GDAL_LIBRARY_PATH=/opt/homebrew/opt/gdal/lib/libgdal.dylib
 export GEOS_LIBRARY_PATH=/opt/homebrew/opt/geos/lib/libgeos_c.dylib
 export MAGICK_HOME=/opt/homebrew/opt/imagemagick
+export DYLD_FALLBACK_LIBRARY_PATH=/opt/homebrew/lib
 ```
 
 `MAGICK_HOME` is for `wand`'s ImageMagick binding — without it, `wand` can't find `MagickWand` on Apple Silicon Homebrew paths, and any inbound mail with an attachment fails deep in attachment processing (`can_convert_to_pdf()`). Because that failure happens inside a `transaction.atomic()` block under Celery's eager mode, it's swallowed silently: the webhook still returns `200 OK`, but no `FoiMessage` or `DeferredMessage` ever gets created — it just looks like the mail vanished.
 
-Add these to your shell profile (or a local `.env` if you wire one up later) so you don't have to re-export them every session — `froide/settings.py` already reads all three from the environment.
+Add these to your shell profile (or a local `.env` if you wire one up later) so you don't have to re-export them every session — `froide/settings.py` already reads the first three from the environment.
+
+`DYLD_FALLBACK_LIBRARY_PATH` lets WeasyPrint find Homebrew's GLib and Pango. Without it, PDF generation (request download packages, message PDFs) fails with `OSError: cannot load library 'libgobject-2.0-0'`. macOS drops `DYLD_*` variables when a command goes through a system binary such as `/bin/sh` or `/usr/bin/make`, so export it in the shell that runs Python; `make test` sets it itself.
+
+## Tests
+
+```bash
+make test
+```
+
+To run `pytest` directly, export the paths above and compile the German
+translations once, and again after a `.po` file changes (`make test` and CI do
+this for you). `.mo` files are not in git, and without them tests that rely on
+German URLs, such as `test_redaction_urls`, fail.
+
+```bash
+python manage.py compilemessages -l de -i node_modules -i .venv
+```
 
 ## Every dev session
 
@@ -37,6 +55,7 @@ source .venv/bin/activate
 export GDAL_LIBRARY_PATH=/opt/homebrew/opt/gdal/lib/libgdal.dylib
 export GEOS_LIBRARY_PATH=/opt/homebrew/opt/geos/lib/libgeos_c.dylib
 export MAGICK_HOME=/opt/homebrew/opt/imagemagick
+export DYLD_FALLBACK_LIBRARY_PATH=/opt/homebrew/lib
 pnpm run dev &                              # Vite dev server (localhost:5173) — required, see below
 python manage.py runserver
 ```
@@ -63,6 +82,7 @@ export DJANGO_FROIDE_SEARCH_ENABLED=False
 export GDAL_LIBRARY_PATH=/opt/homebrew/opt/gdal/lib/libgdal.dylib
 export GEOS_LIBRARY_PATH=/opt/homebrew/opt/geos/lib/libgeos_c.dylib
 export MAGICK_HOME=/opt/homebrew/opt/imagemagick
+export DYLD_FALLBACK_LIBRARY_PATH=/opt/homebrew/lib
 python manage.py migrate
 python manage.py runserver
 ```
