@@ -1,6 +1,6 @@
 # Integration Reference — FOI app (foi.publicinformation.ie)
 
-**Version:** 1.0.1 (2026-12-24)
+**Version:** 1.1.0 (2026-12-24)
 **Status:** Describes what production offers **today**. Nothing here is a promise of future behaviour.
 **Owner:** publicinformation-app maintainer.
 **Verified against:** `main` at `f513cde7c`, production settings (`froide/settings.py` `Base` +
@@ -313,11 +313,17 @@ revoke and authorised-token pages are not affected by the flag. An app with
 
 - **Sends immediately** if the user's account is active. There is no draft or review step
   (gap G-01). An inactive user's request waits in `AWAITING_USER_CONFIRMATION`.
-- The API checks less than the web form:
-  - several bodies are allowed without the batch permission, creating a project;
-  - there's no body-length limit;
-  - a body with no email address is accepted, and the send is then silently skipped.
-  - Validate these on your side.
+- The API applies these rules, as the web form does:
+  - several bodies (which creates a project) need the `foirequest.create_batch` permission,
+    otherwise `403`;
+  - `body` is limited to 5,000 characters unless the user is marked trusted, otherwise `400`.
+    Only the user's own text counts, not the letter template. Leading and trailing whitespace
+    is removed before counting.
+  - a body that is unconfirmed or has no email address gets `400`
+    (`Invalid pk … object does not exist`).
+- Some of the web form's text checks are still missing: minimum lengths for `subject` and
+  `body`, the unreplaced-placeholder check and the campaign match. Validate these on your side,
+  and send at least one ID in `publicbodies`, each only once (gap G-10).
 - Sending to real public bodies is controlled by the sandbox gate
   (`FOI_REAL_BODY_SENDING_ENABLED`, `froide/foirequest/smtp.py:71-84`).
 
@@ -541,7 +547,7 @@ piece of design work; none is planned yet.
 | G-07 | No CORS | Browser-only peer apps | Call from a server or edge function |
 | G-08 | No OpenID Connect | Standard "sign in with" | Plain OAuth2 + `GET /api/v1/user/` |
 | G-09 | No self-service OAuth client registration (switched off, IF-03) | A peer cannot create its own client | Maintainer creates clients |
-| G-10 | IF-04 skips some of the web form's checks | Safe programmatic sending | Validate in the peer |
+| G-10 | IF-04 skips some of the web form's text checks (minimum lengths, placeholder, campaign match) and does not validate an empty or repeated `publicbodies` list | Safe programmatic sending | Validate in the peer |
 | G-11 | No single search across requests, bodies and documents | One search box | Call several endpoints |
 | G-12 | No `redirect` back to another host after sending (IF-01) | Return the user to the peer site | The user navigates back; the peer polls by `ref` |
 
@@ -551,5 +557,6 @@ piece of design work; none is planned yet.
 
 | Version | Date | Change |
 |---|---|---|
+| 1.1.0 | 2026-12-24 | IF-04: batch permission and body length limit now enforced; corrected the note on bodies without an email address. |
 | 1.0.0 | 2026-12-11 | First version. Verified against `main` at `f513cde7c`. |
 | 1.0.1 | 2026-12-24 | IF-03 / G-09: the `oauth_apps` flag covers every application management page. |
