@@ -177,7 +177,7 @@ locale is configured, so a client sending `Accept-Language: de` *may* get German
 | `single` | Force single-body mode (838) |
 | `email`, `first_name`, `last_name` | Pre-fill the signup fields (481-486) |
 | `draft` | Load a saved draft (109) |
-| `hide_similar`, `hide_public`, `hide_draft`, `hide_publicbody`, `hide_full_text`, `hide_editing` | Hide parts of the form; presence is enough (84-91, 798-799). `hide_editing` also skips the "this is an FOI request" confirmation (843). Known bug: `hide_public` does not force `public=True` on GET (check at 112 runs before the merge at 128). |
+| `hide_similar`, `hide_public`, `hide_draft`, `hide_publicbody`, `hide_full_text`, `hide_editing` | Hide parts of the form; presence is enough (84-91, 798-799). `hide_editing` also skips the "this is an FOI request" confirmation (843). `hide_public` pre-fills `public=True` unless `public` is also given. |
 | `$name=value` | Substituted for `$name` in subject and body; up to 20 keys, key length < 30 (47-48, 131-137) |
 
 **Example**
