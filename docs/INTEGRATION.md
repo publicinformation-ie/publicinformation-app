@@ -1,6 +1,6 @@
 # Integration Reference — FOI app (foi.publicinformation.ie)
 
-**Version:** 1.0.0 (2026-12-11)
+**Version:** 1.0.1 (2026-12-24)
 **Status:** Describes what production offers **today**. Nothing here is a promise of future behaviour.
 **Owner:** publicinformation-app maintainer.
 **Verified against:** `main` at `f513cde7c`, production settings (`froide/settings.py` `Base` +
@@ -257,7 +257,7 @@ GET /api/v1/page/?q=bus+shelter&publicbody=<id>
 | Protocol | OAuth 2.0 authorisation code grant (django-oauth-toolkit), PKCE required for public clients |
 | Auth | Client registered as an `account.Application` (`froide/account/models.py:373`) |
 | Contract | RFC 6749 / RFC 7636. Endpoints below. |
-| Status | **Available, with caveats** (registration, see below) |
+| Status | **Available** (clients are registered by the maintainer, see below) |
 | Limits | Authorisation-code grant only, whatever the app record says (`froide/account/models.py:382-385`). Access token 10 h, auth code 60 s (library defaults), refresh token 180 days (`froide/settings.py:607`). Not OpenID Connect (`OIDC_ENABLED` is off). |
 
 **Endpoints** (`froide/account/oauth_urls.py:41-45`)
@@ -282,12 +282,10 @@ GET /api/v1/page/?q=bus+shelter&publicbody=<id>
 | `follow:request` | Follow and unfollow (IF-05) |
 | `read:document` | The user's private documents |
 
-**Registering a client.** Intended to be admin-only: the `oauth_apps` feature flag is meant to
-switch self-service registration off. **Caveat:** the flag only blocks the list, detail and
-delete pages. `/account/applications/register/` and `/account/applications/<pk>/update/` are
-served from `froide/account/oauth_urls.py:70-75,82-101` and are still reachable by a logged-in
-user (`froide/features/middleware.py:10-19`, `froide/features/utils.py:9`). Treat this as a
-defect, not a feature: ask the maintainer to create your client. An app with
+**Registering a client.** Admin-only. With the `oauth_apps` feature flag off (the default),
+every self-service application page under `/account/applications/` (list, register, detail,
+update, delete) returns 404; ask the maintainer to create your client. The authorise, token,
+revoke and authorised-token pages are not affected by the flag. An app with
 `auto_approve_scopes` set skips the consent screen for those scopes
 (`froide/account/oauth_urls.py:22-33`).
 
@@ -542,7 +540,7 @@ piece of design work; none is planned yet.
 | G-06 | No outbound webhooks or events | React to new replies or status changes | Poll IF-06 or IF-02 |
 | G-07 | No CORS | Browser-only peer apps | Call from a server or edge function |
 | G-08 | No OpenID Connect | Standard "sign in with" | Plain OAuth2 + `GET /api/v1/user/` |
-| G-09 | OAuth client registration: the flag leaks (IF-03 caveat) | Controlled client list | Maintainer creates clients |
+| G-09 | No self-service OAuth client registration (switched off, IF-03) | A peer cannot create its own client | Maintainer creates clients |
 | G-10 | IF-04 skips some of the web form's checks | Safe programmatic sending | Validate in the peer |
 | G-11 | No single search across requests, bodies and documents | One search box | Call several endpoints |
 | G-12 | No `redirect` back to another host after sending (IF-01) | Return the user to the peer site | The user navigates back; the peer polls by `ref` |
@@ -554,3 +552,4 @@ piece of design work; none is planned yet.
 | Version | Date | Change |
 |---|---|---|
 | 1.0.0 | 2026-12-11 | First version. Verified against `main` at `f513cde7c`. |
+| 1.0.1 | 2026-12-24 | IF-03 / G-09: the `oauth_apps` flag covers every application management page. |
