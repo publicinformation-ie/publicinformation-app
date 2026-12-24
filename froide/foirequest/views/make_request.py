@@ -109,11 +109,6 @@ class MakeRequestView(FormView):
         if "draft" in request.GET:
             initial["draft"] = request.GET["draft"]
 
-        if initial.get("hide_public"):
-            initial["public"] = True
-        if "public" in request.GET:
-            initial["public"] = request.GET["public"] == "1"
-
         if "law_type" in request.GET:
             initial["law_type"] = request.GET["law_type"]
         if "responsibility" in request.GET:
@@ -126,6 +121,12 @@ class MakeRequestView(FormView):
 
         initial["jurisdiction"] = request.GET.get("jurisdiction", None)
         initial.update(self.get_form_config_initial())
+
+        # Needs the form config flags from above
+        if initial.get("hide_public"):
+            initial["public"] = True
+        if "public" in request.GET:
+            initial["public"] = request.GET["public"] == "1"
         return initial
 
     def get_user_template_vars(self):

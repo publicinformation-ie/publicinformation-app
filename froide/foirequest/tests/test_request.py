@@ -2461,3 +2461,19 @@ def test_request_body_leading_indent(world, client, pb):
     assert len(mail.outbox) == 2
     message = mail.outbox[0]
     assert post["body"] in message.body
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "query,public",
+    [
+        ({"hide_public": "1"}, True),
+        # An explicit value still wins over the default
+        ({"hide_public": "1", "public": "0"}, False),
+    ],
+)
+def test_hide_public_prefills_public(world, client, query, public):
+    response = client.get(reverse("foirequest-make_request"), query)
+
+    assert response.status_code == 200
+    assert response.context["request_form"].initial["public"] is public
