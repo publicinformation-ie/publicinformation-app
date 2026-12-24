@@ -307,6 +307,8 @@ defect, not a feature: ask the maintainer to create your client. An app with
 
 **Fields:** `publicbodies` (list of IDs, required), `subject` (≤230, required), `body`
 (required), `full_text` (default false), `public` (default true), `reference`, `tags`.
+The practice authority is not accepted in `publicbodies` (400), and the web form rejects it
+too: it can only be used at `/practice/` ([`PRACTICE_BODY.md`](PRACTICE_BODY.md)).
 
 **Response:** `201 {"status": "success", "url": "<absolute url>"}` plus a `Location` header
 (`api_views/request.py:241-247`).

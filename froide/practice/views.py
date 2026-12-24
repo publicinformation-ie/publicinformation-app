@@ -64,6 +64,9 @@ class PracticeRequestView(LoginRequiredMixin, MakeRequestView):
             raise Http404("The practice body has not been seeded.")
         return [body]
 
+    def check_publicbodies(self, publicbodies):
+        return None
+
     def get_initial(self):
         initial = super().get_initial()
         initial["public"] = False
@@ -71,6 +74,16 @@ class PracticeRequestView(LoginRequiredMixin, MakeRequestView):
         initial["hide_publicbody"] = True
         initial["hide_similar"] = True
         return initial
+
+    def get_config(self, form):
+        config = super().get_config(form)
+        # The base view reads these from the query string or the posted
+        # form, so get_initial() alone does not hide anything. Drafts are
+        # not offered: they are sent through the ordinary request view,
+        # which does not accept the practice body.
+        for key in ("hide_draft", "hide_public", "hide_publicbody", "hide_similar"):
+            config[key] = True
+        return config
 
     def form_valid(self, request_form=None, **kwargs):
         # The hidden widget from get_initial() is cosmetics; this is the

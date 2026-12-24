@@ -24,6 +24,7 @@ from froide.georegion.models import GeoRegion
 from froide.helper.auth import get_read_queryset
 from froide.helper.content_urls import get_content_url
 from froide.helper.utils import is_fetch, update_query_params
+from froide.practice.predicates import practice_body_error
 from froide.proof.forms import ProofMessageForm
 from froide.publicbody.forms import MultiplePublicBodyForm, PublicBodyForm
 from froide.publicbody.models import PublicBody
@@ -725,6 +726,10 @@ class MakeRequestView(FormView):
             )
         return self.render_to_response(self.get_context_data(**form_kwargs), status=400)
 
+    def check_publicbodies(self, publicbodies):
+        """Error message if these bodies can't be requested from this view."""
+        return practice_body_error(publicbodies)
+
     def form_valid(
         self, request_form=None, publicbody_form=None, user_form=None, proof_form=None
     ):
@@ -732,6 +737,15 @@ class MakeRequestView(FormView):
         data = dict(request_form.cleaned_data)
         data["user"] = user
         data["publicbodies"] = publicbody_form.get_publicbodies()
+
+        if error := self.check_publicbodies(data["publicbodies"]):
+            request_form.add_error(None, error)
+            return self.form_error_response(
+                request_form=request_form,
+                publicbody_form=publicbody_form,
+                user_form=user_form,
+                proof_form=proof_form,
+            )
 
         law_type = request_form.cleaned_data.get("law_type")
         responsibility = request_form.cleaned_data.get("responsibility")
