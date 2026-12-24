@@ -122,15 +122,6 @@ KNOWN_STALE_TESTS = {
     "froide/foirequest/tests/test_web.py::test_header_button_sizing_and_secondary_links": "header markup redesigned",
     # German month-range calculation shifts under the Irish holiday config.
     "froide/helper/tests/test_misc.py::TestGermanDeadline::test_long_period": "Irish holiday config changes DE deadline",
-    # Playwright live tests: make-request page selectors changed by the fork's
-    # redesign; needs a rewrite against the current markup.
-    "froide/campaign/tests/test_campaign.py::test_campaign_request_match_live": "live UI selectors stale",
-    "froide/tests/live/test_request.py::test_make_not_logged_in_request": "live UI selectors stale",
-    "froide/tests/live/test_request.py::test_make_logged_in_request": "live UI selectors stale",
-    "froide/tests/live/test_request.py::test_make_logged_in_request_too_many": "live UI selectors stale",
-    "froide/tests/live/test_request.py::test_make_request_submit_multiple_times": "live UI selectors stale",
-    "froide/tests/live/test_request.py::test_edit_request_boilerplate": "live UI selectors stale",
-    "froide/tests/live/test_request.py::test_skip_search_similar": "live UI selectors stale",
     # Upstream axe snapshots (froide/tests/live/test_a11y) record upstream's markup;
     # the fork's redesign has fewer findings ("gone") and no #index-search. Re-recording
     # would fork the snapshot files from upstream; revisit when the redesign settles.

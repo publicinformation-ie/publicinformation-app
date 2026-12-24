@@ -373,12 +373,11 @@ async def test_edit_request_boilerplate(
     await page.get_by_role("link", name="Make request").first.click()
     await page.get_by_role("textbox", name="Subject:").fill(req_title)
 
-    await page.get_by_role("checkbox", name="Don't wrap in template").check()
-    await check_a11y(page, suffix="step_write_request_full_text")
-
+    # The whole letter is prefilled into the body and can be replaced
     body = page.get_by_role("textbox", name="Request body:")
+    await expect(body).to_have_value(re.compile("Dear Sir or Madam"))
+    await check_a11y(page, suffix="step_write_request_full_text")
     initial_template = await body.input_value()
-    assert initial_template
 
     await body.fill(req_body)
 
@@ -395,6 +394,7 @@ async def test_edit_request_boilerplate(
     req = FoiRequest.objects.filter(user=dummy_user).order_by("-id")[0]
     assert req.title == req_title
     assert req.description in req_body
+    assert req_body in req.messages[0].plaintext
     assert all(
         line.strip() not in req.messages[0].plaintext
         for line in initial_template.split("\n")
