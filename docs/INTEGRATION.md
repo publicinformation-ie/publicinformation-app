@@ -150,7 +150,7 @@ locale is configured, so a client sending `Accept-Language: de` *may* get German
 | Auth | None. The user authenticates on the FOI app. |
 | Contract | This entry. Code: `froide/foirequest/views/make_request.py` |
 | Status | **Available** |
-| Limits | Same as a normal web request (form limits, e.g. 5,000-character body for untrusted users, `froide/foirequest/forms/request.py:34,140-143`). Several bodies at once only for superusers or `foirequest.create_batch` holders; otherwise 404 (`make_request.py:550-561`). |
+| Limits | Same as a normal web request (form limits, e.g. 5,000-character body for untrusted users, `froide/foirequest/forms/request.py:36,39-47`). Several bodies at once only for superusers or `foirequest.create_batch` holders; otherwise 404 (`make_request.py:550-561`). |
 
 **URLs** (`froide/foirequest/urls/make_request_urls.py:8-23`)
 
@@ -298,7 +298,7 @@ revoke and authorised-token pages are not affected by the flag. An app with
 | Purpose | Create **and send** an FOI request for the authenticated user. |
 | Direction | Peer → FOI app |
 | Protocol | `POST /api/v1/request/`, JSON |
-| Auth | OAuth token with `make:request`, or a session (`froide/foirequest/auth.py:412-420`) |
+| Auth | OAuth token with `make:request`, or a session (`froide/foirequest/auth.py:419-427`) |
 | Contract | OpenAPI; fields in `froide/foirequest/serializers.py:244-288` |
 | Status | **Available, with caveats** |
 | Limits | 6 per day and 20 per week per user (`MakeRequestThrottle`, `froide/foirequest/api_views/request.py:165-167,240`; `froide/settings.py:669-672`). Site-wide outbound breaker: 20 per hour, 100 per day; excess mail is held (`froide/outbound_breaker/guard.py:40`, `froide/settings.py:146-147`). |
@@ -336,7 +336,7 @@ Authorization: Bearer <token>
 Content-Type: application/json
 
 {"publicbodies": [123], "subject": "Public lighting policy consultation responses",
- "body": "Please provide…", "public": true, "reference": "councillor-library",
+ "body": "Please provide all records about the new library.", "public": true, "reference": "councillor-library",
  "tags": ["transport"]}
 ```
 
