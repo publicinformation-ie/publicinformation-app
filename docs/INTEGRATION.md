@@ -169,9 +169,9 @@ locale is configured, so a client sending `Accept-Language: de` *may* get German
 | `ref` | Stored as the request's `reference`. Use it to count requests from your app, e.g. `ref=councillor-library` (95-102) |
 | `tags` | Pre-fill tags (95-102) |
 | `redirect` | Where to send a logged-in user after success, with `?request=<pk>` or `?project=<pk>` appended (772-781). **Relative or same-host URLs only** (`ALLOWED_REDIRECT_HOSTS = ()`, `froide/settings.py:452`), so it cannot return the user to a peer site. Anonymous users go to the new-account page instead (786). |
-| `public=1\|0` | Default visibility (114) |
-| `full_text=1` | Show full text (122) |
-| `law_type`, `responsibility`, `jurisdiction` | Narrow the law/body selection (117-127) |
+| `public=1\|0` | Default visibility (128-129) |
+| `full_text=1` | Show full text (117-118) |
+| `law_type`, `responsibility`, `jurisdiction` | Narrow the law/body selection (112-122) |
 | `publicbody=<id>[+<id>]` | Preselect bodies (538) |
 | `topic` | Pre-fill the body search (856) |
 | `single` | Force single-body mode (838) |
