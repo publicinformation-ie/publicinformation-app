@@ -11,6 +11,7 @@ from taggit.serializers import TaggitSerializer, TagListSerializerField
 
 from froide.document.api_views import DocumentSerializer
 from froide.helper.text_diff import get_differences
+from froide.practice.predicates import exclude_practice_bodies
 from froide.publicbody.models import PublicBody
 from froide.publicbody.serializers import (
     FoiLawSerializer,
@@ -237,7 +238,7 @@ class FoiRequestDetailSerializer(FoiRequestListSerializer):
 
 class MakeRequestSerializer(serializers.Serializer):
     publicbodies = serializers.PrimaryKeyRelatedField(
-        queryset=PublicBody.objects.all(),
+        queryset=exclude_practice_bodies(PublicBody.objects.all()),
         many=True,
         style={"base_template": "input.html"},
     )

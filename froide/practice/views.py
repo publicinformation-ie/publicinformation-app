@@ -1,8 +1,10 @@
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.http import Http404
 from django.shortcuts import render
+from django.utils.translation import gettext as _
 
 from froide.foirequest.views.make_request import MakeRequestView
+from froide.helper.utils import is_fetch
 
 from .cap import practice_cap_reached, practice_requests_used
 from .constants import PRACTICE_REQUEST_LIMIT
@@ -40,6 +42,12 @@ class PracticeRequestView(LoginRequiredMixin, MakeRequestView):
             return None
         if not practice_cap_reached(request.user):
             return None
+        if request.method == "POST" and is_fetch(request):
+            return self._fetch_error(
+                _("You have already sent {limit} practice requests.").format(
+                    limit=PRACTICE_REQUEST_LIMIT
+                )
+            )
         return render(
             request,
             "practice/cap_reached.html",
@@ -47,6 +55,29 @@ class PracticeRequestView(LoginRequiredMixin, MakeRequestView):
                 "used": practice_requests_used(request.user),
                 "limit": PRACTICE_REQUEST_LIMIT,
             },
+        )
+
+    def handle_no_permission(self):
+        # A redirect to the login page looks like success to the request
+        # page's script, which would then discard the user's text.
+        if self.request.method == "POST" and is_fetch(self.request):
+            return self._fetch_error(
+                _(
+                    "You are no longer logged in. Please log in in another tab, "
+                    "then reload this page and submit again."
+                )
+            )
+        return super().handle_no_permission()
+
+    def _fetch_error(self, message):
+        """The request page's script reads a 400 as JSON form errors."""
+        request_form = self.get_form()
+        request_form.add_error(None, message)
+        return self.form_error_response(
+            request_form=request_form,
+            publicbody_form=self.get_publicbody_form(),
+            user_form=None,
+            proof_form=None,
         )
 
     def get_publicbodies(self):
@@ -64,6 +95,9 @@ class PracticeRequestView(LoginRequiredMixin, MakeRequestView):
             raise Http404("The practice body has not been seeded.")
         return [body]
 
+    def check_publicbodies(self, publicbodies):
+        return None
+
     def get_initial(self):
         initial = super().get_initial()
         initial["public"] = False
@@ -71,6 +105,16 @@ class PracticeRequestView(LoginRequiredMixin, MakeRequestView):
         initial["hide_publicbody"] = True
         initial["hide_similar"] = True
         return initial
+
+    def get_config(self, form):
+        config = super().get_config(form)
+        # The base view reads these from the query string or the posted
+        # form, so get_initial() alone does not hide anything. Drafts are
+        # not offered: they are sent through the ordinary request view,
+        # which does not accept the practice body.
+        for key in ("hide_draft", "hide_public", "hide_publicbody", "hide_similar"):
+            config[key] = True
+        return config
 
     def form_valid(self, request_form=None, **kwargs):
         # The hidden widget from get_initial() is cosmetics; this is the

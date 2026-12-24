@@ -4,6 +4,7 @@ from urllib.parse import urlencode
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
+from django.forms.utils import ErrorList
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
@@ -24,6 +25,7 @@ from froide.georegion.models import GeoRegion
 from froide.helper.auth import get_read_queryset
 from froide.helper.content_urls import get_content_url
 from froide.helper.utils import is_fetch, update_query_params
+from froide.practice.predicates import practice_body_error
 from froide.proof.forms import ProofMessageForm
 from froide.publicbody.forms import MultiplePublicBodyForm, PublicBodyForm
 from froide.publicbody.models import PublicBody
@@ -52,6 +54,7 @@ class FakePublicBodyForm(object):
     def __init__(self, publicbodies):
         self.publicbodies = publicbodies
         self.valid = False
+        self.errors = {}
 
     def is_valid(self):
         self.valid = True
@@ -65,10 +68,18 @@ class FakePublicBodyForm(object):
         assert self.valid
         return self.publicbodies
 
+    def add_error(self, field, error):
+        self.errors.setdefault(field, ErrorList()).append(error)
+
+    def as_data(self):
+        return {
+            "fields": {"publicbody": {}},
+            "errors": {k: v.get_json_data() for k, v in self.errors.items()},
+            "nonFieldErrors": [],
+        }
+
     def as_json(self):
-        return json.dumps(
-            {"fields": {"publicbody": {}}, "errors": {}, "nonFieldErrors": []}
-        )
+        return json.dumps(self.as_data())
 
 
 def replace_user_vars(template_string, user_vars):
@@ -91,6 +102,17 @@ class MakeRequestView(FormView):
     )
 
     draft = None
+
+    def get(self, request, *args, **kwargs):
+        # A body named in the URL that this view can't take: send the user on
+        # before they write anything.
+        publicbodies = MakeRequestView.get_publicbodies_from_context(self)
+        if self.check_publicbodies(publicbodies):
+            params = request.GET.copy()
+            params.pop("publicbody", None)
+            url = reverse("practice-make_request")
+            return redirect(f"{url}?{params.urlencode()}" if params else url)
+        return super().get(request, *args, **kwargs)
 
     def get_initial(self):
         request = self.request
@@ -687,6 +709,15 @@ class MakeRequestView(FormView):
         )
 
     def save_draft(self, *, request_form, publicbody_form, user_form, proof_form):
+        if error := self.check_publicbodies(publicbody_form.get_publicbodies()):
+            request_form.add_error(None, error)
+            return self.form_error_response(
+                request_form=request_form,
+                publicbody_form=publicbody_form,
+                user_form=user_form,
+                proof_form=proof_form,
+            )
+
         user = self.request.user
         user_form.save(user=user)
 
@@ -724,6 +755,10 @@ class MakeRequestView(FormView):
             )
         return self.render_to_response(self.get_context_data(**form_kwargs), status=400)
 
+    def check_publicbodies(self, publicbodies):
+        """Error message if these bodies can't be requested from this view."""
+        return practice_body_error(publicbodies)
+
     def form_valid(
         self, request_form=None, publicbody_form=None, user_form=None, proof_form=None
     ):
@@ -731,6 +766,15 @@ class MakeRequestView(FormView):
         data = dict(request_form.cleaned_data)
         data["user"] = user
         data["publicbodies"] = publicbody_form.get_publicbodies()
+
+        if error := self.check_publicbodies(data["publicbodies"]):
+            request_form.add_error(None, error)
+            return self.form_error_response(
+                request_form=request_form,
+                publicbody_form=publicbody_form,
+                user_form=user_form,
+                proof_form=proof_form,
+            )
 
         law_type = request_form.cleaned_data.get("law_type")
         responsibility = request_form.cleaned_data.get("responsibility")
