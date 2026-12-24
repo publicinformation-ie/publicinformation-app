@@ -1,6 +1,6 @@
 # Project status and open work
 
-**Audited 2026-11-16, updated 2026-12-23** against code, `infra/` and git history on branch
+**Audited 2026-11-16, updated 2026-12-24** against code, `infra/` and git history on branch
 `prod-hardening`. This is the canonical, **tracked** index of incomplete
 work. Detailed plans, specs and the July security review live in
 `docs/superpowers/`. That directory is **gitignored**, so it exists only on the
@@ -85,8 +85,7 @@ These are not yet verified by tests. Treat them as leads for the reviewer.
 - Snaglist (`docs/Snaglist.md`): Help page; public bodies without email (data repo); "Propose change" gives a 404.
 - Help and knowledge-base content: `content_urls.help`/`throttled` are `/about/` placeholders and the post-upload/attachment help links are hidden until real URLs exist.
 - Search alerts: if `searchalert` is ever re-enabled, `search_alert_update_due` must be added to the beat schedule.
-- **App search restored (2026-12-23).** Production has no Elasticsearch (`FROIDE_SEARCH_ENABLED = False`). Lists, filters, facets, feeds and public body search read from Postgres. Request text search uses the shared `publicinformation-search` gateway (`app-requests` scope): it returns ranked ids, and Postgres decides what is visible. Requests are indexed on save and fully replaced at 01:30 UTC. Rollout and rollback: `docs/PRODUCTION_DEPLOY.md`. Open:
-  - Record available memory on the VPS after a day of use (1,861 MB available right after launch).
+- **App search restored (2026-12-23).** Production has no Elasticsearch (`FROIDE_SEARCH_ENABLED = False`). Lists, filters, facets, feeds and public body search read from Postgres. Request text search uses the shared `publicinformation-search` gateway (`app-requests` scope): it returns ranked ids, and Postgres decides what is visible. Requests are indexed on save and fully replaced at 01:30 UTC. Rollout and rollback: `docs/PRODUCTION_DEPLOY.md`. The rollout is complete and the change is archived (`openspec/changes/archive/2026-12-24-restore-app-search/`). Checked 2026-12-24: the nightly sync committed 5 documents, and the VPS had 1,501 MB of memory available after about 29 hours (1,861 MB right after launch). Open:
   - The gateway runbook has no steps for deleting a scope's index.
 - **Elasticsearch removal (deferred, separate project; not started).** Decide on document page search first: it still depends on Elasticsearch, is off in production, and needs a privacy review before it could move to the gateway. After that, Elasticsearch can go from the code, dev and CI. Scope and facts: `docs/superpowers/specs/2026-12-15-elasticsearch-removal-note.md` (local, gitignored).
 - Websockets are not served under WSGI (moderation live updates).
@@ -94,7 +93,8 @@ These are not yet verified by tests. Treat them as leads for the reviewer.
 - Outbound delivery status is tracked. Upstream gets it from Postfix logs (`check_mail_log` -> `email_left_queue` -> `froide/foirequest/signals.py:461`), but prod sends straight to Scaleway TEM and has no Postfix. The fork now polls the TEM Emails API, keyed by the `250 … queued as <uuid>` captured at send time; see `docs/TEM_DELIVERY_STATUS.md`. `DJANGO_TEM_DELIVERY_TRACKING_ENABLED` ships `false` but is `true` in prod since 2026-12-02, after the live delivered and hard-bounce probes passed (`openspec/changes/archive/2026-12-02-track-tem-delivery-status/tasks.md` 5.3–5.4).
 - Inbound mail: no open app-side work. The 2026-12-02 recovery and the ownership/troubleshooting rules are in `docs/INBOUND_MAIL.md`. Follow-ups closed: the tuppence `mailgateway` role and tree were removed (`faefd189`), the household-inbox compose declares `mail-delivery`, and the gateway now labels images, alarms on drift and runs a labelled deploy (`1b34664`, `34c6822`, `5bb657f`).
 - `hide_public` pre-fill parameter never forces `public=True` on GET: the check at `froide/foirequest/views/make_request.py:112` runs before the hide flags are merged in at line 128 (found 2026-12-11; likely an upstream bug, candidate `fix(upstream):`).
-- Contributions backlog for the 10 `fix(upstream):` commits is listed in `docs/UPSTREAM_ALIGNMENT.md` ("Contribution backlog"); none sent upstream yet.
+- Two tests fail intermittently on a local machine (seen 2026-12-24, cause not investigated): `test_seed_refuses_to_delete_duplicate_with_requests`, and `test_mfa.py::test_go_with_mfa_login_optional` when run together with `froide/features`.
+- Contributions backlog for the `fix(upstream):` commits is listed in `docs/UPSTREAM_ALIGNMENT.md` ("Contribution backlog"); none sent upstream yet.
 - openspec `2026-08-17-show-full-letter-preview` was archived with 0 of 12 tasks done. It was superseded by `1d9a02c39` (the request body is prefilled with the letter template).
 
 ## 6. Note on `docs/superpowers/` before ever tracking it
