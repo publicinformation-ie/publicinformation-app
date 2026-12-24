@@ -1,8 +1,13 @@
+from django.urls import reverse
+
 import pytest
 
 from froide.practice.predicates import exclude_practice_bodies
 from froide.publicbody.models import PublicBody
-from froide.publicbody.querysets import filter_public_bodies_by_name
+from froide.publicbody.querysets import (
+    MAX_NAME_QUERY_LENGTH,
+    filter_public_bodies_by_name,
+)
 
 from ..factories import PublicBodyFactory
 
@@ -222,3 +227,15 @@ def test_name_search_prefix_ordering_uses_the_whole_phrase():
     first = PublicBodyFactory(name="Cork Cork Trust")
 
     assert search("Cork Cork") == [first, later]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("url_name", ["publicbody-list", "publicbody-autocomplete"])
+def test_api_name_filter_cuts_long_queries(client, url_name):
+    PublicBodyFactory(name="Cork Trust")
+    long_query = "Cork".ljust(MAX_NAME_QUERY_LENGTH) + "dropped"
+
+    response = client.get(reverse("api:" + url_name), {"q": long_query})
+
+    assert response.status_code == 200
+    assert response.json()["meta"]["total_count"] == 1

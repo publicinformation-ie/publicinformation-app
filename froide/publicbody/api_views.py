@@ -31,6 +31,7 @@ from .models import (
     PublicBody,
     PublicBodyContact,
 )
+from .querysets import MAX_NAME_QUERY_LENGTH
 from .serializers import (
     CategorySerializer,
     ClassificationSerializer,
@@ -201,7 +202,10 @@ class PublicBodyFilter(filters.FilterSet):
             "classification_id",
         )
 
-    search_filter = make_search_filter("name")
+    def search_filter(self, queryset, name, value):
+        # Same limit as the name search used by the search endpoint.
+        value = value[:MAX_NAME_QUERY_LENGTH]
+        return make_search_filter("name")(self, queryset, name, value)
 
     def classification_filter(self, queryset, name, value):
         tree_list = Classification.get_tree(parent=value)
