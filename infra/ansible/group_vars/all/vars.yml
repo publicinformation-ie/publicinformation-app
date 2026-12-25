@@ -40,7 +40,7 @@ search_ghcr_username: gingertechie
 # printed it; while it is empty only the network isolation is installed.
 news_image: "ghcr.io/publicinformation-ie/publicinformation-news-job@sha256:0dc91646a4210489786d4f270af943858f9cb46ec508b523a4bd3015ca2f48ea"
 news_mode: trial            # live after the switch
-news_timer_enabled: false   # true once `news import` has run
+news_timer_enabled: true    # `news import` ran in trial mode on 25 December
 
 # fail2ban (H9): IPs that must never be banned (loopback and the prod host are
 # added automatically from facts). Mail gateway = SSH break-glass path.
