@@ -100,8 +100,7 @@ class Settings:
     directory: Path
     env_file: Path
     own_addresses: str
-    ping_pass: str
-    ping_version: str
+    ping_url: str
     mail_to: str
     mail_from: str
     trial_dir: Path | None
@@ -131,13 +130,6 @@ class Settings:
                 raise SettingsError(f"missing setting: {name}")
             return env[name]
 
-        # The trial's checks and the real ones are never both known, so neither can be
-        # pinged by the other.
-        mine, other = ("PIN_", "PIN_TRIAL_") if mode == "live" else ("PIN_TRIAL_", "PIN_")
-        for check in ("PING_PASS_URL", "PING_VERSION_URL"):
-            if env.get(other + check):
-                raise SettingsError(f"{other + check} must not be set in {mode} mode")
-
         def number(name: str, default):
             try:
                 return int(env[name]) if env.get(name) else default
@@ -145,7 +137,7 @@ class Settings:
                 raise SettingsError(f"{name} is not a whole number") from None
 
         env_file = Path(need("NEWS_ENV_FILE"))
-        secrets = [env.get(mine + "PING_PASS_URL", ""), env.get(mine + "PING_VERSION_URL", "")]
+        secrets = [env.get("PIN_PING_URL", "")]
         try:
             lines = env_file.read_text("utf-8").splitlines()
         except OSError as e:
@@ -164,7 +156,7 @@ class Settings:
             mode=mode, image=need("NEWS_IMAGE"),
             directory=Path(env.get("NEWS_DIR") or "/var/lib/news"), env_file=env_file,
             own_addresses=need("PIN_OWN_ADDRESSES"),
-            ping_pass=need(mine + "PING_PASS_URL"), ping_version=need(mine + "PING_VERSION_URL"),
+            ping_url=need("PIN_PING_URL"),
             mail_to=need("NEWS_MAIL_TO"), mail_from=env.get("NEWS_MAIL_FROM", ""),
             trial_dir=Path(need("NEWS_TRIAL_DIR")) if mode == "trial" else None,
             docker=env.get("NEWS_DOCKER") or "docker",
@@ -294,7 +286,9 @@ class NewsPass:
         version = f"{image} (commit {commit})" if commit else image
         text = done.error if done.error != "none" else ""
         advised = ADVICE.search(f"{text}\n{done.log}")
-        if done.good:
+        if done.good and image != self.s.image:
+            step = "release a fixed version; the previous one published this pass"
+        elif done.good:
             step = "nothing to do"
         elif advised:
             step = advised[1]
@@ -509,6 +503,9 @@ class NewsPass:
         last = read_json(s.directory / "images.json").get("last")
         had_good = isinstance(last, dict) and last.get("start") == start_id
         alert = "/log" if had_good else "/fail"
+        # While this file is there the previous image has been used and the current one
+        # has had no good pass since, so nothing may turn the check green.
+        rescued = s.directory / "rescued"
 
         for n in range(1, ATTEMPTS + 1):
             if n > 1:
@@ -519,24 +516,25 @@ class NewsPass:
                     return "superseded"
             previous = fallback_image(s.directory, s.image) if n == ATTEMPTS else ""
             image = previous or s.image
+            if previous:
+                rescued.touch()  # first: this run may be stopped before it hears the end
             done = self.attempt(start_id, n, image)
             self.keep_list(done.result)
             text = self.message(start_id, image, n, done)
-            if previous:
-                ping(s.ping_version, alert, text)
             if not done.good:
                 say(f"attempt {n} failed: {self.clean(done.error)}")
-                ping(s.ping_pass, alert if n == ATTEMPTS else "/log", text)
+                ping(s.ping_url, alert if n == ATTEMPTS else "/log", text)
                 continue
             if not done.already:
                 self.record_good(start_id, image)
-            if superseded():  # success is only ever for the latest start time
-                ping(s.ping_pass, "/log", text)
-                return "good"
-            ping(s.ping_pass, "", text)
-            last = read_json(s.directory / "images.json").get("last")
-            if image == s.image and last == {"start": start_id, "image": image}:
-                ping(s.ping_version, "", text)
+                if image == s.image:
+                    rescued.unlink(missing_ok=True)
+            if previous:
+                ping(s.ping_url, alert, text)
+            elif superseded() or rescued.exists():  # success is only for the latest start time
+                ping(s.ping_url, "/log", text)
+            else:
+                ping(s.ping_url, "", text)
             return "good"
         return "failed"
 
@@ -613,8 +611,7 @@ def main(argv: list[str] | None = None, env=None, *, clock=lambda: datetime.now(
         settings = Settings.from_env(env)
     except SettingsError as e:
         say(f"error: {e}")
-        url = {"live": env.get("PIN_PING_PASS_URL"),
-               "trial": env.get("PIN_TRIAL_PING_PASS_URL")}.get(env.get("NEWS_MODE"))
+        url = env.get("PIN_PING_URL")
         if args.what is None and url:
             ping(url, "/fail", f"start time: {iso(latest_start(clock()))}\n"
                           f"news-pass could not start: {e}\nnext: correct its settings")
@@ -645,7 +642,7 @@ def main(argv: list[str] | None = None, env=None, *, clock=lambda: datetime.now(
     try:
         return news.run()
     except Exception as e:  # a fault here must be heard of at once, like any other
-        ping(settings.ping_pass, "/fail", news.clean(
+        ping(settings.ping_url, "/fail", news.clean(
             f"start time: {iso(latest_start(clock()))}\nversion: {settings.image}\n"
             f"stage: news-pass\nerror: {type(e).__name__}: {e}\n"
             "next: on the server: journalctl -u news-pass"))

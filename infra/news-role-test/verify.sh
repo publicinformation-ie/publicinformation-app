@@ -29,13 +29,13 @@ fresh() {
   [ -z "$(news-pass fallback)" ] && [ ! -e /var/lib/news/images.json ] || bad "a new server has a record"
   faulty A
   ! pass "A A A" || bad "three faulty attempts passed"
-  grep -qx '/pass/fail' /srv/mock/pings && ! grep -q '^/version' /srv/mock/pings || bad "pings of a failed new server"
+  grep -qx /check/fail /srv/mock/pings && ! grep -qx /check /srv/mock/pings || bad "pings of a failed new server"
   [ -z "$(record)" ] || bad "a failed image was recorded"
   ok "new server, no record: nothing to fall back to, the third attempt uses the current image"
   faulty ""; pass A || bad "A"
   [ "$(record)" = "$(img A)" ] || bad "record after A: $(record)"
-  grep -qx /pass /srv/mock/pings && grep -qx /version /srv/mock/pings || bad "success pings"
-  ok "A completes a good pass and is recorded; both checks pinged"
+  grep -qx /check /srv/mock/pings || bad "success ping"
+  ok "A completes a good pass and is recorded; the check pinged"
 }
 
 # The record as at the next start time: the images, and no good pass for this one.
@@ -46,13 +46,14 @@ next_start() {
 b_faulty() {
   faulty B
   pass "B B A" || bad "no fallback from faulty B"
-  grep -qx /version/log /srv/mock/pings && ! grep -q '/fail$' /srv/mock/pings ||
+  grep -qx /check/log /srv/mock/pings && ! grep -qxE '/check(/fail)?' /srv/mock/pings ||
     bad "a run after the good pass of its start time raised an alert"
   ok "after the good pass of a start time, a faulty run raises no alert"
   next_start
   pass "B B A" || bad "no fallback from faulty B"
-  grep -qx /version/fail /srv/mock/pings || bad "version check not failed"
+  grep -qx /check/fail /srv/mock/pings && ! grep -qx /check /srv/mock/pings || bad "check not failed"
   [ "$(record)" = "$(img A)" ] || bad "record: $(record)"
+  [ -e /var/lib/news/rescued ] || bad "a pass by the previous image did not hold the check"
   ok "B faulty: attempts B, B, A"
 }
 
@@ -87,7 +88,7 @@ files() {
     [ "$(stat -c '%U %a' /etc/news/$f)" = "root 600" ] || bad "$f: $(stat -c '%U %a' /etc/news/$f)"
   done
   [ "$(stat -c '%a' /etc/news)" = 700 ] || bad "/etc/news mode"
-  ! grep -Eq 'PING|HEALTHCHECKS|/pass|/version|test-restic' /etc/news/job.env || bad "a ping address or the restic password in job.env"
+  ! grep -Eq 'PING|HEALTHCHECKS|/check|test-restic' /etc/news/job.env || bad "a ping address or the restic password in job.env"
   grep -q "PIN_OWN_ADDRESSES='.*5\.6\.7\.8" /etc/news/news-pass.env || bad "own addresses"
   local u
   for u in news-pass news-tests; do
@@ -169,7 +170,7 @@ limits_and_stop() {
   local got
   got=$(docker inspect news-job -f '{{.HostConfig.Memory}} {{.HostConfig.MemorySwap}} {{.HostConfig.NanoCpus}} {{.HostConfig.PidsLimit}} {{.HostConfig.ReadonlyRootfs}} {{.HostConfig.CapDrop}} {{.Config.User}} {{.HostConfig.NetworkMode}} {{.HostConfig.OomScoreAdj}} {{.HostConfig.LogConfig.Type}} {{index .HostConfig.LogConfig.Config "max-size"}} {{index .HostConfig.LogConfig.Config "max-file"}}')
   [ "$got" = "134217728 134217728 1000000000 256 true [ALL] 10710:10710 pinews 500 json-file 10m 2" ] || bad "limits: $got"
-  ! grep -Eq 'PING|/pass|/version' <<<"$(docker inspect news-job -f '{{json .Config.Env}}')" || bad "ping address in the container"
+  ! grep -Eq 'PING|/check' <<<"$(docker inspect news-job -f '{{json .Config.Env}}')" || bad "ping address in the container"
   ok "container limits as set, and it has no ping address"
   systemctl stop news-pass.service
   [ -z "$(running)" ] && [ -z "$(docker ps -aq --filter name='^/news-job$')" ] || bad "a container was left"
