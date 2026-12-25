@@ -1,6 +1,6 @@
 # Integration Reference — FOI app (foi.publicinformation.ie)
 
-**Version:** 1.0.1 (2026-12-24)
+**Version:** 2.0.0 (2026-12-24)
 **Status:** Describes what production offers **today**. Nothing here is a promise of future behaviour.
 **Owner:** publicinformation-app maintainer.
 **Verified against:** `main` at `f513cde7c`, production settings (`froide/settings.py` `Base` +
@@ -150,7 +150,7 @@ locale is configured, so a client sending `Accept-Language: de` *may* get German
 | Auth | None. The user authenticates on the FOI app. |
 | Contract | This entry. Code: `froide/foirequest/views/make_request.py` |
 | Status | **Available** |
-| Limits | Same as a normal web request (form limits, e.g. 5,000-character body for untrusted users, `froide/foirequest/forms/request.py:34,140-143`). Several bodies at once only for superusers or `foirequest.create_batch` holders; otherwise 404 (`make_request.py:550-561`). |
+| Limits | Same as a normal web request (form limits, e.g. 5,000-character body for untrusted users, `froide/foirequest/forms/request.py:36,39-47`). Several bodies at once only for superusers or `foirequest.create_batch` holders; otherwise 404 (`make_request.py:550-561`). |
 
 **URLs** (`froide/foirequest/urls/make_request_urls.py:8-23`)
 
@@ -298,13 +298,13 @@ revoke and authorised-token pages are not affected by the flag. An app with
 | Purpose | Create **and send** an FOI request for the authenticated user. |
 | Direction | Peer → FOI app |
 | Protocol | `POST /api/v1/request/`, JSON |
-| Auth | OAuth token with `make:request`, or a session (`froide/foirequest/auth.py:412-420`) |
-| Contract | OpenAPI; fields in `froide/foirequest/serializers.py:238-253` |
+| Auth | OAuth token with `make:request`, or a session (`froide/foirequest/auth.py:419-427`) |
+| Contract | OpenAPI; fields in `froide/foirequest/serializers.py:244-288` |
 | Status | **Available, with caveats** |
 | Limits | 6 per day and 20 per week per user (`MakeRequestThrottle`, `froide/foirequest/api_views/request.py:165-167,240`; `froide/settings.py:669-672`). Site-wide outbound breaker: 20 per hour, 100 per day; excess mail is held (`froide/outbound_breaker/guard.py:40`, `froide/settings.py:146-147`). |
 
-**Fields:** `publicbodies` (list of IDs, required), `subject` (≤230, required), `body`
-(required), `full_text` (default false), `public` (default true), `reference`, `tags`.
+**Fields:** `publicbodies` (list of IDs, required), `subject` (8–230, required), `body`
+(at least 8, required), `full_text` (default false), `public` (default true), `reference`, `tags`.
 The practice authority is not accepted in `publicbodies` (400), and the web form rejects it
 too: it can only be used at `/practice/` ([`PRACTICE_BODY.md`](PRACTICE_BODY.md)).
 
@@ -315,11 +315,18 @@ too: it can only be used at `/practice/` ([`PRACTICE_BODY.md`](PRACTICE_BODY.md)
 
 - **Sends immediately** if the user's account is active. There is no draft or review step
   (gap G-01). An inactive user's request waits in `AWAITING_USER_CONFIRMATION`.
-- The API checks less than the web form:
-  - several bodies are allowed without the batch permission, creating a project;
-  - there's no body-length limit;
-  - a body with no email address is accepted, and the send is then silently skipped.
-  - Validate these on your side.
+- The API applies the web form's account and input checks:
+  - a blocked account gets `403`;
+  - several bodies (which creates a project) need the `foirequest.create_batch` permission,
+    otherwise `403`. Repeated IDs count once;
+  - `publicbodies` must not be empty, and each body must be confirmed and have an email
+    address, otherwise `400`;
+  - `subject` and `body` need at least 8 characters, otherwise `400`;
+  - `body` is limited to 5,000 characters unless the user is marked trusted, otherwise `400`.
+    Only the user's own text counts, not the letter template. Leading and trailing whitespace
+    is removed before counting.
+- The web form's subject slug, unreplaced-placeholder and campaign checks are not applied.
+  Validate these on your side (gap G-10).
 - Sending to real public bodies is controlled by the sandbox gate
   (`FOI_REAL_BODY_SENDING_ENABLED`, `froide/foirequest/smtp.py:71-84`).
 
@@ -331,7 +338,7 @@ Authorization: Bearer <token>
 Content-Type: application/json
 
 {"publicbodies": [123], "subject": "Public lighting policy consultation responses",
- "body": "Please provide…", "public": true, "reference": "councillor-library",
+ "body": "Please provide all records about the new library.", "public": true, "reference": "councillor-library",
  "tags": ["transport"]}
 ```
 
@@ -543,7 +550,7 @@ piece of design work; none is planned yet.
 | G-07 | No CORS | Browser-only peer apps | Call from a server or edge function |
 | G-08 | No OpenID Connect | Standard "sign in with" | Plain OAuth2 + `GET /api/v1/user/` |
 | G-09 | No self-service OAuth client registration (switched off, IF-03) | A peer cannot create its own client | Maintainer creates clients |
-| G-10 | IF-04 skips some of the web form's checks | Safe programmatic sending | Validate in the peer |
+| G-10 | IF-04 does not apply the web form's subject slug, placeholder and campaign checks | Safe programmatic sending | Validate in the peer |
 | G-11 | No single search across requests, bodies and documents | One search box | Call several endpoints |
 | G-12 | No `redirect` back to another host after sending (IF-01) | Return the user to the peer site | The user navigates back; the peer polls by `ref` |
 
@@ -553,5 +560,6 @@ piece of design work; none is planned yet.
 
 | Version | Date | Change |
 |---|---|---|
-| 1.0.0 | 2026-12-11 | First version. Verified against `main` at `f513cde7c`. |
+| 2.0.0 | 2026-12-24 | IF-04: applies the web form's account and input checks; the practice authority is not accepted. Major version: a client may need changes to meet them. |
 | 1.0.1 | 2026-12-24 | IF-03 / G-09: the `oauth_apps` flag covers every application management page. |
+| 1.0.0 | 2026-12-11 | First version. Verified against `main` at `f513cde7c`. |

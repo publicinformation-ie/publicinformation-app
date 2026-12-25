@@ -23,6 +23,7 @@ from froide.publicbody.serializers import (
 from froide.upload.fields import UploadRelatedField
 
 from .auth import (
+    can_create_batch,
     can_moderate_pii_foirequest,
     can_read_foirequest_authenticated,
     can_write_foirequest,
@@ -33,6 +34,11 @@ from .fields import (
     FoiMessageRelatedField,
     FoiRequestCostsField,
     FoiRequestRelatedField,
+)
+from .forms.request import (
+    MIN_BODY_LENGTH,
+    MIN_SUBJECT_LENGTH,
+    validate_body_length,
 )
 from .models import FoiAttachment, FoiEvent, FoiMessage, FoiRequest
 from .models.message import MESSAGE_KIND_USER_ALLOWED
@@ -240,11 +246,12 @@ class MakeRequestSerializer(serializers.Serializer):
     publicbodies = serializers.PrimaryKeyRelatedField(
         queryset=exclude_practice_bodies(PublicBody.objects.all()),
         many=True,
+        allow_empty=False,
         style={"base_template": "input.html"},
     )
 
-    subject = serializers.CharField(max_length=230)
-    body = serializers.CharField()
+    subject = serializers.CharField(min_length=MIN_SUBJECT_LENGTH, max_length=230)
+    body = serializers.CharField(min_length=MIN_BODY_LENGTH)
 
     full_text = serializers.BooleanField(required=False, default=False)
     public = serializers.BooleanField(required=False, default=True)
@@ -253,11 +260,29 @@ class MakeRequestSerializer(serializers.Serializer):
         required=False, child=serializers.CharField(max_length=255)
     )
 
+    def validate_publicbodies(self, value):
+        # Each public body counts once, as in the web form's multiple choice
+        value = list(dict.fromkeys(value))
+        if len(value) > 1 and not can_create_batch(self.context["request"].user):
+            raise PermissionDenied(
+                _("You do not have permission to create batch requests.")
+            )
+        return value
+
+    def validate_body(self, value):
+        validate_body_length(value, self.context["request"].user)
+        return value
+
     def validate_reference(self, value):
         cleaned_reference = clean_reference(value)
         if value and cleaned_reference != value:
             raise serializers.ValidationError("Reference not clean")
         return cleaned_reference
+
+    def validate(self, attrs):
+        if self.context["request"].user.is_blocked:
+            raise PermissionDenied(_("Your account cannot send requests."))
+        return attrs
 
     def create(self, validated_data):
         service = CreateRequestService(validated_data)

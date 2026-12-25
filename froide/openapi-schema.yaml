@@ -5064,8 +5064,10 @@ components:
         subject:
           type: string
           maxLength: 230
+          minLength: 8
         body:
           type: string
+          minLength: 8
         full_text:
           type: boolean
           default: false

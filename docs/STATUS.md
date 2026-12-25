@@ -71,7 +71,7 @@ These are not yet verified by tests. Treat them as leads for the reviewer.
 - **Backups anti-tamper:** the Storage Box snapshot plan is a console setting, and nothing in the repo shows it is enabled.
 - **Netdata** has no auth of its own; access relies on SSH tunnelling.
 - **OAuth application pages:** ✅ the `oauth_apps` flag now covers every page under `/account/applications/` (PR #33), pinned by a URL-driven test. See `docs/INTEGRATION.md` IF-03.
-- **Create-request API checks less than the web form (found 2026-12-11):** `POST /api/v1/request/` accepts a public body with no email and then silently skips the send (the form refuses this, `make_request.py:734-748`). It also allows several bodies without `foirequest.create_batch` and skips the 5,000-character body limit for untrusted users (`forms/request.py:34,140-143`). See `docs/INTEGRATION.md` IF-04 / G-10.
+- **Create-request API:** ✅ applies the web form's account, batch-permission and length checks (PR #36). Bodies without an email were already refused. See `docs/INTEGRATION.md` IF-04.
 - **Upstream lag:** ✅ synced 2026-12-02 (176 commits, upstream `fc36819e2`), deployed. A monthly workflow (`.github/workflows/upstream-lag.yml`) opens an issue if `main` falls more than 40 commits behind (`docs/UPSTREAM_SYNC.md`).
 
 ## 5. Other open (non-security) work

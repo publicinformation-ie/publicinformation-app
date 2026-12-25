@@ -31,13 +31,26 @@ from ..validators import clean_reference, validate_no_placeholder
 
 payment_possible = settings.FROIDE_CONFIG.get("payment_possible", False)
 
+MIN_SUBJECT_LENGTH = 8
+MIN_BODY_LENGTH = 8
 MAX_BODY_LENGTH = 5000
+
+
+def validate_body_length(body, user):
+    """Limit the length of request texts written by untrusted users."""
+    trusted = False
+    if user is not None and user.is_authenticated:
+        trusted = user.is_trusted
+    if not trusted and len(body) > MAX_BODY_LENGTH:
+        raise forms.ValidationError(
+            _("Message exceeds {limit} character limit.").format(limit=MAX_BODY_LENGTH)
+        )
 
 
 class RequestForm(JSONMixin, forms.Form):
     subject = forms.CharField(
         label=_("Subject"),
-        min_length=8,
+        min_length=MIN_SUBJECT_LENGTH,
         max_length=230,
         widget=forms.TextInput(
             attrs={"placeholder": _("Subject"), "class": "form-control"}
@@ -45,7 +58,7 @@ class RequestForm(JSONMixin, forms.Form):
     )
     body = forms.CharField(
         label=_("Body"),
-        min_length=8,
+        min_length=MIN_BODY_LENGTH,
         validators=[validate_no_placeholder],
         widget=forms.Textarea(
             attrs={
@@ -137,15 +150,7 @@ class RequestForm(JSONMixin, forms.Form):
 
     def clean_body(self):
         body = self.cleaned_data["body"]
-        trusted = False
-        if self.request and self.request.user.is_authenticated:
-            trusted = self.request.user.is_trusted
-        if not trusted and len(body) > MAX_BODY_LENGTH:
-            raise forms.ValidationError(
-                _("Message exceeds {limit} character limit.").format(
-                    limit=MAX_BODY_LENGTH
-                )
-            )
+        validate_body_length(body, self.request.user if self.request else None)
         return body
 
     def clean_reference(self):

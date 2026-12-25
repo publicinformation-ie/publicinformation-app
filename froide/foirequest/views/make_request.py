@@ -32,6 +32,7 @@ from froide.publicbody.models import PublicBody
 from froide.publicbody.serializers import PublicBodyListSerializer
 from froide.publicbody.widgets import get_widget_context
 
+from ..auth import can_create_batch
 from ..forms import RequestForm
 from ..models import FoiProject, FoiRequest, RequestDraft
 from ..services import CreateRequestService, SaveDraftService
@@ -581,10 +582,7 @@ class MakeRequestView(FormView):
         return publicbodies
 
     def can_create_batch(self):
-        user = self.request.user
-        if not user.is_authenticated:
-            return False
-        return user.is_superuser or user.has_perm("foirequest.create_batch")
+        return can_create_batch(self.request.user)
 
     def get_publicbody_form_class(self):
         if self.can_create_batch():
