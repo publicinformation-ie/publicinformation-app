@@ -178,13 +178,13 @@ limits_and_stop() {
 }
 
 copy() {
-  local zone=/srv/mock/storage/publicinformation-news/state name=state/news-20261223T100000Z.db.gz i
-  mkdir -p $zone; echo state-one | gzip > /srv/mock/storage/publicinformation-news/$name
+  local zone=/srv/mock/storage/publicinformation-news-state/state name=state/news-20261223T100000Z.db.gz i
+  mkdir -p $zone; echo state-one | gzip > /srv/mock/storage/publicinformation-news-state/$name
   echo '{"good": 1}' > $zone/good.json
   python3 - "$name" <<'PY'
 import hashlib, json, sys
 from pathlib import Path
-root = Path("/srv/mock/storage/publicinformation-news")
+root = Path("/srv/mock/storage/publicinformation-news-state")
 data = (root / sys.argv[1]).read_bytes()
 (root / "state/latest.json").write_text(json.dumps(
     {"state": sys.argv[1], "size": len(data), "sha256": hashlib.sha256(data).hexdigest()}))
@@ -199,11 +199,11 @@ PY
   local n; n=$(restic snapshots --json | python3 -c 'import json,sys; print(len(json.load(sys.stdin)))')
   [ "$n" = 12 ] || bad "$n copies kept, wanted 12"
   restic restore -q latest --target /tmp/restored
-  cmp /tmp/restored/var/lib/news-state-copy/state.db.gz /srv/mock/storage/publicinformation-news/$name || bad "restored state differs"
+  cmp /tmp/restored/var/lib/news-state-copy/state.db.gz /srv/mock/storage/publicinformation-news-state/$name || bad "restored state differs"
   ! grep -q test-state-key <<<"$(journalctl -u news-state-copy --no-pager)" || bad "key in the log"
   ok "monthly copy: the latest state, restorable, 12 kept"
   : > /srv/mock/mail
-  echo damaged >> /srv/mock/storage/publicinformation-news/$name
+  echo damaged >> /srv/mock/storage/publicinformation-news-state/$name
   ! systemctl start news-state-copy.service 2>/dev/null || bad "a damaged state was copied"
   grep -q 'monthly state copy failed' /srv/mock/mail || bad "no mail"
   ok "a state that does not match latest.json fails the unit and sends mail"

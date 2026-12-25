@@ -10,7 +10,7 @@ news_trial_dir: /var/lib/news-trial
 news_config_dir: /etc/news
 
 # Not secret. The state zone is private, the feeds zone public.
-news_state_zone: publicinformation-news
+news_state_zone: publicinformation-news-state
 news_feeds_zone: publicinformation-feeds
 
 # The live app's settings that are not secret (news-pass README).
