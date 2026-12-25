@@ -258,7 +258,7 @@ GET /api/v1/page/?q=bus+shelter&publicbody=<id>
 | Auth | Client registered as an `account.Application` (`froide/account/models.py:373`) |
 | Contract | RFC 6749 / RFC 7636. Endpoints below. |
 | Status | **Available** (clients are registered by the maintainer, see below) |
-| Limits | Authorisation-code grant only, whatever the app record says (`froide/account/models.py:382-385`). Access token 10 h, auth code 60 s (library defaults), refresh token 180 days (`froide/settings.py:607`). Not OpenID Connect (`OIDC_ENABLED` is off). |
+| Limits | Authorisation-code grant only, whatever the app record says (`froide/account/models.py:382-385`). Access token 10 h, auth code 60 s (library defaults), refresh token 180 days (`froide/settings.py:607`), counted from the expiry of its access token. The `redirect_uri` must match a registered URI exactly: no extra query string or fragment (use `state` for per-request data). Not OpenID Connect (`OIDC_ENABLED` is off). |
 
 **Endpoints** (`froide/account/oauth_urls.py:41-45`)
 
