@@ -87,7 +87,6 @@ dev = [
   "mypy",
   "pbr",
   "pycodestyle",
-  "pyflakes",
   "pytest",
   "pytest-asyncio",
   "pytest-django",
