@@ -1,6 +1,6 @@
 # Project status and open work
 
-**Audited 2026-11-16, updated 2026-12-02** against code, `infra/` and git history on branch
+**Audited 2026-11-16, updated 2026-12-24** against code, `infra/` and git history on branch
 `prod-hardening`. This is the canonical, **tracked** index of incomplete
 work. Detailed plans, specs and the July security review live in
 `docs/superpowers/`. That directory is **gitignored**, so it exists only on the
@@ -65,13 +65,13 @@ Source: `docs/superpowers/specs/2026-11-15-production-hardening-design.md` and
 These are not yet verified by tests. Treat them as leads for the reviewer.
 
 - **Signup bypass:** the signup holding page blocks only `/account/signup/`. Submitting a request anonymously (`NewUserForm` in `froide/foirequest/views/make_request.py`, form in `froide/account/forms.py`) still creates accounts.
-- **Practice body caps (probable):** the practice body is `confirmed=True`, so posting its id to the normal `/make-request/` flow may bypass the per-user cap of 3 and the forced `public=False`. The responder's reply-domain allowlist and hourly limit still apply.
+- **Practice body:** ✅ usable only through `/practice/`, where the per-user cap and private visibility apply (PR #35). A practice request can't be made public.
 - **Practice responder reply target:** it is taken from the "Reply To:" line in the message body, but limited to `*@in.publicinformation.ie`.
 - **Publish-response web UI:** it is gated on `is_trusted`. Unlike the retired CLI, it does not refuse superusers; that rule is documented as convention only.
 - **Backups anti-tamper:** the Storage Box snapshot plan is a console setting, and nothing in the repo shows it is enabled.
 - **Netdata** has no auth of its own; access relies on SSH tunnelling.
-- **OAuth app self-registration is still open (found 2026-12-11):** the `oauth_apps` feature flag blocks only views under `oauth2_provider.views.application.` (`froide/features/utils.py:9`, `froide/features/middleware.py:10-19`). `/account/applications/register/` and `/account/applications/<pk>/update/` resolve to `froide/account/oauth_urls.py:70-75,82-101`, so any logged-in user can register an OAuth client in prod. The test checks only the list page (`froide/features/tests/test_features.py:71`). See `docs/INTEGRATION.md` IF-03 / G-09.
-- **Create-request API checks less than the web form (found 2026-12-11):** `POST /api/v1/request/` accepts a public body with no email and then silently skips the send (the form refuses this, `make_request.py:734-748`). It also allows several bodies without `foirequest.create_batch` and skips the 5,000-character body limit for untrusted users (`forms/request.py:34,140-143`). See `docs/INTEGRATION.md` IF-04 / G-10.
+- **OAuth application pages:** ✅ the `oauth_apps` flag now covers every page under `/account/applications/` (PR #33), pinned by a URL-driven test. See `docs/INTEGRATION.md` IF-03.
+- **Create-request API:** ✅ applies the web form's account, batch-permission and length checks (PR #36). Bodies without an email were already refused. See `docs/INTEGRATION.md` IF-04.
 - **Upstream lag:** ✅ synced 2026-12-02 (176 commits, upstream `fc36819e2`), deployed. A monthly workflow (`.github/workflows/upstream-lag.yml`) opens an issue if `main` falls more than 40 commits behind (`docs/UPSTREAM_SYNC.md`).
 
 ## 5. Other open (non-security) work
@@ -82,16 +82,18 @@ These are not yet verified by tests. Treat them as leads for the reviewer.
 - Phase 2: "Escalate to mediator" (OIC) has not been verified end to end. Phase 1: logged-out public-thread check.
 - Phase 4: the bounce/spam spike never ran, so `emailconnect_adapter/classification.py` still uses assumed header values.
 - Accessibility follow-ups: the share modal `<h1>` (`share_buttons.html`), and a modal heading convention.
-- Snaglist (`docs/Snaglist.md`): Help page; public bodies without email (data repo); "Propose change" gives a 404.
+- Snaglist (`docs/Snaglist.md`): Help page; public bodies without email (data repo).
 - Help and knowledge-base content: `content_urls.help`/`throttled` are `/about/` placeholders and the post-upload/attachment help links are hidden until real URLs exist.
 - Search alerts: if `searchalert` is ever re-enabled, `search_alert_update_due` must be added to the beat schedule.
-- **Elasticsearch removal (deferred, separate project; not started).** Production already runs without Elasticsearch (`FROIDE_SEARCH_ENABLED = False`), and Meilisearch in the shared `publicinformation-search` gateway has **not** replaced it in the app (the app does not call the gateway yet). Dev and CI still run Elasticsearch 8.19.25 via `compose-dev.yaml`; 20 app files import Elasticsearch libraries, and the Dec 2026 CI test flakes are Elasticsearch index races. Decide first: port app search to the Meilisearch gateway, or drop the app's search feature and delete Elasticsearch with it. Scope and facts: `docs/superpowers/specs/2026-12-15-elasticsearch-removal-note.md` (local, gitignored).
+- **App search restored (2026-12-23).** Production has no Elasticsearch (`FROIDE_SEARCH_ENABLED = False`). Lists, filters, facets, feeds and public body search read from Postgres. Request text search uses the shared `publicinformation-search` gateway (`app-requests` scope): it returns ranked ids, and Postgres decides what is visible. Requests are indexed on save and fully replaced at 01:30 UTC. Rollout and rollback: `docs/PRODUCTION_DEPLOY.md`. The rollout is complete and the change is archived (`openspec/changes/archive/2026-12-24-restore-app-search/`). Checked 2026-12-24: the nightly sync committed 5 documents, and the VPS had 1,501 MB of memory available after about 29 hours (1,861 MB right after launch). Open:
+  - The gateway runbook has no steps for deleting a scope's index.
+- **Elasticsearch removal (deferred, separate project; not started).** Decide on document page search first: it still depends on Elasticsearch, is off in production, and needs a privacy review before it could move to the gateway. After that, Elasticsearch can go from the code, dev and CI. Scope and facts: `docs/superpowers/specs/2026-12-15-elasticsearch-removal-note.md` (local, gitignored).
 - Websockets are not served under WSGI (moderation live updates).
 - Campaign and georegion APIs were kept because the make-request frontend uses them (`similar-request-search.vue`, publicbody choosers).
 - Outbound delivery status is tracked. Upstream gets it from Postfix logs (`check_mail_log` -> `email_left_queue` -> `froide/foirequest/signals.py:461`), but prod sends straight to Scaleway TEM and has no Postfix. The fork now polls the TEM Emails API, keyed by the `250 … queued as <uuid>` captured at send time; see `docs/TEM_DELIVERY_STATUS.md`. `DJANGO_TEM_DELIVERY_TRACKING_ENABLED` ships `false` but is `true` in prod since 2026-12-02, after the live delivered and hard-bounce probes passed (`openspec/changes/archive/2026-12-02-track-tem-delivery-status/tasks.md` 5.3–5.4).
 - Inbound mail: no open app-side work. The 2026-12-02 recovery and the ownership/troubleshooting rules are in `docs/INBOUND_MAIL.md`. Follow-ups closed: the tuppence `mailgateway` role and tree were removed (`faefd189`), the household-inbox compose declares `mail-delivery`, and the gateway now labels images, alarms on drift and runs a labelled deploy (`1b34664`, `34c6822`, `5bb657f`).
-- `hide_public` pre-fill parameter never forces `public=True` on GET: the check at `froide/foirequest/views/make_request.py:112` runs before the hide flags are merged in at line 128 (found 2026-12-11; likely an upstream bug, candidate `fix(upstream):`).
-- Contributions backlog for the 10 `fix(upstream):` commits is listed in `docs/UPSTREAM_ALIGNMENT.md` ("Contribution backlog"); none sent upstream yet.
+- Two tests fail intermittently on a local machine (seen 2026-12-24, cause not investigated): `test_seed_refuses_to_delete_duplicate_with_requests`, and `test_mfa.py::test_go_with_mfa_login_optional` when run together with `froide/features`.
+- Contributions backlog: the `fix(upstream):` commits up to 2026-12-02 are listed in `docs/UPSTREAM_ALIGNMENT.md` ("Contribution backlog"); later ones still need adding. None sent upstream yet.
 - openspec `2026-08-17-show-full-letter-preview` was archived with 0 of 12 tasks done. It was superseded by `1d9a02c39` (the request body is prefilled with the letter template).
 
 ## 6. Note on `docs/superpowers/` before ever tracking it

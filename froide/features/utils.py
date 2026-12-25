@@ -10,6 +10,11 @@ FEATURE_VIEW_PREFIXES = {
     "foisite": (),
 }
 
+# Features that also cover subclasses of their views in other modules, like the
+# application views customised in froide.account.oauth_urls, or the "set team"
+# pages built on froide.team.views.AssignTeamView. Not the default.
+SUBCLASS_FEATURES = frozenset({"oauth_apps", "team"})
+
 
 def disabled_features():
     return frozenset(getattr(settings, "DISABLED_FEATURES", ()))

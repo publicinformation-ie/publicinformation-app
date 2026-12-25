@@ -8,6 +8,9 @@ here would run during app loading in those importers and risk an
 AppRegistryNotReady error.
 """
 
+from django.urls import reverse
+from django.utils.translation import gettext as _
+
 from .constants import PRACTICE_BODY_SLUG, PRACTICE_MARKER_KEY
 
 
@@ -16,6 +19,35 @@ def is_practice_body(publicbody) -> bool:
     if publicbody is None:
         return False
     return bool((publicbody.extra_data or {}).get(PRACTICE_MARKER_KEY))
+
+
+def practice_body_error(publicbodies):
+    """Error message if an ordinary request includes the practice body."""
+    if not any(is_practice_body(publicbody) for publicbody in publicbodies):
+        return None
+    return _(
+        "The practice authority can only be used for practice requests. "
+        "Please use the practice page at {url} instead."
+    ).format(url=reverse("practice-make_request"))
+
+
+def practice_publish_error():
+    """Why a practice request is not published."""
+    return _("A practice request can't be made public.")
+
+
+def practice_replace_error():
+    """Why the practice body is not replaced, or used as a replacement."""
+    return _("The practice authority can't replace or be replaced by another.")
+
+
+def practice_delete_errors(publicbodies):
+    """Why the practice body is not deleted."""
+    return [
+        _("{name} cannot be deleted.").format(name=publicbody.name)
+        for publicbody in publicbodies
+        if is_practice_body(publicbody)
+    ]
 
 
 def exclude_practice_bodies(queryset):

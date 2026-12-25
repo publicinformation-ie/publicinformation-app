@@ -57,8 +57,9 @@ def make_choose_object_action(
             form = Form(request.POST)
             if form.is_valid():
                 action_obj = form.cleaned_data["obj"]
-                callback(model_admin, request, queryset, action_obj)
-                model_admin.message_user(request, _("Successfully executed."))
+                # A callback returns False if it refused and said why
+                if callback(model_admin, request, queryset, action_obj) is not False:
+                    model_admin.message_user(request, _("Successfully executed."))
                 return None
             else:
                 model_name = model._meta.verbose_name

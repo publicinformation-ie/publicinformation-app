@@ -2,6 +2,25 @@ from django.contrib.humanize.templatetags.humanize import intcomma
 from django.core.paginator import InvalidPage, Paginator
 
 
+class DatabasePaginator(Paginator):
+    """Paginator for database-backed search views.
+
+    Produces the same formatted count template hook as the Elasticsearch
+    paginator: ``capped`` marks a total that only counts the matches read
+    from the search gateway.
+    """
+
+    capped = False
+
+    @property
+    def has_more(self):
+        return self.capped
+
+    @property
+    def formatted_count(self):
+        return "{}{}".format(intcomma(self.count), "+" if self.has_more else "")
+
+
 class ElasticsearchPaginator(Paginator):
     """
     Paginator that prevents two queries to ES (for count and objects)

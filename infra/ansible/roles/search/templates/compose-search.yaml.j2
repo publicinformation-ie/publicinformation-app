@@ -1,7 +1,15 @@
+# Docker keeps container logs without a size limit by default.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   meilisearch:
     image: {{ search_meili_image }}
     restart: unless-stopped
+    logging: *logging
     # No `ports:` on purpose: only the gateway may reach the engine.
     env_file:
       - /etc/search-meili.env
@@ -12,6 +20,10 @@ services:
   gateway:
     image: {{ search_image }}
     restart: unless-stopped
+    logging: *logging
+    # The image's command plus --no-access-log: request lines contain what
+    # people search for. Keep the rest in step with the image's Dockerfile.
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8080", "--workers", "1", "--no-access-log"]
     depends_on:
       - meilisearch
     ports:

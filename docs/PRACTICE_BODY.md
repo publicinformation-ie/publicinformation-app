@@ -79,6 +79,57 @@ originally imagined this:
   the mechanism established by the emailconnect payload spike
   (`docs/superpowers/spikes/emailconnect-payload/RESULTS.md`).
 
+## Only usable through `/practice/`
+
+The practice body is `confirmed=True`, so ordinary request creation could
+otherwise select it by ID or slug. It is rejected there:
+
+- **Web form** (`/make-request/`, including drafts, batch requests and new
+  users): a 400 form error that points to `/practice/`
+  (`practice_body_error` in `predicates.py`, called from
+  `MakeRequestView.check_publicbodies`; `PracticeRequestView` overrides it).
+- **API** (`POST /api/v1/request/`): the body is not a valid choice for
+  `publicbodies` (400).
+
+- **"Request this too"** (`make_same_request`): refused with a 400.
+- **A GET of `/make-request/`** with the practice body named in the URL
+  redirects to `/practice/`.
+
+For the request page's script (fetch) submissions, `/practice/` answers the
+limit and an expired login with JSON form errors.
+
+The request page's forms post to `/practice/` when `is_practice` is set, so
+that the cap and `public=False` apply to submissions from the page. `/practice/`
+does not offer "save as draft", because drafts are sent through the ordinary
+view.
+
+## A practice request stays private
+
+A practice request can't be made public, by the requester or by staff
+(`PATCH` on the API does not change `public`).
+
+- `FoiRequest.make_public()` does nothing for a practice request, and
+  `determine_visibility()` keeps it private.
+- The "make public" button is not shown on the request page or in "My
+  requests". A direct POST is answered with a message.
+- Publishing a project leaves its practice requests private and says so.
+  The "publish selected requests" action refuses a selection that includes
+  one.
+- Django admin, requests: the "Publish" and "Unpublish permanently" actions
+  and "Publish project and all requests" skip practice requests and say so.
+  The change form refuses to save a practice request as public.
+- Django admin, public bodies: "Replace public bodies with…" refuses the
+  practice body as source or target, and the practice body cannot be deleted
+  (single or bulk). Other admin changes to the body are not restricted.
+- `/seed/` does not accept the practice body.
+
+The rule follows the request's public body and that body's `is_practice`
+marker in `extra_data`. Staff can lift it by removing the marker by hand:
+its requests then count as ordinary requests. Writes that bypass the paths
+above (a shell, including deleting the body, or `queryset.update()` in new
+code) are not guarded. Practice requests that are already public in the
+database are not migrated.
+
 ## Operational commands
 
 **Seed the practice body** (idempotent, safe to re-run):

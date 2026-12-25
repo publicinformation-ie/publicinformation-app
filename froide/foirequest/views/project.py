@@ -12,6 +12,10 @@ from django.views.decorators.http import require_POST
 from django.views.generic import DetailView, UpdateView
 
 from froide.helper.utils import render_400, render_403
+from froide.practice.predicates import (
+    exclude_practice_requests,
+    practice_publish_error,
+)
 from froide.problem.models import ProblemReport
 from froide.team.forms import AssignTeamForm
 from froide.team.views import AssignTeamView
@@ -79,6 +83,9 @@ class ProjectView(AuthRequiredMixin, DetailView):
         context["public_requests"] = public_requests
         context["all_public"] = public_requests == self.object.request_count
         context["all_non_public"] = public_requests == 0
+        context["can_publish_requests"] = exclude_practice_requests(
+            self.object.foirequest_set.filter(public=False)
+        ).exists()
         if can_manage_foiproject(self.object, self.request):
             if not context["all_public"] or not self.object.public:
                 context["make_public_form"] = MakeProjectPublicForm()
@@ -179,8 +186,10 @@ class ProjectActionView(UpdateView):
             return redirect(self.object)
 
         if self.is_initial_step():
+            # The publish form has no fields: bound, it shows a refusal right away
+            data = request.POST if self.action.action == "publish" else None
             form = self.action.form_class(
-                foiproject=self.object, foirequests=foirequests
+                data, foiproject=self.object, foirequests=foirequests
             )
             context = self.get_context_data(form=form, foirequests=foirequests)
             return self.render_to_response(context)
@@ -223,6 +232,7 @@ class SetProjectTeamView(AssignTeamView):
 @require_POST
 @allow_manage_foiproject
 def make_project_public(request, foiproject):
+    publish_requests = True
     if foiproject.is_public():
         for req in foiproject.foirequest_set.filter(public=False):
             req.make_public(user=request.user)
@@ -230,7 +240,10 @@ def make_project_public(request, foiproject):
         form = MakeProjectPublicForm(request.POST)
         if not form.is_valid():
             return render_400(request)
-        foiproject.make_public(
-            publish_requests=form.cleaned_data["publish_requests"], user=request.user
-        )
+        publish_requests = form.cleaned_data["publish_requests"]
+        foiproject.make_public(publish_requests=publish_requests, user=request.user)
+    if publish_requests and any(
+        req.is_practice() for req in foiproject.foirequest_set.all()
+    ):
+        messages.add_message(request, messages.WARNING, practice_publish_error())
     return redirect(foiproject)

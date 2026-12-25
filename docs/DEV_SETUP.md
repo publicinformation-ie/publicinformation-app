@@ -5,7 +5,7 @@ Froide is forked into this repo (see git history: "Merge okfde/froide fork as ap
 ## One-time setup
 
 ```bash
-brew install gdal poppler cmake pkg-config uv
+brew install gdal poppler pango gettext cmake pkg-config uv
 corepack enable   # or: npm install -g pnpm, if corepack isn't available in your Node install
 uv venv -p 3.13
 source .venv/bin/activate
@@ -23,11 +23,33 @@ Django's GIS backend can't find Homebrew's GDAL/GEOS by their default search nam
 export GDAL_LIBRARY_PATH=/opt/homebrew/opt/gdal/lib/libgdal.dylib
 export GEOS_LIBRARY_PATH=/opt/homebrew/opt/geos/lib/libgeos_c.dylib
 export MAGICK_HOME=/opt/homebrew/opt/imagemagick
+export DYLD_FALLBACK_LIBRARY_PATH=/opt/homebrew/lib
 ```
 
 `MAGICK_HOME` is for `wand`'s ImageMagick binding — without it, `wand` can't find `MagickWand` on Apple Silicon Homebrew paths, and any inbound mail with an attachment fails deep in attachment processing (`can_convert_to_pdf()`). Because that failure happens inside a `transaction.atomic()` block under Celery's eager mode, it's swallowed silently: the webhook still returns `200 OK`, but no `FoiMessage` or `DeferredMessage` ever gets created — it just looks like the mail vanished.
 
-Add these to your shell profile (or a local `.env` if you wire one up later) so you don't have to re-export them every session — `froide/settings.py` already reads all three from the environment.
+Add these to your shell profile (or a local `.env` if you wire one up later) so you don't have to re-export them every session — `froide/settings.py` already reads the first three from the environment.
+
+`DYLD_FALLBACK_LIBRARY_PATH` lets WeasyPrint find Homebrew's GLib and Pango. Without it, PDF generation (request download packages, message PDFs) fails with `OSError: cannot load library 'libgobject-2.0-0'`. macOS drops `DYLD_*` variables when a command goes through a system binary such as `/bin/sh` or `/usr/bin/make`, so export it in the shell that runs Python; `make test` sets it itself.
+
+## Tests
+
+```bash
+make test
+```
+
+To run `pytest` directly, export the paths above and compile the German
+translations once, and again after a `.po` file changes (`make test` and CI do
+this for you). `.mo` files are not in git, and without them tests that rely on
+German URLs, such as `test_redaction_urls`, fail.
+
+```bash
+python manage.py compilemessages -l de -i node_modules -i .venv
+```
+
+The Playwright tests (`froide/tests/live`) use the built frontend in `build/`,
+not the Vite dev server. Run `pnpm run build` before them whenever `frontend/`
+has changed; with an old bundle they time out looking for page elements.
 
 ## Every dev session
 
@@ -37,6 +59,7 @@ source .venv/bin/activate
 export GDAL_LIBRARY_PATH=/opt/homebrew/opt/gdal/lib/libgdal.dylib
 export GEOS_LIBRARY_PATH=/opt/homebrew/opt/geos/lib/libgeos_c.dylib
 export MAGICK_HOME=/opt/homebrew/opt/imagemagick
+export DYLD_FALLBACK_LIBRARY_PATH=/opt/homebrew/lib
 pnpm run dev &                              # Vite dev server (localhost:5173) — required, see below
 python manage.py runserver
 ```
@@ -44,6 +67,58 @@ python manage.py runserver
 Site: http://localhost:8000/  •  Admin: http://localhost:8000/admin/
 
 **Both `pnpm run dev` and `runserver` must be running together.** Froide's `Dev` configuration sets `FRONTEND_DEBUG = DEBUG = True`, which makes templates look for `build/manifest.dev.json` — a file that only exists while the Vite dev server (`pnpm run dev`) is running. A plain `pnpm run build` (production build, `manifest.json`) is **not** sufficient for `runserver` in `Dev` mode and will 500 every page with "Please build frontend or run frontend dev server". Use `pnpm run build` only if you're deliberately checking the production asset pipeline.
+
+## Database mode (run what production runs, without Elasticsearch)
+
+Production runs with `FROIDE_SEARCH_ENABLED = False`: request listing, the
+public body directory, filters, facets and feeds read from Postgres, and
+request text search goes through the shared search gateway. To run the same
+mode in dev without Elasticsearch, start the normal stack (`docker compose -f
+compose-dev.yaml up -d` for Postgres; Elasticsearch may stay stopped, and
+`pnpm run dev` + `runserver` are still needed for the frontend), apply
+migrations (including `publicbody.0056` which enables Postgres `unaccent`),
+then start Django with the flag off:
+
+```bash
+export DJANGO_SETTINGS_MODULE=froide.settings
+export DJANGO_CONFIGURATION=Dev
+export DJANGO_FROIDE_SEARCH_ENABLED=False
+export GDAL_LIBRARY_PATH=/opt/homebrew/opt/gdal/lib/libgdal.dylib
+export GEOS_LIBRARY_PATH=/opt/homebrew/opt/geos/lib/libgeos_c.dylib
+export MAGICK_HOME=/opt/homebrew/opt/imagemagick
+export DYLD_FALLBACK_LIBRARY_PATH=/opt/homebrew/lib
+python manage.py migrate
+python manage.py runserver
+```
+
+`/requests/` and `/entities/` now list from Postgres. Text search needs the
+shared gateway; either point the app at a local `publicinformation-search`
+gateway on loopback, or leave it unset to see the "Search is unavailable"
+notice (and the API/feed 503):
+
+```bash
+# Optional, for text search and indexing locally (use local/test keys, never
+# production keys in dev):
+export DJANGO_SEARCH_GATEWAY_URL=http://127.0.0.1:8095
+export DJANGO_SEARCH_GATEWAY_READ_KEY=<local read key>
+export DJANGO_SEARCH_GATEWAY_INGEST_KEY=<local ingest key>
+```
+
+Run the app's gateway unit tests without Elasticsearch with:
+
+```bash
+pytest froide/helper/tests/test_search_disabled.py \
+  froide/foirequest/tests/test_database_filters.py \
+  froide/foirequest/tests/test_database_requests.py \
+  froide/foirequest/tests/test_gateway_search.py \
+  froide/publicbody/tests/test_database_search.py \
+  froide/publicbody/tests/test_directory_page.py \
+  froide/search_gateway/tests
+```
+
+The local-gateway round-trip test in `froide/search_gateway/tests/test_local_gateway.py`
+is skipped unless `SEARCH_GATEWAY_LOCAL_URL`, `SEARCH_GATEWAY_LOCAL_READ_KEY` and
+`SEARCH_GATEWAY_LOCAL_INGEST_KEY` are set (see the test for the three env vars).
 
 ## Superuser
 

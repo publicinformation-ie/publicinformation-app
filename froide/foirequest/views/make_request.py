@@ -4,6 +4,7 @@ from urllib.parse import urlencode
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
+from django.forms.utils import ErrorList
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
@@ -24,12 +25,14 @@ from froide.georegion.models import GeoRegion
 from froide.helper.auth import get_read_queryset
 from froide.helper.content_urls import get_content_url
 from froide.helper.utils import is_fetch, update_query_params
+from froide.practice.predicates import practice_body_error
 from froide.proof.forms import ProofMessageForm
 from froide.publicbody.forms import MultiplePublicBodyForm, PublicBodyForm
 from froide.publicbody.models import PublicBody
 from froide.publicbody.serializers import PublicBodyListSerializer
 from froide.publicbody.widgets import get_widget_context
 
+from ..auth import can_create_batch
 from ..forms import RequestForm
 from ..models import FoiProject, FoiRequest, RequestDraft
 from ..services import CreateRequestService, SaveDraftService
@@ -52,6 +55,7 @@ class FakePublicBodyForm(object):
     def __init__(self, publicbodies):
         self.publicbodies = publicbodies
         self.valid = False
+        self.errors = {}
 
     def is_valid(self):
         self.valid = True
@@ -65,10 +69,18 @@ class FakePublicBodyForm(object):
         assert self.valid
         return self.publicbodies
 
+    def add_error(self, field, error):
+        self.errors.setdefault(field, ErrorList()).append(error)
+
+    def as_data(self):
+        return {
+            "fields": {"publicbody": {}},
+            "errors": {k: v.get_json_data() for k, v in self.errors.items()},
+            "nonFieldErrors": [],
+        }
+
     def as_json(self):
-        return json.dumps(
-            {"fields": {"publicbody": {}}, "errors": {}, "nonFieldErrors": []}
-        )
+        return json.dumps(self.as_data())
 
 
 def replace_user_vars(template_string, user_vars):
@@ -92,6 +104,17 @@ class MakeRequestView(FormView):
 
     draft = None
 
+    def get(self, request, *args, **kwargs):
+        # A body named in the URL that this view can't take: send the user on
+        # before they write anything.
+        publicbodies = MakeRequestView.get_publicbodies_from_context(self)
+        if self.check_publicbodies(publicbodies):
+            params = request.GET.copy()
+            params.pop("publicbody", None)
+            url = reverse("practice-make_request")
+            return redirect(f"{url}?{params.urlencode()}" if params else url)
+        return super().get(request, *args, **kwargs)
+
     def get_initial(self):
         request = self.request
         initial = {
@@ -109,11 +132,6 @@ class MakeRequestView(FormView):
         if "draft" in request.GET:
             initial["draft"] = request.GET["draft"]
 
-        if initial.get("hide_public"):
-            initial["public"] = True
-        if "public" in request.GET:
-            initial["public"] = request.GET["public"] == "1"
-
         if "law_type" in request.GET:
             initial["law_type"] = request.GET["law_type"]
         if "responsibility" in request.GET:
@@ -126,6 +144,12 @@ class MakeRequestView(FormView):
 
         initial["jurisdiction"] = request.GET.get("jurisdiction", None)
         initial.update(self.get_form_config_initial())
+
+        # Needs the form config flags from above
+        if initial.get("hide_public"):
+            initial["public"] = True
+        if "public" in request.GET:
+            initial["public"] = request.GET["public"] == "1"
         return initial
 
     def get_user_template_vars(self):
@@ -386,6 +410,9 @@ class MakeRequestView(FormView):
                     "Skip this part next time and start at “Choose public body” (optional)"
                 ),
                 "error": _("Error"),
+                "searchUnavailable": _(
+                    "Search is unavailable right now. You can continue with your request."
+                ),
                 "none": _("None chosen"),
                 "toPb": _("To:"),
                 "to": _("to"),
@@ -555,10 +582,7 @@ class MakeRequestView(FormView):
         return publicbodies
 
     def can_create_batch(self):
-        user = self.request.user
-        if not user.is_authenticated:
-            return False
-        return user.is_superuser or user.has_perm("foirequest.create_batch")
+        return can_create_batch(self.request.user)
 
     def get_publicbody_form_class(self):
         if self.can_create_batch():
@@ -684,6 +708,15 @@ class MakeRequestView(FormView):
         )
 
     def save_draft(self, *, request_form, publicbody_form, user_form, proof_form):
+        if error := self.check_publicbodies(publicbody_form.get_publicbodies()):
+            request_form.add_error(None, error)
+            return self.form_error_response(
+                request_form=request_form,
+                publicbody_form=publicbody_form,
+                user_form=user_form,
+                proof_form=proof_form,
+            )
+
         user = self.request.user
         user_form.save(user=user)
 
@@ -721,6 +754,10 @@ class MakeRequestView(FormView):
             )
         return self.render_to_response(self.get_context_data(**form_kwargs), status=400)
 
+    def check_publicbodies(self, publicbodies):
+        """Error message if these bodies can't be requested from this view."""
+        return practice_body_error(publicbodies)
+
     def form_valid(
         self, request_form=None, publicbody_form=None, user_form=None, proof_form=None
     ):
@@ -728,6 +765,15 @@ class MakeRequestView(FormView):
         data = dict(request_form.cleaned_data)
         data["user"] = user
         data["publicbodies"] = publicbody_form.get_publicbodies()
+
+        if error := self.check_publicbodies(data["publicbodies"]):
+            request_form.add_error(None, error)
+            return self.form_error_response(
+                request_form=request_form,
+                publicbody_form=publicbody_form,
+                user_form=user_form,
+                proof_form=proof_form,
+            )
 
         law_type = request_form.cleaned_data.get("law_type")
         responsibility = request_form.cleaned_data.get("responsibility")

@@ -180,6 +180,13 @@ def can_read_foirequest_authenticated(
     return False
 
 
+def can_create_batch(user) -> bool:
+    """May this user send one request to several public bodies?"""
+    if not user.is_authenticated:
+        return False
+    return user.is_superuser or user.has_perm("foirequest.create_batch")
+
+
 def can_read_foiproject(foiproject: FoiProject, request: HttpRequest) -> bool:
     assert isinstance(foiproject, FoiProject)
     return can_read_object(foiproject, request)

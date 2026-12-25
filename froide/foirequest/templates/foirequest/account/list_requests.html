@@ -81,7 +81,7 @@
                     <small>{% blocktrans with date=object.due_date|date:"DATE_FORMAT" %}Deadline: {{ date }}{% endblocktrans %}</small>
                 {% endif %}
             {% endif %}
-            {% if not object.public and object.user == request.user %}
+            {% if not object.public and object.user == request.user and not object.is_practice %}
                 <form action="{% url 'foirequest-make_public' slug=object.slug %}"
                       method="post">
                     {% csrf_token %}

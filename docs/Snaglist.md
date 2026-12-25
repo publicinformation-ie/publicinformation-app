@@ -20,6 +20,7 @@ Status checked against code on 2026-11-16.
 - **OPEN:** Proof of identity - disable this — `froide.proof` is still in
   `INSTALLED_APPS`, routed at `account/proofs/`, and shown on the account
   settings page (`froide/account/templates/account/settings.html`).
-- **OPEN:** Propose change - lands at a 404 missing page — no fix commit found;
-  the `publicbody-change` route and "Propose change" button are unchanged
-  upstream code. Not re-verified in a running instance.
+- ✅ Propose change - lands at a 404 missing page — the change view only found
+  bodies with an email address; it now finds every confirmed body, and the
+  button is hidden on unconfirmed ones (2026-12-24). The form still requires
+  an email address and website URL to submit.

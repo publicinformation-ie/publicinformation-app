@@ -77,6 +77,47 @@ history already relied on for deploys.
   this fork's own 143 commits look like incoming upstream work — complete
   with a phantom migration that did not exist upstream.
 
+## Fork changes to upstream files (ongoing)
+
+Changes in this section live in files shared with upstream Froide; keep them
+small and re-apply them on syncs (see the sync runbook above).
+The `restore-app-search` work (2026-12-22) touches:
+
+- `froide/settings.py`: `django.contrib.postgres` in `INSTALLED_APPS`;
+  `froide.search_gateway` app; `SEARCH_GATEWAY_*` settings;
+  `FROIDE_SEARCH_ENABLED` env-backed (`DJANGO_FROIDE_SEARCH_ENABLED`);
+  `froide.search_gateway.tasks.*` Celery route; nightly beat entry in
+  `Production`.
+- `froide/helper/search/views.py`: `database_filterset` no-Elasticsearch path,
+  database pagination/facets, gateway-unavailable handling.
+- `froide/helper/search/paginator.py`: `DatabasePaginator`.
+- `froide/helper/templates/helper/search/search_base.html`: optional browse-all
+  link in the unavailable notice.
+- `froide/foirequest/filters.py` (`FoiRequestDatabaseFilterSet`),
+  `froide/foirequest/views/list_requests.py` (database path, gateway query,
+  highlight, feed 503), `froide/foirequest/api_views/request.py`
+  (`database_search_view`), `froide/foirequest/views/make_request.py`
+  (`searchUnavailable` i18n key).
+- `froide/publicbody/filters.py` (`PublicBodyDatabaseFilterSet`,
+  `PublicBodyAPIDatabaseFilterSet`), `froide/publicbody/views.py`
+  (`PublicBodySearch` database mode), `froide/publicbody/api_views.py`
+  (`database_search_view` with filters/facets).
+- `froide/publicbody/migrations/0056_enable_unaccent.py`.
+- `frontend/javascript/components/makerequest/similar-request-search.vue`
+  (503 unavailable message) and
+  `frontend/javascript/components/publicbody/publicbody-beta-chooser.vue`
+  and `pb-filter.vue` (empty geo-region fixture guard so the body picker loads
+  with Irish config).
+- Updated tests: `froide/helper/tests/test_search_disabled.py`,
+  `froide/search_gateway/tests/` (fork-only new tests).
+
+Fork-only modules added: `froide/foirequest/querysets.py`,
+`froide/helper/search/database.py`, `froide/publicbody/querysets.py`,
+`froide/search_gateway/` (except its `signals.py` is app-local; no upstream
+edits). Docs updated: `docs/INTEGRATION.md`, `docs/PRODUCTION_DEPLOY.md`,
+`docs/DEV_SETUP.md`, `docs/UPSTREAM_SYNC.md`, `docs/STATUS.md`;
+`infra/ansible` and `openspec/` are fork-only.
+
 ## Cadence
 
 Monthly, plus ad hoc before starting significant feature work — it's

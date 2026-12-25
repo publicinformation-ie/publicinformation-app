@@ -3,7 +3,7 @@ from io import BytesIO
 from typing import Optional
 
 from django import forms
-from django.contrib import admin
+from django.contrib import admin, messages
 from django.contrib.admin import helpers
 from django.contrib.admin.views.main import ChangeList
 from django.contrib.contenttypes.models import ContentType
@@ -39,6 +39,11 @@ from froide.helper.csv_utils import dict_to_csv_stream, export_csv_response
 from froide.helper.email_parsing import parse_email
 from froide.helper.forms import get_fake_fk_form_class
 from froide.helper.widgets import TagAutocompleteWidget
+from froide.practice.predicates import (
+    exclude_practice_requests,
+    is_practice_body,
+    practice_publish_error,
+)
 from froide.publicbody.models import FoiLaw
 from froide.team.models import Team
 
@@ -140,6 +145,16 @@ class FoiRequestAdminForm(forms.ModelForm):
                 autocomplete_url=reverse_lazy("api:request-tags-autocomplete")
             ),
         }
+
+    def clean(self):
+        cleaned_data = super().clean()
+        published = cleaned_data.get("public") or (
+            cleaned_data.get("visibility") == FoiRequest.VISIBILITY.VISIBLE_TO_PUBLIC
+        )
+        # FoiProjectAdmin shares this form and has no public_body field
+        if published and is_practice_body(cleaned_data.get("public_body")):
+            raise forms.ValidationError(practice_publish_error())
+        return cleaned_data
 
 
 class FoiRequestTagsFilter(TaggitListFilter):
@@ -404,6 +419,12 @@ class FoiRequestAdmin(admin.ModelAdmin):
         foirequest = req_service.process(request=None)
         return None
 
+    def _without_practice_requests(self, request, queryset):
+        allowed = exclude_practice_requests(queryset)
+        if allowed.count() != queryset.count():
+            self.message_user(request, practice_publish_error(), messages.WARNING)
+        return allowed
+
     @admin.action(description=_("Unpublish"))
     def unpublish(self, request, queryset):
         from .utils import update_foirequest_index
@@ -418,21 +439,29 @@ class FoiRequestAdmin(admin.ModelAdmin):
     def unpublish_permanently(self, request, queryset):
         from .utils import update_foirequest_index
 
-        queryset.update(
+        queryset = self._without_practice_requests(request, queryset)
+
+        updated = queryset.update(
             public=True, visibility=FoiRequest.VISIBILITY.VISIBLE_TO_REQUESTER
         )
         update_foirequest_index(queryset)
-        self.message_user(
-            request, _("Selected requests are now permanently unpublished.")
-        )
+        if updated:
+            self.message_user(
+                request, _("Selected requests are now permanently unpublished.")
+            )
 
     @admin.action(description=_("Publish"))
     def publish(self, request, queryset):
         from .utils import update_foirequest_index
 
-        queryset.update(public=True, visibility=FoiRequest.VISIBILITY.VISIBLE_TO_PUBLIC)
+        queryset = self._without_practice_requests(request, queryset)
+
+        updated = queryset.update(
+            public=True, visibility=FoiRequest.VISIBILITY.VISIBLE_TO_PUBLIC
+        )
         update_foirequest_index(queryset)
-        self.message_user(request, _("Selected requests are now published."))
+        if updated:
+            self.message_user(request, _("Selected requests are now published."))
 
     @admin.action(description=_("Unblock requests and send first message"))
     def unblock_request(self, request, queryset):
@@ -1209,8 +1238,12 @@ class FoiProjectAdmin(admin.ModelAdmin):
 
     @admin.action(description=_("Publish project and all requests"))
     def publish(self, request, queryset):
+        skipped = False
         for foi_project in queryset:
             foi_project.make_public(publish_requests=True, user=request.user)
+            skipped |= any(r.is_practice() for r in foi_project.foirequest_set.all())
+        if skipped:
+            self.message_user(request, practice_publish_error(), messages.WARNING)
 
 
 @admin.register(RequestDraft)

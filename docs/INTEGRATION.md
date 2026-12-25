@@ -1,6 +1,6 @@
 # Integration Reference — FOI app (foi.publicinformation.ie)
 
-**Version:** 1.0.0 (2026-12-11)
+**Version:** 2.0.0 (2026-12-24)
 **Status:** Describes what production offers **today**. Nothing here is a promise of future behaviour.
 **Owner:** publicinformation-app maintainer.
 **Verified against:** `main` at `f513cde7c`, production settings (`froide/settings.py` `Base` +
@@ -150,7 +150,7 @@ locale is configured, so a client sending `Accept-Language: de` *may* get German
 | Auth | None. The user authenticates on the FOI app. |
 | Contract | This entry. Code: `froide/foirequest/views/make_request.py` |
 | Status | **Available** |
-| Limits | Same as a normal web request (form limits, e.g. 5,000-character body for untrusted users, `froide/foirequest/forms/request.py:34,140-143`). Several bodies at once only for superusers or `foirequest.create_batch` holders; otherwise 404 (`make_request.py:550-561`). |
+| Limits | Same as a normal web request (form limits, e.g. 5,000-character body for untrusted users, `froide/foirequest/forms/request.py:36,39-47`). Several bodies at once only for superusers or `foirequest.create_batch` holders; otherwise 404 (`make_request.py:550-561`). |
 
 **URLs** (`froide/foirequest/urls/make_request_urls.py:8-23`)
 
@@ -169,15 +169,15 @@ locale is configured, so a client sending `Accept-Language: de` *may* get German
 | `ref` | Stored as the request's `reference`. Use it to count requests from your app, e.g. `ref=councillor-library` (95-102) |
 | `tags` | Pre-fill tags (95-102) |
 | `redirect` | Where to send a logged-in user after success, with `?request=<pk>` or `?project=<pk>` appended (772-781). **Relative or same-host URLs only** (`ALLOWED_REDIRECT_HOSTS = ()`, `froide/settings.py:452`), so it cannot return the user to a peer site. Anonymous users go to the new-account page instead (786). |
-| `public=1\|0` | Default visibility (114) |
-| `full_text=1` | Show full text (122) |
-| `law_type`, `responsibility`, `jurisdiction` | Narrow the law/body selection (117-127) |
+| `public=1\|0` | Default visibility (128-129) |
+| `full_text=1` | Show full text (117-118) |
+| `law_type`, `responsibility`, `jurisdiction` | Narrow the law/body selection (112-122) |
 | `publicbody=<id>[+<id>]` | Preselect bodies (538) |
 | `topic` | Pre-fill the body search (856) |
 | `single` | Force single-body mode (838) |
 | `email`, `first_name`, `last_name` | Pre-fill the signup fields (481-486) |
 | `draft` | Load a saved draft (109) |
-| `hide_similar`, `hide_public`, `hide_draft`, `hide_publicbody`, `hide_full_text`, `hide_editing` | Hide parts of the form; presence is enough (84-91, 798-799). `hide_editing` also skips the "this is an FOI request" confirmation (843). Known bug: `hide_public` does not force `public=True` on GET (check at 112 runs before the merge at 128). |
+| `hide_similar`, `hide_public`, `hide_draft`, `hide_publicbody`, `hide_full_text`, `hide_editing` | Hide parts of the form; presence is enough (84-91, 798-799). `hide_editing` also skips the "this is an FOI request" confirmation (843). `hide_public` pre-fills `public=True` unless `public` is also given. |
 | `$name=value` | Substituted for `$name` in subject and body; up to 20 keys, key length < 30 (47-48, 131-137) |
 
 **Example**
@@ -200,18 +200,25 @@ https://foi.publicinformation.ie/make-request/to/meath-county-council/
 | Protocol | HTTPS JSON (also CSV) |
 | Auth | Anonymous for public objects. OAuth (IF-03) for the user's own private objects. |
 | Contract | OpenAPI: `/api/v1/schema/`, `froide/openapi-schema.yaml` |
-| Status | **Available, with caveats** (no search engine in production, see below) |
+| Status | **Available** (request listing uses Postgres; request text search uses the shared search gateway; document search is still off, see below) |
 | Limits | 50 per page. Server-side callers only (no CORS). |
 
 **Search endpoints in production** — production runs without Elasticsearch
-(`FROIDE_SEARCH_ENABLED = False`), until search moves to the shared search service:
+(`FROIDE_SEARCH_ENABLED = False`). Search runs against Postgres, with request text search
+using the shared search gateway (`app-requests` scope):
 
 | Endpoint | What it returns in production |
 |---|---|
-| `publicbody/search/` | Database fallback: `q` matches the body name only, ordered by name. Same response shape; `facets.fields` is empty and all other filters are ignored. |
-| `request/search/`, `page/` (including `format=rss`) | 200 with no results. |
-| `publicbody/reconciliation/` (OpenRefine) | 200 with an empty result list per query. |
-| Search-backed web feeds (request list, document search) | Valid feeds with no items. Per-request and per-user-token feeds are unaffected. |
+| `publicbody/search/` | Postgres search over the body's name and alternative names, ignoring case and accents. All filters and facet counts are applied. Same response shape as before. |
+| `request/search/` | Without `q`: public requests from Postgres, newest activity first, with filters and paging. With `q`: requests whose published text matches every word of the query, ordered by relevance (or the chosen sort), then filtered in Postgres. Only public requests are returned, for everyone. If the gateway is unconfigured or unavailable, the response is **503** with a `Retry-After` header. |
+| `request/search/` filters and sort | The filters offered by the request list page (jurisdiction, status, category, classification, campaign, tag, public body, user, organisation, date ranges, duplicate hiding and sort) apply with or without `q`. |
+| `page/` (including `format=rss`) | Still Elasticsearch-only: 200 with no results. Document search is not indexed in the shared gateway. |
+| `publicbody/reconciliation/` (OpenRefine) | 200 with an empty result list per query (unchanged). |
+| Search-backed web feeds (request list, document search) | Request list feeds list the same requests as the list page, for the same filters and query; document search feeds are empty. When the gateway is unavailable, a request feed with a text query answers **503** with `Retry-After`. Per-request and per-user-token feeds are unaffected. |
+
+Request list pages that cannot answer a text query show the "Search is unavailable" notice
+with a link to browse all requests. An empty request index (search gateway configured, no
+matches) is a normal empty result, not an error.
 
 The non-search list routes (`request/`, `publicbody/`, …) read from Postgres and are unaffected.
 
@@ -250,7 +257,7 @@ GET /api/v1/page/?q=bus+shelter&publicbody=<id>
 | Protocol | OAuth 2.0 authorisation code grant (django-oauth-toolkit), PKCE required for public clients |
 | Auth | Client registered as an `account.Application` (`froide/account/models.py:373`) |
 | Contract | RFC 6749 / RFC 7636. Endpoints below. |
-| Status | **Available, with caveats** (registration, see below) |
+| Status | **Available** (clients are registered by the maintainer, see below) |
 | Limits | Authorisation-code grant only, whatever the app record says (`froide/account/models.py:382-385`). Access token 10 h, auth code 60 s (library defaults), refresh token 180 days (`froide/settings.py:607`). Not OpenID Connect (`OIDC_ENABLED` is off). |
 
 **Endpoints** (`froide/account/oauth_urls.py:41-45`)
@@ -275,12 +282,10 @@ GET /api/v1/page/?q=bus+shelter&publicbody=<id>
 | `follow:request` | Follow and unfollow (IF-05) |
 | `read:document` | The user's private documents |
 
-**Registering a client.** Intended to be admin-only: the `oauth_apps` feature flag is meant to
-switch self-service registration off. **Caveat:** the flag only blocks the list, detail and
-delete pages. `/account/applications/register/` and `/account/applications/<pk>/update/` are
-served from `froide/account/oauth_urls.py:70-75,82-101` and are still reachable by a logged-in
-user (`froide/features/middleware.py:10-19`, `froide/features/utils.py:9`). Treat this as a
-defect, not a feature: ask the maintainer to create your client. An app with
+**Registering a client.** Admin-only. With the `oauth_apps` feature flag off (the default),
+every self-service application page under `/account/applications/` (list, register, detail,
+update, delete) returns 404; ask the maintainer to create your client. The authorise, token,
+revoke and authorised-token pages are not affected by the flag. An app with
 `auto_approve_scopes` set skips the consent screen for those scopes
 (`froide/account/oauth_urls.py:22-33`).
 
@@ -293,13 +298,15 @@ defect, not a feature: ask the maintainer to create your client. An app with
 | Purpose | Create **and send** an FOI request for the authenticated user. |
 | Direction | Peer → FOI app |
 | Protocol | `POST /api/v1/request/`, JSON |
-| Auth | OAuth token with `make:request`, or a session (`froide/foirequest/auth.py:412-420`) |
-| Contract | OpenAPI; fields in `froide/foirequest/serializers.py:238-253` |
+| Auth | OAuth token with `make:request`, or a session (`froide/foirequest/auth.py:419-427`) |
+| Contract | OpenAPI; fields in `froide/foirequest/serializers.py:244-288` |
 | Status | **Available, with caveats** |
 | Limits | 6 per day and 20 per week per user (`MakeRequestThrottle`, `froide/foirequest/api_views/request.py:165-167,240`; `froide/settings.py:669-672`). Site-wide outbound breaker: 20 per hour, 100 per day; excess mail is held (`froide/outbound_breaker/guard.py:40`, `froide/settings.py:146-147`). |
 
-**Fields:** `publicbodies` (list of IDs, required), `subject` (≤230, required), `body`
-(required), `full_text` (default false), `public` (default true), `reference`, `tags`.
+**Fields:** `publicbodies` (list of IDs, required), `subject` (8–230, required), `body`
+(at least 8, required), `full_text` (default false), `public` (default true), `reference`, `tags`.
+The practice authority is not accepted in `publicbodies` (400), and the web form rejects it
+too: it can only be used at `/practice/` ([`PRACTICE_BODY.md`](PRACTICE_BODY.md)).
 
 **Response:** `201 {"status": "success", "url": "<absolute url>"}` plus a `Location` header
 (`api_views/request.py:241-247`).
@@ -308,11 +315,18 @@ defect, not a feature: ask the maintainer to create your client. An app with
 
 - **Sends immediately** if the user's account is active. There is no draft or review step
   (gap G-01). An inactive user's request waits in `AWAITING_USER_CONFIRMATION`.
-- The API checks less than the web form:
-  - several bodies are allowed without the batch permission, creating a project;
-  - there's no body-length limit;
-  - a body with no email address is accepted, and the send is then silently skipped.
-  - Validate these on your side.
+- The API applies the web form's account and input checks:
+  - a blocked account gets `403`;
+  - several bodies (which creates a project) need the `foirequest.create_batch` permission,
+    otherwise `403`. Repeated IDs count once;
+  - `publicbodies` must not be empty, and each body must be confirmed and have an email
+    address, otherwise `400`;
+  - `subject` and `body` need at least 8 characters, otherwise `400`;
+  - `body` is limited to 5,000 characters unless the user is marked trusted, otherwise `400`.
+    Only the user's own text counts, not the letter template. Leading and trailing whitespace
+    is removed before counting.
+- The web form's subject slug, unreplaced-placeholder and campaign checks are not applied.
+  Validate these on your side (gap G-10).
 - Sending to real public bodies is controlled by the sandbox gate
   (`FOI_REAL_BODY_SENDING_ENABLED`, `froide/foirequest/smtp.py:71-84`).
 
@@ -324,7 +338,7 @@ Authorization: Bearer <token>
 Content-Type: application/json
 
 {"publicbodies": [123], "subject": "Public lighting policy consultation responses",
- "body": "Please provide…", "public": true, "reference": "councillor-library",
+ "body": "Please provide all records about the new library.", "public": true, "reference": "councillor-library",
  "tags": ["transport"]}
 ```
 
@@ -535,8 +549,8 @@ piece of design work; none is planned yet.
 | G-06 | No outbound webhooks or events | React to new replies or status changes | Poll IF-06 or IF-02 |
 | G-07 | No CORS | Browser-only peer apps | Call from a server or edge function |
 | G-08 | No OpenID Connect | Standard "sign in with" | Plain OAuth2 + `GET /api/v1/user/` |
-| G-09 | OAuth client registration: the flag leaks (IF-03 caveat) | Controlled client list | Maintainer creates clients |
-| G-10 | IF-04 skips some of the web form's checks | Safe programmatic sending | Validate in the peer |
+| G-09 | No self-service OAuth client registration (switched off, IF-03) | A peer cannot create its own client | Maintainer creates clients |
+| G-10 | IF-04 does not apply the web form's subject slug, placeholder and campaign checks | Safe programmatic sending | Validate in the peer |
 | G-11 | No single search across requests, bodies and documents | One search box | Call several endpoints |
 | G-12 | No `redirect` back to another host after sending (IF-01) | Return the user to the peer site | The user navigates back; the peer polls by `ref` |
 
@@ -546,4 +560,6 @@ piece of design work; none is planned yet.
 
 | Version | Date | Change |
 |---|---|---|
+| 2.0.0 | 2026-12-24 | IF-04: applies the web form's account and input checks; the practice authority is not accepted. Major version: a client may need changes to meet them. |
+| 1.0.1 | 2026-12-24 | IF-03 / G-09: the `oauth_apps` flag covers every application management page. |
 | 1.0.0 | 2026-12-11 | First version. Verified against `main` at `f513cde7c`. |

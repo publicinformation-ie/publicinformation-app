@@ -2,6 +2,7 @@ from collections import namedtuple
 from functools import cache
 
 from django import forms
+from django.db.models import Q as DjangoQ
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import pgettext_lazy
@@ -12,6 +13,7 @@ from taggit.models import Tag
 
 from froide.account.models import User
 from froide.campaign.models import Campaign
+from froide.helper.search.database import DatabaseFilterSetMixin
 from froide.helper.search.filters import BaseSearchFilterSet
 from froide.helper.widgets import BootstrapSelect, DateRangeWidget
 from froide.organization.models import Organization
@@ -375,3 +377,97 @@ class BaseFoiRequestFilterSet(BaseSearchFilterSet):
 
 class FoiRequestFilterSet(BaseFoiRequestFilterSet):
     pass
+
+
+class FoiRequestDatabaseFilterSet(DatabaseFilterSetMixin, FoiRequestFilterSet):
+    """Request list filters applied with the Django ORM.
+
+    Text search is not handled here: a text query is resolved to a set of
+    request ids first and applied to the base queryset by the view.
+    """
+
+    # Bounded so validation rejects a value like -1e1000000 before int(),
+    # which would take seconds of CPU.
+    jurisdiction_rank = django_filters.NumberFilter(
+        label=("jurisdiction rank"),
+        method="filter_jurisdiction_rank",
+        min_value=0,
+        max_value=32767,
+    )
+    # Internal moderation tags are treated like tags that do not exist.
+    tag = django_filters.ModelChoiceFilter(
+        queryset=Tag.objects.exclude(name__startswith=FoiRequest.tags.INTERNAL_PREFIX),
+        to_field_name="slug",
+        method="filter_tag",
+        widget=forms.HiddenInput(),
+    )
+
+    def filter_status(self, qs, name, value):
+        entry = get_status_filter_by_slug(value)
+        key = entry.key
+        if key == FoiRequest.FILTER_STATUS.OVERDUE:
+            return qs.filter(
+                status=FoiRequest.STATUS.AWAITING_RESPONSE,
+                due_date__lt=timezone.now(),
+            )
+        if key is None:
+            return qs.filter(costs__gt=0)
+        if key in FoiRequest.RESOLUTION.values:
+            return qs.filter(resolution=key)
+        return qs.filter(status=key)
+
+    def filter_jurisdiction_rank(self, qs, name, value):
+        return qs.filter(jurisdiction_id__in=get_jurisdictions_by_rank(int(value)))
+
+    def filter_organization(self, qs, name, value):
+        all_members = list(
+            value.active_memberships.filter(user__private=False).values_list(
+                "user_id", flat=True
+            )
+        )
+        return qs.filter(user_id__in=all_members)
+
+    def filter_campaign(self, qs, name, value):
+        if value == "-":
+            return qs.filter(campaign__isnull=True)
+        return qs.filter(campaign_id=value.id)
+
+    def filter_publicbody(self, qs, name, value):
+        return qs.filter(public_body_id=value.id)
+
+    def filter_category(self, qs, name, value):
+        return qs.filter(
+            public_body__categories__in=Category.get_tree(parent=value)
+        ).distinct()
+
+    def filter_classification(self, qs, name, value):
+        return qs.filter(
+            public_body__classification__in=Classification.get_tree(parent=value)
+        ).distinct()
+
+    def filter_first(self, qs, name, value):
+        if value.start is not None:
+            qs = qs.filter(created_at__date__gte=value.start)
+        if value.stop is not None:
+            qs = qs.filter(created_at__date__lte=value.stop)
+        return qs
+
+    def filter_last(self, qs, name, value):
+        if value.start is not None:
+            qs = qs.filter(last_message__date__gte=value.start)
+        if value.stop is not None:
+            qs = qs.filter(last_message__date__lte=value.stop)
+        return qs
+
+    def add_sort(self, qs, name, value):
+        if not value:
+            return qs
+        descending = value.startswith("-")
+        field = "last_message" if value.lstrip("-") == "last" else "created_at"
+        prefix = "-" if descending else ""
+        return qs.order_by(prefix + field, "-pk")
+
+    def filter_hide_project_duplicates(self, qs, name, value):
+        if value:
+            return qs.filter(DjangoQ(project__isnull=True) | DjangoQ(project_order=0))
+        return qs
