@@ -60,16 +60,14 @@ news_registry_password: "{{ vault_ghcr_read_token | default('') }}"
 # Secrets, from the vault. Only the storage keys reach the container.
 news_state_key: "{{ vault_news_state_bunny_key | default('') }}"
 news_feeds_key: "{{ vault_news_feeds_bunny_key | default('') }}"
-news_ping_pass_url: >-
-  {{ vault_news_ping_pass_url | default('') if news_mode == 'live'
-     else vault_news_trial_ping_pass_url | default('') }}
-news_ping_version_url: >-
-  {{ vault_news_ping_version_url | default('') if news_mode == 'live'
-     else vault_news_trial_ping_version_url | default('') }}
+# One health check, for trial and live mode. It must be a new check made for this
+# job: nothing here can tell it from the check of the FreshRSS job.
+news_ping_url: "{{ vault_news_ping_url | default('') }}"
 
 # The monthly state copy (live mode only): its own repository on the Storage Box.
 news_restic_bin: /usr/local/bin/restic
-news_restic_password: "{{ vault_news_restic_password | default('') }}"
+# Shared with the backup role; the repository is the news job's own.
+news_restic_password: "{{ vault_restic_password | default('') }}"
 news_restic_repo: "sftp:{{ vault_storagebox_user }}@{{ vault_storagebox_host }}:news-state"
 news_restic_sftp_args: >-
   -i /root/.ssh/storagebox -p 23 -o UserKnownHostsFile=/root/.ssh/storagebox_known_hosts

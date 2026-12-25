@@ -41,11 +41,20 @@ read the news image):
 
 | Mode | Variables |
 |---|---|
-| trial | `vault_news_trial_ping_pass_url`, `vault_news_trial_ping_version_url` |
-| live | `vault_news_ping_pass_url`, `vault_news_ping_version_url`, `vault_news_state_bunny_key`, `vault_news_feeds_bunny_key`, `vault_news_restic_password` |
+| trial and live | `vault_news_ping_url` |
+| live only | `vault_news_state_bunny_key`, `vault_news_feeds_bunny_key`, `vault_restic_password` (the backup role's; the news state has its own repository) |
 
-The zone names are in `defaults/main.yml`. The Bunny account key is never put
-on the server.
+`vault_news_ping_url` must be the address of a **new** healthchecks.io check,
+made for this job. Neither the role nor `news-pass` can tell it from the check of
+the FreshRSS job, so only this keeps a trial from pinging that one.
+
+The check's schedule is `0 12,20 * * *` in trial mode and `0 10,18 * * *` in
+live mode, `Europe/Dublin`, 2 hours grace. Change it at the switch, when
+`news_mode` changes. `news-pass`'s README says what pings it; after the previous
+image has been used it stays down until the current image has a good pass.
+
+The zone names are in `defaults/main.yml`. The Bunny account key is on the server
+for the Caddy role; the job's container is never given it.
 
 ## Release
 

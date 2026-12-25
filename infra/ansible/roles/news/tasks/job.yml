@@ -5,20 +5,17 @@
     that:
       - news_mode in ['live', 'trial']
       - news_image is search('@sha256:[0-9a-f]{64}$')
-      - news_ping_pass_url | length > 0
-      - news_ping_version_url | length > 0
-      - "\"'\" not in news_ping_pass_url ~ news_ping_version_url"
+      - news_ping_url | length > 0
+      - "\"'\" not in news_ping_url"
       - news_mode == 'trial' or news_state_key | length > 0
       - news_mode == 'trial' or news_feeds_key | length > 0
       - news_mode == 'trial' or news_restic_password | length > 0
     quiet: true
     fail_msg: >-
       Missing or invalid news settings. news_image is name@sha256:digest. The
-      vault needs, for trial mode, vault_news_trial_ping_pass_url and
-      vault_news_trial_ping_version_url; for live mode,
-      vault_news_ping_pass_url, vault_news_ping_version_url,
-      vault_news_state_bunny_key, vault_news_feeds_bunny_key and
-      vault_news_restic_password. Both use vault_ghcr_read_token.
+      vault needs vault_news_ping_url and vault_ghcr_read_token; for live mode
+      also vault_news_state_bunny_key, vault_news_feeds_bunny_key and
+      vault_restic_password.
 
 # Installed by the netdata and backup roles, which `--tags news` does not run.
 - name: Look for msmtp and restic

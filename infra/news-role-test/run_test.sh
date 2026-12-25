@@ -49,13 +49,10 @@ apply() { # <image letter> <timer true|false> [ansible arguments]
   cat > "$TMP/vars.json" <<JSON
 {"news_image": "$(image "$img")", "news_mode": "${NEWS_MODE:-live}", "news_timer_enabled": $timer,
  "maintainer_email": "owner@example.test",
- "vault_news_ping_pass_url": "http://127.0.0.1:8099/pass",
- "vault_news_ping_version_url": "http://127.0.0.1:8099/version",
- "vault_news_trial_ping_pass_url": "http://127.0.0.1:8099/trial-pass",
- "vault_news_trial_ping_version_url": "http://127.0.0.1:8099/trial-version",
+ "vault_news_ping_url": "http://127.0.0.1:8099/check",
  "news_trial_size": "64M",
  "vault_news_state_bunny_key": "test-state-key", "vault_news_feeds_bunny_key": "test-feeds-key",
- "vault_news_restic_password": "test-restic-password",
+ "vault_restic_password": "test-restic-password",
  "news_registry": "localhost:5000", "news_registry_username": "tester",
  "news_registry_password": "test-password", "news_storage_base": "http://127.0.0.1:8099",
  "news_restic_repo": "/var/lib/news-copy-repo", "news_restic_bin": "/usr/bin/restic",
@@ -106,8 +103,8 @@ on systemctl is-enabled news-pass.timer news-state-copy.timer >/dev/null
 on systemctl list-timers news-pass.timer --no-pager | sed -n 2p
 on sh -c ': > /srv/mock/pings'
 docker restart "$NAME" >/dev/null; booted
-for _ in $(seq 360); do on grep -qx /pass /srv/mock/pings 2>/dev/null && break; sleep 1; done
-on grep -qx /pass /srv/mock/pings || { on journalctl -u news-pass -n 40 --no-pager; echo "FAIL: no run after boot"; exit 1; }
+for _ in $(seq 360); do on grep -qx /check /srv/mock/pings 2>/dev/null && break; sleep 1; done
+on grep -qx /check /srv/mock/pings || { on journalctl -u news-pass -n 40 --no-pager; echo "FAIL: no run after boot"; exit 1; }
 echo "  ok: a pass ran by itself after the reboot"
 sleep 3
 verify probe "after a reboot"
