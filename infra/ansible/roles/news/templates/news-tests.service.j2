@@ -1,0 +1,17 @@
+[Unit]
+Description=News: source tests
+# Wants, not Requires: news-pass checks the rules itself and reports what fails.
+Wants=network-online.target docker.service news-firewall.service
+After=network-online.target docker.service news-firewall.service
+# The job writes only to filesystems of a limited size; without them it does not run.
+RequiresMountsFor={% for m in news_mounts %}{{ m.path }} {% endfor %}
+
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/news-pass tests
+# news-pass has its own limits.
+TimeoutStartSec=infinity
+# On a stop, only news-pass is signalled; it kills its container and cleans up.
+KillMode=mixed
+TimeoutStopSec=180

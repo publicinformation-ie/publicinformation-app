@@ -1,0 +1,12 @@
+[Unit]
+Description=News: monthly copy of the latest state to its own restic repository
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+# restic needs $HOME for its cache.
+Environment=HOME=/root
+EnvironmentFile={{ news_config_dir }}/state-copy.env
+ExecStart=/usr/local/sbin/news-state-copy
+TimeoutStartSec=1h

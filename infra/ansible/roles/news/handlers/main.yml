@@ -1,0 +1,6 @@
+- name: restart news-firewall
+  ansible.builtin.systemd:
+    daemon_reload: true
+    name: news-firewall
+    state: restarted
+  when: not ansible_check_mode

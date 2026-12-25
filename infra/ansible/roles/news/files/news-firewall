@@ -1,0 +1,124 @@
+#!/usr/bin/env bash
+# Network isolation for the crawler job on Docker network "pinews" (bridge
+# pinews0). The job may reach the public IPv4 internet and nothing else.
+#   news-firewall apply   install the rules (idempotent, atomic per chain)
+#   news-firewall check   exit 1 and name what is missing or bypassed
+# Only touches its own chains plus one jump into each of INPUT, DOCKER-USER
+# and FORWARD. ufw reload and Docker restarts leave all of these alone.
+set -euo pipefail
+
+IF=pinews0
+NET=pinews
+# Private, link-local (metadata service), CGNAT, loopback, multicast/reserved.
+BLOCKED4="0.0.0.0/8 10.0.0.0/8 100.64.0.0/10 127.0.0.0/8 169.254.0.0/16
+172.16.0.0/12 192.0.0.0/24 192.0.2.0/24 192.88.99.0/24 192.168.0.0/16
+198.18.0.0/15 198.51.100.0/24 203.0.113.0/24 224.0.0.0/4 240.0.0.0/4"
+
+# This server's public IPv4 addresses, read at run time.
+own_public() {
+  ip -4 -o addr show scope global | awk '{split($4, a, "/"); print a[1]}' |
+    while read -r a; do
+      case $a in
+        10.* | 127.* | 169.254.* | 192.168.* | 172.1[6-9].* | 172.2[0-9].* | 172.3[01].*) ;;
+        100.6[4-9].* | 100.[7-9][0-9].* | 100.1[01][0-9].* | 100.12[0-7].*) ;;
+        *) echo "$a/32" ;;
+      esac
+    done | sort -u
+}
+
+rules4() {
+  # Anything to the server itself, on any address: only replies get through.
+  echo "-A NEWS-INPUT -i $IF -m conntrack ! --ctstate RELATED,ESTABLISHED -j DROP"
+  # DNATed means redirected to a published port on this server.
+  echo "-A NEWS-FORWARD -i $IF -m conntrack --ctstate DNAT -j DROP"
+  local d
+  for d in $BLOCKED4 $(own_public); do
+    echo "-A NEWS-FORWARD -i $IF -d $d -j DROP"
+  done
+}
+rules6() { echo "-A NEWS6 -i $IF -j DROP"; }
+
+# parent:child jumps. Docker keeps DOCKER-USER first in FORWARD (both families)
+# and never flushes it; adding that jump ourselves covers the time before Docker
+# has started.
+HOOKS4="INPUT:NEWS-INPUT DOCKER-USER:NEWS-FORWARD FORWARD:DOCKER-USER"
+HOOKS6="INPUT:NEWS6 DOCKER-USER:NEWS6 FORWARD:DOCKER-USER"
+
+# True if the jump exists and nothing before it could accept the packet.
+hook_ok() { # <iptables> <parent> <child>
+  local line
+  while read -r line; do
+    case $line in
+      "-A $2 -j $3") return 0 ;;
+      *"-j f2b-"* | *"-j DROP"* | *"-j REJECT"*) ;;
+      "-A "*) return 1 ;;
+    esac
+  done < <("$1" -w -S "$2" 2>/dev/null)
+  return 1
+}
+
+hook() { # <iptables> <parent> <child>
+  hook_ok "$@" && return 0
+  "$1" -w -I "$2" 1 -j "$3"
+  # Drop older copies further down (highest line number first).
+  "$1" -w -S "$2" | grep '^-A ' | grep -nxF -- "-A $2 -j $3" | cut -d: -f1 |
+    tail -n +2 | sort -rn | while read -r n; do "$1" -w -D "$2" "$n"; done
+}
+
+apply() {
+  local h rules
+  # Declaring a chain with --noflush replaces its contents in one commit, so
+  # there is no moment without rules.
+  rules=$(rules4)
+  printf '*filter\n:NEWS-INPUT - [0:0]\n:NEWS-FORWARD - [0:0]\n%s\nCOMMIT\n' "$rules" |
+    iptables-restore -w --noflush
+  printf '*filter\n:NEWS6 - [0:0]\n%s\nCOMMIT\n' "$(rules6)" |
+    ip6tables-restore -w --noflush
+  local bin
+  for bin in iptables ip6tables; do
+    "$bin" -w -S DOCKER-USER >/dev/null 2>&1 || "$bin" -w -N DOCKER-USER
+  done
+  for h in $HOOKS4; do hook iptables "${h%:*}" "${h#*:}"; done
+  for h in $HOOKS6; do hook ip6tables "${h%:*}" "${h#*:}"; done
+}
+
+bad=0
+miss() { echo "news-firewall: $*" >&2; bad=1; }
+
+check_family() { # <iptables> <rules> <hooks> <chains>
+  local rule h c
+  while read -r rule; do
+    # shellcheck disable=SC2086
+    "$1" -w -C ${rule#-A } 2>/dev/null || miss "MISSING $1 rule: $rule"
+  done <<<"$2"
+  for h in $3; do
+    hook_ok "$1" "${h%:*}" "${h#*:}" ||
+      miss "MISSING or bypassed $1 jump: ${h%:*} -> ${h#*:}"
+  done
+  for c in $4; do
+    if grep -qE -- '-j (ACCEPT|RETURN)' <<<"$("$1" -w -S "$c" 2>/dev/null)"; then
+      miss "$1 chain $c contains an ACCEPT/RETURN rule"
+    fi
+  done
+}
+
+check() {
+  local info
+  check_family iptables "$(rules4)" "$HOOKS4" "NEWS-INPUT NEWS-FORWARD"
+  check_family ip6tables "$(rules6)" "$HOOKS6" "NEWS6"
+  if command -v docker >/dev/null; then
+    info=$(docker network inspect -f \
+      '{{index .Options "com.docker.network.bridge.name"}} {{.EnableIPv6}}' \
+      "$NET" 2>/dev/null) || info=absent
+    [ "$info" = "$IF false" ] ||
+      miss "docker network $NET must use bridge $IF with IPv6 off (got: $info)"
+  fi
+  [ "$bad" = 0 ] && echo "news-firewall: all rules in place"
+  return "$bad"
+}
+
+case ${1:-} in
+  apply) apply ;;
+  check) check ;;
+  *) echo "usage: news-firewall apply|check" >&2; exit 2 ;;
+esac

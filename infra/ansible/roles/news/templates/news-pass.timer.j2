@@ -1,0 +1,14 @@
+[Unit]
+Description=News passes, catch-up runs and a run after boot
+
+[Timer]
+{% for time in news_timer_times %}
+OnCalendar=*-*-* {{ time }}:00 Europe/Dublin
+{% endfor %}
+# A run that is not needed ends in seconds.
+OnBootSec=3min
+Persistent=true
+AccuracySec=10s
+
+[Install]
+WantedBy=timers.target

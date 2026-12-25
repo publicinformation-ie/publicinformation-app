@@ -1,6 +1,6 @@
 # Production Ansible
 
-Provisions and configures the production VPS serving `foi.publicinformation.ie` (`inventory.yml`, group `vps`, host `vps-publicinformation-prod`). Roles run in order (`playbook.yml`, with `force_handlers: true`): `base` (host hardening, fail2ban, UFW), `docker`, `froide` (data services in Docker, app deploy as systemd services), `bugsink` (error tracking), `search` (shared search gateway + Meilisearch, see `roles/search/README.md`), `caddy` (reverse proxy, TLS, fail2ban jail for Caddy abuse), `netdata` (system monitoring + Celery/practice queue alarms), `backup` (nightly restic to Hetzner Storage Box — see `docs/BACKUP_RESTORE.md`).
+Provisions and configures the production VPS serving `foi.publicinformation.ie` (`inventory.yml`, group `vps`, host `vps-publicinformation-prod`). Roles run in order (`playbook.yml`, with `force_handlers: true`): `base` (host hardening, fail2ban, UFW), `docker`, `froide` (data services in Docker, app deploy as systemd services), `bugsink` (error tracking), `search` (shared search gateway + Meilisearch, see `roles/search/README.md`), `caddy` (reverse proxy, TLS, fail2ban jail for Caddy abuse), `netdata` (system monitoring + Celery/practice queue alarms), `backup` (nightly restic to Hetzner Storage Box — see `docs/BACKUP_RESTORE.md`), `news` (the news job: isolated network, systemd timer, monthly state copy — see `roles/news/README.md`).
 
 ```bash
 ansible-playbook --vault-id default@.vault_pass playbook.yml   # .vault_pass is gitignored, laptop-only

@@ -1,0 +1,50 @@
+# Network isolation first; the job (job.yml) once news_image is set.
+# news-pass runs `news-firewall check` before every container.
+- name: Install news firewall script
+  ansible.builtin.copy:
+    src: news-firewall
+    dest: /usr/local/sbin/news-firewall
+    mode: "0755"
+  notify: restart news-firewall
+
+- name: Install news firewall unit
+  ansible.builtin.template:
+    src: news-firewall.service.j2
+    dest: /etc/systemd/system/news-firewall.service
+    mode: "0644"
+  notify: restart news-firewall
+
+# The unit does not exist yet during a first --check run.
+- name: Enable and start news firewall
+  ansible.builtin.systemd:
+    daemon_reload: true
+    name: news-firewall
+    enabled: true
+    state: started
+  when: not ansible_check_mode
+
+# Rules first, then the network they protect.
+- name: Apply pending firewall changes
+  ansible.builtin.meta: flush_handlers
+
+- name: Look for the pinews network
+  ansible.builtin.command: docker network inspect pinews
+  register: pinews_network
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Create the pinews network (IPv4 only, fixed bridge name)
+  ansible.builtin.command: >-
+    docker network create --driver bridge --ipv6=false
+    -o com.docker.network.bridge.name=pinews0 pinews
+  when: pinews_network.rc != 0
+
+- name: Verify news network isolation
+  ansible.builtin.command: /usr/local/sbin/news-firewall check
+  changed_when: false
+  when: not ansible_check_mode
+
+- name: Install the news job
+  ansible.builtin.import_tasks: job.yml
+  when: news_image | length > 0

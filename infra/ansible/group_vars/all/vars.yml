@@ -36,6 +36,12 @@ search_image: "ghcr.io/publicinformation-ie/publicinformation-search:{{ search_i
 search_meili_image: getmeili/meilisearch:v1.24
 search_ghcr_username: gingertechie
 
+# News job (roles/news). A release sets news_image to name@sha256:digest, as CI
+# printed it; while it is empty only the network isolation is installed.
+news_image: ""
+news_mode: trial            # live after the switch
+news_timer_enabled: false   # true once `news import` has run
+
 # fail2ban (H9): IPs that must never be banned (loopback and the prod host are
 # added automatically from facts). Mail gateway = SSH break-glass path.
 fail2ban_never_ban:

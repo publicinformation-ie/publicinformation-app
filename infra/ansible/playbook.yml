@@ -18,3 +18,4 @@
     - { role: caddy, tags: [caddy] }
     - netdata
     - backup
+    - { role: news, tags: [news] }

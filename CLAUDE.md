@@ -72,6 +72,7 @@ Also fork-added: the takedown/correction page `/takedown/` and the static `/abou
 - `caddy` — TLS via Bunny DNS-01, reverse proxy to gunicorn, X-Accel protected media, Bunny trusted-proxy refresh timer, fail2ban `caddy-abuse` jail.
 - `netdata` — metrics on `127.0.0.1:19999`, Celery queue-depth and practice-queue alarms, email via msmtp/TEM.
 - `backup` — nightly restic of Postgres + media to a Hetzner Storage Box (`docs/BACKUP_RESTORE.md`).
+- `news` — the publicinformation-news job: isolated Docker network, `news-pass` timer, monthly state copy (`infra/ansible/roles/news/README.md`; proofs `infra/news-network-test`, `infra/news-role-test`).
 
 `infra/*-test/` are local proof harnesses for security-review findings, run with `bash infra/<dir>/run_test.sh`: `caddy-xaccel-test` (F1 protected media), `binary-pinning-test` (F3 checksum-pinned uv/restic), `backup-script-test` (F4/F5 no plaintext dump/no secrets on argv, failure modes, template parity), `redis-auth-test` (F6 Redis `requirepass`). Ansible role handlers matter here: restart handlers must actually restart the service, not just `daemon_reload` — this has bitten past sessions (see git log for fixes).
 

@@ -1,0 +1,37 @@
+name: News role proofs
+
+# The proofs of the news role (infra/news-role-test, infra/news-network-test). Each uses
+# privileged throwaway containers on the runner and needs no secret.
+#
+# Not run here: infra/news-role-test/check_copy_parity.sh. It compares news_pass.py with
+# the publicinformation-news repository, which is private, and this one is public. Run it
+# by hand after a change to either copy.
+
+on:
+  push:
+    branches: [main, ci-scanning]
+    paths: &paths
+      - "infra/ansible/**"
+      - "infra/news-role-test/**"
+      - "infra/news-network-test/**"
+      - ".github/workflows/news-role.yml"
+  pull_request:
+    branches: [main]
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  proofs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      # community.docker and ansible.posix come with the `ansible` package.
+      - run: pipx install --include-deps ansible==13.5.0
+      - name: Network isolation
+        run: bash infra/news-network-test/run_test.sh
+      - name: The role on a test machine
+        run: bash infra/news-role-test/run_test.sh
