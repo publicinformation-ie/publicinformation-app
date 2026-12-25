@@ -34,8 +34,7 @@
             {{ match.name }}
           </a>
           (
-          <span>{{ match.jurisdiction.name }}</span
-          >,
+          <span>{{ match.jurisdiction.name }}</span>,
           <span v-if="match.categories.length > 0">{{
             match.categories[0].name
           }}</span>
