@@ -81,6 +81,7 @@ def is_seeded_draft(foirequest: FoiRequest, user) -> bool:
     return (
         foirequest.user_id == user.pk
         and not foirequest.public
+        and not foirequest.is_practice()
         and bool(foirequest.messages)
         and all(m.kind == MessageKind.IMPORT for m in foirequest.messages)
     )

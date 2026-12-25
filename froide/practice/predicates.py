@@ -31,6 +31,11 @@ def practice_body_error(publicbodies):
     ).format(url=reverse("practice-make_request"))
 
 
+def practice_publish_error():
+    """Why a practice request is not published."""
+    return _("A practice request can't be made public.")
+
+
 def exclude_practice_bodies(queryset):
     """Drop practice bodies from a PublicBody queryset."""
     return queryset.exclude(extra_data__contains={PRACTICE_MARKER_KEY: True})

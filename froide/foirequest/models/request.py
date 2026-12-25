@@ -25,7 +25,7 @@ from froide.helper.email_utils import make_address
 from froide.helper.language import get_default_language, get_language_choices
 from froide.helper.text_diff import CONTENT_CACHE_THRESHOLD, get_differences
 from froide.helper.text_utils import redact_plaintext
-from froide.practice.predicates import exclude_practice_requests
+from froide.practice.predicates import exclude_practice_requests, is_practice_body
 from froide.publicbody.models import FoiLaw, Jurisdiction, PublicBody
 from froide.team.models import Team
 
@@ -883,7 +883,12 @@ class FoiRequest(models.Model):
     def get_status_description(cls, status, fallback=UNKNOWN_STATUS):
         return str(cls.STATUS_RESOLUTION_DICT.get(status, fallback).description)
 
+    def is_practice(self):
+        return is_practice_body(self.public_body)
+
     def determine_visibility(self):
+        if self.is_practice():
+            self.public = False
         if self.public:
             self.visibility = self.VISIBILITY.VISIBLE_TO_PUBLIC
         else:
@@ -936,6 +941,8 @@ class FoiRequest(models.Model):
             return False
 
     def make_public(self, user=None):
+        if self.is_practice():
+            return
         self.public = True
         self.visibility = 2
         self.save()

@@ -51,22 +51,24 @@
                             {% endif %}
                         {% endif %}
                         {% if object|can_manage_foiproject:request %}
-                            <form method="post"
-                                  action="{% url 'foirequest-project_make_public' slug=object.slug %}">
-                                {% csrf_token %}
-                                {% if not object.public and not all_public %}
-                                    {% render_form make_public_form %}
-                                {% endif %}
-                                <div class="text-end">
-                                    <button type="submit" class="btn btn-primary">
-                                        {% if not object.public %}
-                                            {% translate "Publish project" %}
-                                        {% else %}
-                                            {% translate "Publish all requests" %}
-                                        {% endif %}
-                                    </button>
-                                </div>
-                            </form>
+                            {% if not object.public or can_publish_requests %}
+                                <form method="post"
+                                      action="{% url 'foirequest-project_make_public' slug=object.slug %}">
+                                    {% csrf_token %}
+                                    {% if not object.public and can_publish_requests %}
+                                        {% render_form make_public_form %}
+                                    {% endif %}
+                                    <div class="text-end">
+                                        <button type="submit" class="btn btn-primary">
+                                            {% if not object.public %}
+                                                {% translate "Publish project" %}
+                                            {% else %}
+                                                {% translate "Publish all requests" %}
+                                            {% endif %}
+                                        </button>
+                                    </div>
+                                </form>
+                            {% endif %}
                         {% endif %}
                     </div>
                 </div>

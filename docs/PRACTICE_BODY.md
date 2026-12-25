@@ -103,9 +103,25 @@ that the cap and `public=False` apply to submissions from the page. `/practice/`
 does not offer "save as draft", because drafts are sent through the ordinary
 view.
 
-`public=False` applies at creation only. The requester can still make a
-practice request public afterwards with the normal "make public" action
+## A practice request stays private
+
+A practice request can't be made public, by the requester or by staff
 (`PATCH` on the API does not change `public`).
+
+- `FoiRequest.make_public()` does nothing for a practice request, and
+  `determine_visibility()` keeps it private.
+- The "make public" button is not shown on the request page or in "My
+  requests". A direct POST is answered with a message.
+- Publishing a project leaves its practice requests private and says so.
+  The "publish selected requests" action refuses a selection that includes
+  one.
+- Django admin: the "Publish" and "Unpublish permanently" actions skip
+  practice requests, and the change form refuses to save one as public.
+- `/seed/` does not accept the practice body.
+
+Writes that bypass these paths (a shell, or `queryset.update()` in new code)
+are not guarded. Practice requests that are already public in the database
+are not migrated.
 
 ## Operational commands
 
