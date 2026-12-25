@@ -13,6 +13,8 @@ from django.urls import reverse
 import pytest
 
 from froide.foirequest.models import FoiProject, FoiRequest
+from froide.foirequest.tests.factories import FoiMessageFactory
+from froide.publicbody.models import PublicBody
 from froide.seeding.forms import SeededRequestForm
 from froide.seeding.seeder import create_draft_request, is_seeded_draft
 
@@ -254,3 +256,155 @@ def test_a_practice_request_is_not_a_publishable_seeded_draft(
     )
 
     assert not is_seeded_draft(draft, user)
+
+
+def replace_bodies(client, sources, target):
+    return client.post(
+        reverse("admin:publicbody_publicbody_changelist"),
+        {
+            "action": "replace_publicbody",
+            "_selected_action": [body.pk for body in sources],
+            "obj": target.pk,
+        },
+    )
+
+
+@pytest.mark.parametrize("practice_is", ["target", "source"])
+def test_admin_replace_refuses_the_practice_body(
+    ordinary_request, practice_request, seeded, real_body, admin_client, practice_is
+):
+    ordinary_request.make_public()
+    bodies = [real_body, seeded]
+    if practice_is == "source":
+        bodies.reverse()
+    source, target = bodies
+
+    response = replace_bodies(admin_client, [source], target)
+
+    text = messages_of(response)
+    assert "practice authority can" in text
+    assert "Successfully" not in text
+    ordinary_request.refresh_from_db()
+    practice_request.refresh_from_db()
+    assert ordinary_request.public_body == real_body
+    assert practice_request.public_body == seeded
+
+
+def test_admin_replace_for_ordinary_bodies(ordinary_request, real_body, admin_client):
+    other = PublicBody.objects.create(
+        name="Department of Other Things",
+        slug="other-things",
+        email="other@example.invalid",
+        confirmed=True,
+        jurisdiction=real_body.jurisdiction,
+        site_id=1,
+    )
+
+    response = replace_bodies(admin_client, [real_body], other)
+
+    assert "Successfully" in messages_of(response)
+    ordinary_request.refresh_from_db()
+    assert ordinary_request.public_body == other
+
+
+def delete_bodies(client, bodies, how):
+    if how == "single":
+        url = reverse("admin:publicbody_publicbody_delete", args=[bodies[0].pk])
+        return client.post(url, {"post": "yes"})
+    return client.post(
+        reverse("admin:publicbody_publicbody_changelist"),
+        {
+            "action": "delete_selected",
+            "_selected_action": [body.pk for body in bodies],
+            "post": "yes",
+        },
+    )
+
+
+@pytest.mark.parametrize("how", ["single", "bulk"])
+def test_admin_does_not_delete_the_practice_body(
+    practice_request, seeded, admin_client, how
+):
+    response = delete_bodies(admin_client, [seeded], how)
+
+    assert "cannot be deleted" in response.content.decode()
+    assert PublicBody.objects.filter(pk=seeded.pk).exists()
+    practice_request.refresh_from_db()
+    assert practice_request.public_body == seeded
+
+
+@pytest.mark.parametrize("how", ["single", "bulk"])
+def test_admin_deletes_an_ordinary_body(real_body, admin_client, how):
+    delete_bodies(admin_client, [real_body], how)
+
+    assert not PublicBody.objects.filter(pk=real_body.pk).exists()
+
+
+@pytest.mark.parametrize("action", ["publish", "unpublish_permanently"])
+def test_admin_reports_no_success_when_nothing_changed(
+    practice_request, admin_client, action
+):
+    response = admin_client.post(
+        reverse("admin:foirequest_foirequest_changelist"),
+        {"action": action, "_selected_action": [practice_request.pk]},
+    )
+
+    text = messages_of(response)
+    assert "practice request can" in text
+    assert "Selected requests are now" not in text
+
+
+def test_admin_project_publish_says_practice_requests_were_skipped(
+    project, admin_client
+):
+    response = admin_client.post(
+        reverse("admin:foirequest_foiproject_changelist"),
+        {"action": "publish", "_selected_action": [project.pk]},
+    )
+
+    assert "practice request can" in messages_of(response)
+
+
+def test_project_page_offers_bulk_publishing_only_if_something_can_be_published(
+    project, ordinary_request, client
+):
+    button = 'value="publish"'
+    assert button in client.get(project.get_absolute_url()).content.decode()
+
+    ordinary_request.make_public()
+
+    assert button not in client.get(project.get_absolute_url()).content.decode()
+
+
+def test_publish_confirmation_shows_the_refusal(
+    project, practice_request, ordinary_request, client
+):
+    response = execute(
+        client, project, [practice_request, ordinary_request], actionstep="initial"
+    )
+
+    assert "practice request can" in response.content.decode()
+    assert_private(ordinary_request)
+
+
+def test_publish_confirmation_for_ordinary_requests(project, ordinary_request, client):
+    response = execute(client, project, [ordinary_request], actionstep="initial")
+
+    assert response.status_code == 200
+    assert "practice request can" not in response.content.decode()
+    assert_private(ordinary_request)
+
+
+def test_attachment_page_wording(practice_request, ordinary_request, client):
+    wording = "even after the request is published"
+
+    def page(foirequest):
+        message = FoiMessageFactory.create(request=foirequest)
+        url = reverse(
+            "foirequest-manage_attachments",
+            kwargs={"slug": foirequest.slug, "message_id": message.pk},
+        )
+        return client.get(url).content.decode()
+
+    assert wording in page(ordinary_request)
+    assert wording not in page(practice_request)

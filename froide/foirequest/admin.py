@@ -441,13 +441,14 @@ class FoiRequestAdmin(admin.ModelAdmin):
 
         queryset = self._without_practice_requests(request, queryset)
 
-        queryset.update(
+        updated = queryset.update(
             public=True, visibility=FoiRequest.VISIBILITY.VISIBLE_TO_REQUESTER
         )
         update_foirequest_index(queryset)
-        self.message_user(
-            request, _("Selected requests are now permanently unpublished.")
-        )
+        if updated:
+            self.message_user(
+                request, _("Selected requests are now permanently unpublished.")
+            )
 
     @admin.action(description=_("Publish"))
     def publish(self, request, queryset):
@@ -455,9 +456,12 @@ class FoiRequestAdmin(admin.ModelAdmin):
 
         queryset = self._without_practice_requests(request, queryset)
 
-        queryset.update(public=True, visibility=FoiRequest.VISIBILITY.VISIBLE_TO_PUBLIC)
+        updated = queryset.update(
+            public=True, visibility=FoiRequest.VISIBILITY.VISIBLE_TO_PUBLIC
+        )
         update_foirequest_index(queryset)
-        self.message_user(request, _("Selected requests are now published."))
+        if updated:
+            self.message_user(request, _("Selected requests are now published."))
 
     @admin.action(description=_("Unblock requests and send first message"))
     def unblock_request(self, request, queryset):
@@ -1234,8 +1238,12 @@ class FoiProjectAdmin(admin.ModelAdmin):
 
     @admin.action(description=_("Publish project and all requests"))
     def publish(self, request, queryset):
+        skipped = False
         for foi_project in queryset:
             foi_project.make_public(publish_requests=True, user=request.user)
+            skipped |= any(r.is_practice() for r in foi_project.foirequest_set.all())
+        if skipped:
+            self.message_user(request, practice_publish_error(), messages.WARNING)
 
 
 @admin.register(RequestDraft)

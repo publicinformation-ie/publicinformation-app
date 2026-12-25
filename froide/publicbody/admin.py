@@ -32,6 +32,11 @@ from froide.helper.admin_utils import (
 from froide.helper.csv_utils import dict_to_csv_stream, export_csv_response
 from froide.helper.search.utils import trigger_search_index_update_qs
 from froide.helper.widgets import AutocompleteMultiWidget, TagAutocompleteWidget
+from froide.practice.predicates import (
+    is_practice_body,
+    practice_delete_errors,
+    practice_replace_error,
+)
 from froide.publicbody.models.contact import ProposedPublicBodyContact
 
 from .csv_import import CSVImporter
@@ -82,6 +87,9 @@ def execute_replace_publicbody(admin, request, queryset, action_obj):
     that point to obj with assign_obj.
     Dark magic ahead.
     """
+    if any(is_practice_body(obj) for obj in [action_obj, *queryset]):
+        admin.message_user(request, practice_replace_error(), level="error")
+        return False
     BLOCK_LIST = [CategorizedPublicBody, PublicBody]
     relations = [
         f
@@ -245,6 +253,14 @@ class PublicBodyBaseAdminMixin:
     replace_publicbody = make_choose_object_action(
         PublicBody, execute_replace_publicbody, _("Replace public bodies with...")
     )
+
+    def get_deleted_objects(self, objs, request):
+        # Listed as protected, the admin refuses single and bulk deletion
+        deletable, model_count, perms_needed, protected = super().get_deleted_objects(
+            objs, request
+        )
+        protected = list(protected) + practice_delete_errors(objs)
+        return deletable, model_count, perms_needed, protected
 
     def get_queryset(self, request):
         qs = super().get_queryset(request)

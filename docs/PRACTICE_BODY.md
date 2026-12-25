@@ -115,13 +115,20 @@ A practice request can't be made public, by the requester or by staff
 - Publishing a project leaves its practice requests private and says so.
   The "publish selected requests" action refuses a selection that includes
   one.
-- Django admin: the "Publish" and "Unpublish permanently" actions skip
-  practice requests, and the change form refuses to save one as public.
+- Django admin, requests: the "Publish" and "Unpublish permanently" actions
+  and "Publish project and all requests" skip practice requests and say so.
+  The change form refuses to save a practice request as public.
+- Django admin, public bodies: "Replace public bodies with…" refuses the
+  practice body as source or target, and the practice body cannot be deleted
+  (single or bulk). Other admin changes to the body are not restricted.
 - `/seed/` does not accept the practice body.
 
-Writes that bypass these paths (a shell, or `queryset.update()` in new code)
-are not guarded. Practice requests that are already public in the database
-are not migrated.
+The rule follows the request's public body and that body's `is_practice`
+marker in `extra_data`. Staff can lift it by removing the marker by hand:
+its requests then count as ordinary requests. Writes that bypass the paths
+above (a shell, including deleting the body, or `queryset.update()` in new
+code) are not guarded. Practice requests that are already public in the
+database are not migrated.
 
 ## Operational commands
 

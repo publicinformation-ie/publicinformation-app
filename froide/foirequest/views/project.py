@@ -186,8 +186,10 @@ class ProjectActionView(UpdateView):
             return redirect(self.object)
 
         if self.is_initial_step():
+            # The publish form has no fields: bound, it shows a refusal right away
+            data = request.POST if self.action.action == "publish" else None
             form = self.action.form_class(
-                foiproject=self.object, foirequests=foirequests
+                data, foiproject=self.object, foirequests=foirequests
             )
             context = self.get_context_data(form=form, foirequests=foirequests)
             return self.render_to_response(context)

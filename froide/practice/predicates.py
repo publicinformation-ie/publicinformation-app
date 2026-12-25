@@ -36,6 +36,20 @@ def practice_publish_error():
     return _("A practice request can't be made public.")
 
 
+def practice_replace_error():
+    """Why the practice body is not replaced, or used as a replacement."""
+    return _("The practice authority can't replace or be replaced by another.")
+
+
+def practice_delete_errors(publicbodies):
+    """Why the practice body is not deleted."""
+    return [
+        _("{name} cannot be deleted.").format(name=publicbody.name)
+        for publicbody in publicbodies
+        if is_practice_body(publicbody)
+    ]
+
+
 def exclude_practice_bodies(queryset):
     """Drop practice bodies from a PublicBody queryset."""
     return queryset.exclude(extra_data__contains={PRACTICE_MARKER_KEY: True})

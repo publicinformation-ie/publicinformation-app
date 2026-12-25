@@ -39,7 +39,7 @@
                     {% translate "Non-public attachments" %}
                 {% endif %}
             </h2>
-            {% if not foirequest.public %}
+            {% if not foirequest.public and not foirequest.is_practice %}
                 <p>
                     {% translate "Your request is not public at the moment. Non-published attachments will remain so even after the request is published." %}
                 </p>
