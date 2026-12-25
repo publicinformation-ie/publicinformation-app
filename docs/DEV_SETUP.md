@@ -47,6 +47,10 @@ German URLs, such as `test_redaction_urls`, fail.
 python manage.py compilemessages -l de -i node_modules -i .venv
 ```
 
+The Playwright tests (`froide/tests/live`) use the built frontend in `build/`,
+not the Vite dev server. Run `pnpm run build` before them whenever `frontend/`
+has changed; with an old bundle they time out looking for page elements.
+
 ## Every dev session
 
 ```bash

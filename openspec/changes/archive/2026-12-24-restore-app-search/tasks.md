@@ -59,7 +59,7 @@ Each production deploy needs the maintainer's go-ahead.
 - [x] 7.2 Migration plan step 1: from a clean `main`, deploy the scope and keys. Verify health lists `app-requests`, a website search still works, and each app key is refused on a `web-*` scope.
 - [x] 7.3 Step 2: deploy the app with gateway settings empty. Verify that the request list, directory, filters and feeds show content in production.
 - [x] 7.4 Steps 3 and 4: run the dry run in production and review the text of every request for private content. Only once approved, enable indexing and sync. Verify that the counts match and that an edit to a test request reaches the index.
-- [ ] 7.5 Step 5: enable text search. Verify the page, API, feed and wizard, and that hiding a message on a test request removes its text from search results, then record available memory on the VPS after a day of use.
+- [x] 7.5 Step 5: enable text search. Verify the page, API, feed and wizard, and that hiding a message on a test request removes its text from search results, then record available memory on the VPS after a day of use. (Done 2026-12-24: the 01:30 UTC nightly sync committed 5 documents, `app-requests` holds 5, and 1,501 MB of 3,819 MB memory was available after about 29 hours.)
 - [x] 7.6 Update `docs/STATUS.md`: app search restored, and what is left (document search decision, then Elasticsearch removal). Verify the entry matches what was deployed.
 
 ## Workflow follow-up
