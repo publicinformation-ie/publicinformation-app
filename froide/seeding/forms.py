@@ -3,6 +3,7 @@ from django.utils.translation import gettext_lazy as _
 
 from froide.foirequest.models.request import Resolution
 from froide.foirequest.validators import validate_postal_content_type
+from froide.practice.predicates import practice_body_error
 from froide.publicbody.models import PublicBody
 from froide.publicbody.widgets import PublicBodySelect
 from froide.upload.forms import FileUploaderField
@@ -41,6 +42,13 @@ class SeededRequestForm(forms.Form):
     request_text = forms.CharField(
         label=_("Text of the request"), widget=forms.Textarea(attrs={"rows": 10})
     )
+
+    def clean_public_body(self):
+        publicbody = self.cleaned_data["public_body"]
+        error = practice_body_error([publicbody])
+        if error:
+            raise forms.ValidationError(error)
+        return publicbody
 
 
 class SeededResponseForm(forms.Form):

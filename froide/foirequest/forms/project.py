@@ -10,6 +10,7 @@ from froide.foirequest.tasks import (
     set_project_request_status_bulk,
 )
 from froide.helper.widgets import BootstrapCheckboxInput, BootstrapSelect
+from froide.practice.predicates import practice_publish_error
 
 from ..auth import get_write_foirequest_queryset
 from ..forms.message import SendMessageForm
@@ -68,6 +69,11 @@ class PublishRequestsForm(forms.Form):
         self.foiproject: FoiProject = kwargs.pop("foiproject")
         self.foirequests = kwargs.pop("foirequests")
         super().__init__(*args, **kwargs)
+
+    def clean(self):
+        if any(req.is_practice() for req in self.foirequests):
+            raise forms.ValidationError(practice_publish_error())
+        return self.cleaned_data
 
     def save(self, user):
         for req in self.foirequests:

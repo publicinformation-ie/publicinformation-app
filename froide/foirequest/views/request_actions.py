@@ -16,7 +16,7 @@ from froide.foirequest.forms.project import AssignProjectForm
 from froide.foirequest.forms.request import RedactDescriptionForm
 from froide.helper.auth import can_manage_object
 from froide.helper.utils import get_redirect, is_ajax, render_400, render_403
-from froide.practice.predicates import practice_body_error
+from froide.practice.predicates import practice_body_error, practice_publish_error
 from froide.team.views import AssignTeamView
 
 from ..auth import (
@@ -137,6 +137,9 @@ def set_status(request, slug):
 def make_public(request, foirequest):
     if not foirequest.is_foi:
         return render_400(request)
+    if foirequest.is_practice():
+        messages.add_message(request, messages.ERROR, practice_publish_error())
+        return redirect(foirequest)
     foirequest.make_public(user=request.user)
     return redirect(foirequest)
 

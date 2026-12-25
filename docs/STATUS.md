@@ -65,7 +65,7 @@ Source: `docs/superpowers/specs/2026-11-15-production-hardening-design.md` and
 These are not yet verified by tests. Treat them as leads for the reviewer.
 
 - **Signup bypass:** the signup holding page blocks only `/account/signup/`. Submitting a request anonymously (`NewUserForm` in `froide/foirequest/views/make_request.py`, form in `froide/account/forms.py`) still creates accounts.
-- **Practice body:** ✅ usable only through `/practice/`, where the per-user cap and private visibility apply (PR #35). ⚠️ Open: whether a requester may make a practice request public afterwards.
+- **Practice body:** ✅ usable only through `/practice/`, where the per-user cap and private visibility apply (PR #35). A practice request can't be made public.
 - **Practice responder reply target:** it is taken from the "Reply To:" line in the message body, but limited to `*@in.publicinformation.ie`.
 - **Publish-response web UI:** it is gated on `is_trusted`. Unlike the retired CLI, it does not refuse superusers; that rule is documented as convention only.
 - **Backups anti-tamper:** the Storage Box snapshot plan is a console setting, and nothing in the repo shows it is enabled.
