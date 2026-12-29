@@ -2,7 +2,7 @@ import csv
 from io import StringIO
 
 from django.contrib.auth import get_user_model
-from django.core.management import call_command
+from django.core.management import CommandError, call_command
 
 import pytest
 
@@ -10,7 +10,6 @@ from froide.publicbody.factories import JurisdictionFactory
 from froide.publicbody.models import (
     Category,
     Classification,
-    FoiLaw,
     Jurisdiction,
     PublicBody,
 )
@@ -99,7 +98,7 @@ def test_seed_public_bodies_creates_expected_records(tmp_path):
                 nace_section_name=(
                     "Public administration and defence; compulsory social security"
                 ),
-                contact_email="foi@health.example.invalid",
+                contact_email="foi@health.example.com",
             ),
             make_row(
                 id="https://data.publicinformation.ie/body/hse",
@@ -113,8 +112,8 @@ def test_seed_public_bodies_creates_expected_records(tmp_path):
                 ),
                 government_department="Department of Health",
                 nace_section_name="Human health and social work activities",
-                contact_email="info@hse.example.invalid",
-                foi_email_email="foi@hse.example.invalid",
+                contact_email="info@hse.example.com",
+                foi_email_email="foi@hse.example.com",
                 foi_email_verified="true",
             ),
             make_row(
@@ -138,7 +137,7 @@ def test_seed_public_bodies_creates_expected_records(tmp_path):
                     "Water supply; sewerage, waste management and remediation "
                     "activities"
                 ),
-                contact_email="ignored@example.invalid",
+                contact_email="ignored@example.com",
             ),
         ],
     )
@@ -154,7 +153,7 @@ def test_seed_public_bodies_creates_expected_records(tmp_path):
 
     dept = PublicBody.non_filtered_objects.get(slug="department-of-health")
     assert dept.classification.name == "Government Department"
-    assert dept.email == "foi@health.example.invalid"
+    assert dept.email == "foi@health.example.com"
     assert dept.source_reference == (
         "https://data.publicinformation.ie/body/department-of-health"
     )
@@ -164,7 +163,7 @@ def test_seed_public_bodies_creates_expected_records(tmp_path):
 
     hse = PublicBody.non_filtered_objects.get(slug="hse")
     # verified foi_email takes precedence over contact_email
-    assert hse.email == "foi@hse.example.invalid"
+    assert hse.email == "foi@hse.example.com"
     assert hse.parent_id == dept.id
 
     no_email = PublicBody.non_filtered_objects.get(slug="no-email-body")
@@ -205,7 +204,7 @@ def test_seed_public_bodies_skips_non_foi_subject_rows(tmp_path):
                 foi_subject="true",
                 slug="foi-subject-body",
                 nace_section_name="Education",
-                contact_email="foi@example.invalid",
+                contact_email="foi@example.com",
             ),
             make_row(
                 id="https://data.publicinformation.ie/body/commercial-semi-state",
@@ -214,7 +213,7 @@ def test_seed_public_bodies_skips_non_foi_subject_rows(tmp_path):
                 foi_subject="false",
                 slug="commercial-semi-state",
                 nace_section_name="Manufacturing",
-                contact_email="info@example.invalid",
+                contact_email="info@example.com",
             ),
         ],
     )
@@ -249,7 +248,7 @@ def test_seed_public_bodies_skips_unrecognized_type(tmp_path):
                 foi_subject="true",
                 slug="foi-subject-body",
                 nace_section_name="Education",
-                contact_email="foi@example.invalid",
+                contact_email="foi@example.com",
             ),
             make_row(
                 id="https://data.publicinformation.ie/body/unrecognized-type-body",
@@ -258,7 +257,7 @@ def test_seed_public_bodies_skips_unrecognized_type(tmp_path):
                 foi_subject="true",
                 slug="unrecognized-type-body",
                 nace_section_name="Justice",
-                contact_email="foi2@example.invalid",
+                contact_email="foi2@example.com",
             ),
         ],
     )
@@ -292,7 +291,7 @@ def test_seed_public_bodies_is_idempotent(tmp_path):
                 nace_section_name=(
                     "Public administration and defence; compulsory social security"
                 ),
-                contact_email="foi@health.example.invalid",
+                contact_email="foi@health.example.com",
             )
         ],
     )
@@ -337,7 +336,7 @@ def test_seed_public_bodies_assigns_county_jurisdictions(tmp_path):
                 nace_section_name=(
                     "Public administration and defence; compulsory social security"
                 ),
-                contact_email="foi@carlow.example.invalid",
+                contact_email="foi@carlow.example.com",
             ),
             make_row(
                 id="https://data.publicinformation.ie/body/carlow-county-library",
@@ -351,7 +350,7 @@ def test_seed_public_bodies_assigns_county_jurisdictions(tmp_path):
                 nace_section_name=(
                     "Public administration and defence; compulsory social security"
                 ),
-                contact_email="library@carlow.example.invalid",
+                contact_email="library@carlow.example.com",
             ),
             make_row(
                 id="https://data.publicinformation.ie/body/department-of-health",
@@ -363,7 +362,7 @@ def test_seed_public_bodies_assigns_county_jurisdictions(tmp_path):
                 nace_section_name=(
                     "Public administration and defence; compulsory social security"
                 ),
-                contact_email="foi@health.example.invalid",
+                contact_email="foi@health.example.com",
             ),
         ],
     )
@@ -405,7 +404,7 @@ def test_seed_public_bodies_rerun_preserves_county_law(tmp_path):
                 nace_section_name=(
                     "Public administration and defence; compulsory social security"
                 ),
-                contact_email="foi@carlow.example.invalid",
+                contact_email="foi@carlow.example.com",
             ),
         ],
     )
@@ -452,18 +451,18 @@ def seed_env(db):
 
 @pytest.mark.django_db
 def test_reseed_clears_email_removed_from_csv(tmp_path, seed_env):
-    seed_dept(tmp_path, contact_email="wrong@other.example.invalid")
+    seed_dept(tmp_path, contact_email="wrong@other.example.com")
 
-    seed_dept(tmp_path, contact_email="")
+    seed_dept(tmp_path, "--max-email-drop=100", contact_email="")
 
     assert PublicBody.non_filtered_objects.get(source_reference=DEPT_URI).email == ""
 
 
 @pytest.mark.django_db
 def test_reseed_keeps_email_for_keep_email_slug(tmp_path, seed_env):
-    seed_dept(tmp_path, contact_email="foi@health.example.invalid")
+    seed_dept(tmp_path, contact_email="foi@health.example.com")
     PublicBody.non_filtered_objects.filter(source_reference=DEPT_URI).update(
-        email="hand-set@health.example.invalid"
+        email="hand-set@health.example.com"
     )
 
     seed_dept(
@@ -475,7 +474,7 @@ def test_reseed_keeps_email_for_keep_email_slug(tmp_path, seed_env):
 
     assert (
         PublicBody.non_filtered_objects.get(source_reference=DEPT_URI).email
-        == "hand-set@health.example.invalid"
+        == "hand-set@health.example.com"
     )
 
 
@@ -483,7 +482,7 @@ def test_reseed_keeps_email_for_keep_email_slug(tmp_path, seed_env):
 def test_summary_counts_emails_written_by_this_run(tmp_path, seed_env):
     seed_dept(tmp_path, contact_email="")
 
-    out = seed_dept(tmp_path, contact_email="foi@health.example.invalid")
+    out = seed_dept(tmp_path, contact_email="foi@health.example.com")
 
     assert "1 with a known FOI email" in out
 
@@ -504,7 +503,7 @@ def seed_oic_csv(tmp_path):
                 slug=OIC_SLUG,
                 foi_subject="true",
                 nace_section_name="Public administration and defence",
-                contact_email="info@oic.example.invalid",
+                contact_email="info@oic.example.com",
             )
         ],
     )
@@ -525,96 +524,19 @@ def test_seed_adopts_hand_made_body_with_same_slug(tmp_path, law_env):
     oic = PublicBody.non_filtered_objects.get(slug=OIC_SLUG)
     assert oic.pk == law_env.pk
     assert oic.source_reference == OIC_URI
-    assert oic.email == "info@oic.example.invalid"
+    assert oic.email == "info@oic.example.com"
 
 
 @pytest.mark.django_db
-def test_seed_merges_existing_csv_duplicate_into_hand_made_body(tmp_path, law_env):
+def test_seed_never_deletes_a_duplicate_of_a_hand_made_body(tmp_path, law_env):
     PublicBody.non_filtered_objects.create(
         name="Office of the Information Commissioner",
         slug=OIC_SLUG,
         source_reference=OIC_URI,
-        jurisdiction=law_env.jurisdiction,
-    )
-
-    seed_oic_csv(tmp_path)
-
-    oic = PublicBody.non_filtered_objects.get(slug=OIC_SLUG)
-    assert oic.pk == law_env.pk
-    assert oic.source_reference == OIC_URI
-    # seed_ireland_law's get_or_create(slug=...) must work again
-    call_command("seed_ireland_law", stdout=StringIO())
-
-
-@pytest.mark.django_db
-def test_seed_refuses_to_delete_duplicate_with_requests(tmp_path, law_env):
-    from django.core.management import CommandError
-
-    from froide.foirequest.tests.factories import FoiRequestFactory
-
-    dup = PublicBody.non_filtered_objects.create(
-        name="Office of the Information Commissioner",
-        slug=OIC_SLUG,
-        source_reference=OIC_URI,
-        jurisdiction=law_env.jurisdiction,
-    )
-    FoiRequestFactory(public_body=dup)
-
-    with pytest.raises(CommandError, match=OIC_SLUG):
-        seed_oic_csv(tmp_path)
-
-    assert PublicBody.non_filtered_objects.filter(slug=OIC_SLUG).count() == 2
-
-
-@pytest.mark.django_db
-def test_seed_moves_law_mediator_from_duplicate_to_kept_body(tmp_path, law_env):
-    dup = PublicBody.non_filtered_objects.create(
-        name="Office of the Information Commissioner",
-        slug=OIC_SLUG,
-        source_reference=OIC_URI,
-        jurisdiction=law_env.jurisdiction,
-    )
-    FoiLaw.objects.filter(pk=1).update(mediator=dup)
-
-    seed_oic_csv(tmp_path)
-
-    assert FoiLaw.objects.get(pk=1).mediator_id == law_env.pk
-
-
-@pytest.mark.django_db
-def test_seed_refuses_to_delete_duplicate_with_other_references(tmp_path, law_env):
-    from django.core.management import CommandError
-
-    dup = PublicBody.non_filtered_objects.create(
-        name="Office of the Information Commissioner",
-        slug=OIC_SLUG,
-        source_reference=OIC_URI,
-        jurisdiction=law_env.jurisdiction,
-    )
-    PublicBody.non_filtered_objects.create(
-        name="Child body",
-        slug="child-body",
-        parent=dup,
         jurisdiction=law_env.jurisdiction,
     )
 
     with pytest.raises(CommandError, match=OIC_SLUG):
         seed_oic_csv(tmp_path)
 
-
-@pytest.mark.django_db
-def test_seed_merges_duplicate_created_by_a_real_seed_run(tmp_path, seed_env):
-    seed_oic_csv(tmp_path)  # CSV body, with laws and categories attached
-    hand_made = PublicBody.non_filtered_objects.create(
-        name="Office of the Information Commissioner",
-        slug=OIC_SLUG,
-        jurisdiction=Jurisdiction.objects.get(slug="ireland"),
-    )
-
-    seed_oic_csv(tmp_path)
-
-    assert list(
-        PublicBody.non_filtered_objects.filter(slug=OIC_SLUG).values_list(
-            "pk", flat=True
-        )
-    ) == [hand_made.pk]
+    assert PublicBody.non_filtered_objects.filter(slug=OIC_SLUG).count() == 2

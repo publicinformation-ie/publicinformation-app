@@ -1,0 +1,9 @@
+# Daily public-body import (tasks/public_bodies.yml, docs/PRODUCTION_DEPLOY.md).
+public_body_import_timer_enabled: false
+public_body_import_time: "06:30"
+# The import stops if more than this percentage of the app's CSV bodies are no
+# longer FOI bodies in the CSV, or of its emails would be cleared.
+public_body_import_max_body_drop: 5
+public_body_import_max_email_drop: 5
+# Slugs whose email the import must leave alone, whatever the CSV says.
+public_body_import_keep_emails: []

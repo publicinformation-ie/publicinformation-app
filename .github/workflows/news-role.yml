@@ -14,6 +14,7 @@ on:
       - "infra/ansible/**"
       - "infra/news-role-test/**"
       - "infra/news-network-test/**"
+      - "infra/public-body-import-test/**"
       - ".github/workflows/news-role.yml"
   pull_request:
     branches: [main]
@@ -35,3 +36,5 @@ jobs:
         run: bash infra/news-network-test/run_test.sh
       - name: The role on a test machine
         run: bash infra/news-role-test/run_test.sh
+      - name: Public-body import script
+        run: bash infra/public-body-import-test/run_test.sh

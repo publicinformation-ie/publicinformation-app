@@ -18,7 +18,8 @@ Celery Redis URLs, the `.env` task in `infra/ansible/roles/froide/tasks/main.yml
 - **Host systemd units** (env from `/mnt/data/froide/app/.env` via
   `EnvironmentFile=`): `froide-gunicorn`, `froide-celery-worker` (consumes
   every queue in `CELERY_TASK_ROUTES` via `-Q`), `froide-celery-beat`, `caddy`,
-  `netdata`, `froide-backup.timer`, `bunny-trusted-proxies-refresh.timer`.
+  `netdata`, `froide-backup.timer`, `froide-public-body-import.timer` (see
+  "Public-body import"), `bunny-trusted-proxies-refresh.timer`.
 - **Docker compose** (`/mnt/data/froide/compose-prod.yaml`): `db`
   (Postgres/PostGIS), `redis`, `practice-responder` — every port bound to
   `127.0.0.1` only (Docker's iptables rules bypass UFW, so never `0.0.0.0`).
@@ -70,21 +71,7 @@ ssh root@<server-ip> "journalctl -u froide-gunicorn -f"
 ssh root@<server-ip> "journalctl -u caddy -f"
 ssh root@<server-ip> "docker compose -f /mnt/data/froide/compose-prod.yaml logs practice-responder --tail 200"
 
-# Reseed the public-body directory from the latest published dataset
-# (data.publicinformation.ie). Downloads a fresh CSV and re-imports every
-# row matched by source_reference — this is a one-way sync: any field a
-# human has since corrected via the Froide admin (e.g. a bounced FOI email
-# address) gets overwritten by whatever the CSV currently says. Curate
-# corrections upstream in the publicinformation-data repo, not in the Froide
-# admin, if they need to survive the next reseed. Idempotent otherwise —
-# safe to run repeatedly, does not send any email.
-# Emails the CSV no longer lists are cleared. A body created outside the
-# CSV with the same slug (e.g. the OIC mediator from seed_ireland_law) is
-# adopted rather than duplicated, so the OIC gets the CSV's real address on
-# prod. In dev, pass --keep-email office-of-the-information-commissioner to
-# keep its non-deliverable placeholder.
-cd infra/ansible
-ansible-playbook --vault-id default@.vault_pass playbook.yml --tags seed-public-bodies
+# Import the public bodies by hand: see "Public-body import" below.
 
 # One-off manage.py command on prod. Load .env first: the services get their
 # settings (DB, Redis password for Celery, etc.) from it via systemd, and a
@@ -100,6 +87,74 @@ ansible all -b --become-user froide --vault-id default@.vault_pass -m shell -a \
 Nightly backups (Postgres + media, Restic to Hetzner Storage Box) and a
 verified restore drill are deployed — see `docs/BACKUP_RESTORE.md` for the
 restore procedure and drill record.
+
+## Public-body import
+
+`/usr/local/bin/froide-import-public-bodies` downloads the published CSV
+(data.publicinformation.ie) to a temporary file, checks it and imports it.
+`froide-public-body-import.timer` runs it daily at 06:30 Irish time; the Ansible
+tag `seed-public-bodies` runs the same script by hand. What it reads, and when
+it refuses to run: IF-09 in `docs/INTEGRATION.md`.
+
+The CSV wins over the Froide admin: an address corrected in the admin is
+overwritten by the next run. Correct it in the publicinformation-data repo.
+Importing sends nothing to public bodies.
+
+```bash
+cd infra/ansible
+# Report what would change; writes nothing to the database
+ansible-playbook --vault-id default@.vault_pass playbook.yml \
+  --tags seed-public-bodies -e seed_dry_run=true
+# Import
+ansible-playbook --vault-id default@.vault_pass playbook.yml --tags seed-public-bodies
+# Import past a limit, once, after checking the dry run
+ansible-playbook --vault-id default@.vault_pass playbook.yml \
+  --tags seed-public-bodies -e 'seed_args="--max-body-drop=10"'
+```
+
+The tag does not update the application code. Run the full playbook first if
+the import command changed.
+
+**Settings** (defaults in `roles/froide/defaults/main.yml`, set in
+`group_vars/all/vars.yml`; run the full playbook to apply them):
+
+| Variable | Meaning |
+|---|---|
+| `public_body_import_timer_enabled` | Turns the daily run on. Off by default |
+| `public_body_import_time` | Time of the daily run, Europe/Dublin |
+| `public_body_import_max_body_drop`, `public_body_import_max_email_drop` | Limits, in percent of what the app has now |
+| `public_body_import_keep_emails` | Slugs whose email the import leaves alone. Each is listed in the report if it differs from the CSV |
+
+**Turning the timer on** (not done yet):
+
+1. Merge, then run the full playbook with the timer still off.
+2. Run the dry run above, and have the maintainer approve the output.
+3. Decide on the slugs in `public_body_import_keep_emails` and remove those the
+   CSV may overwrite.
+4. Set `public_body_import_timer_enabled: true` and run the full playbook. The
+   first run is at the next 06:30, not at once.
+
+**Emails to the maintainer:**
+
+- *"Public body emails: N changed, N cleared"*: these addresses decide where FOI
+  requests are sent, so check each one. The mail goes out before the import is
+  saved; if it cannot be sent, nothing is saved.
+- *"Public-body import FAILED"*: the mail has the log. The usual cause is one
+  of the checks. If the CSV is wrong, fix the data repo; the next run picks it
+  up. If a large drop is right, import once with a higher limit.
+
+```bash
+ssh root@<server-ip> "systemctl list-timers froide-public-body-import.timer"
+ssh root@<server-ip> "journalctl -u froide-public-body-import -n 100"
+```
+
+Bodies that leave the CSV stay in the app and count towards the body limit on
+every run, so deal with the ones the report lists. It also lists bodies made by
+hand. Nothing is deleted or merged automatically. To merge two bodies, use
+"Replace public bodies with..." in the admin, then delete the empty one.
+
+The script and the failure mail are tested by
+`infra/public-body-import-test/run_test.sh`.
 
 ## App request search (shared search gateway)
 
