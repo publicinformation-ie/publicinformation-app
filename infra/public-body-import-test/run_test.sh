@@ -23,7 +23,7 @@ render() { # render <template> <dest>
     -a "src=$TEMPLATES/$1 dest=$2 mode=0755" \
     -e "data_dir=$WORK/data maintainer_email=maintainer@example.invalid" \
     -e '{"public_body_import_keep_emails": ["kept-one", "kept-two"]}' \
-    -e "public_body_import_max_body_drop=5 public_body_import_max_email_drop=7" \
+    -e "public_body_import_max_body_drop=5 public_body_import_max_email_drop=7 public_body_import_max_email_changes=9" \
     > "$WORK/render.log" 2>&1 || { cat "$WORK/render.log"; exit 1; }
 }
 
@@ -73,12 +73,12 @@ check "a good run exits 0" [ "$rc" -eq 0 ]
 check "imports the downloaded file" grep -q "python manage.py seed_public_bodies .* | the csv |" "$LOG"
 check "asks for alerts" grep -q -- "--alert" "$LOG"
 check "passes the kept emails" grep -q -- "--keep-email=kept-one --keep-email=kept-two" "$LOG"
-check "passes the limits" grep -q -- "--max-body-drop=5 --max-email-drop=7" "$LOG"
+check "passes the limits" grep -q -- "--max-body-drop=5 --max-email-drop=7 --max-email-changes=9" "$LOG"
 check "loads .env and runs in the app directory" grep -q "| postgis://from-dotenv | .*/froide/app$" "$LOG"
 check "removes the download" no_leftovers
 
 run --dry-run --max-body-drop=20
-check "extra arguments come last, so they win" grep -q -- "--max-email-drop=7 --dry-run --max-body-drop=20 |" "$LOG"
+check "extra arguments come last, so they win" grep -q -- "--max-email-changes=9 --dry-run --max-body-drop=20 |" "$LOG"
 
 export CURL_FAILS=1
 run

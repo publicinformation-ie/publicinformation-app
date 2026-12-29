@@ -5,5 +5,7 @@ public_body_import_time: "06:30"
 # longer FOI bodies in the CSV, or of its emails would be cleared.
 public_body_import_max_body_drop: 5
 public_body_import_max_email_drop: 5
+# It also stops if more than this many existing emails would change.
+public_body_import_max_email_changes: 10
 # Slugs whose email the import must leave alone, whatever the CSV says.
 public_body_import_keep_emails: []
