@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.12"
 resolution-markers = [
     "python_full_version >= '3.15' and platform_python_implementation != 'PyPy'",
@@ -3984,11 +3984,11 @@ wheels = [
 
 [[package]]
 name = "types-markdown"
-version = "3.11.4.20261216"
+version = "3.11.4.20261223"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/01/d8/e0b16cf6b136d1dfe87aa6c25b1163f5adf13b79059be38cec51f2a0609f/types_markdown-3.11.4.20261216.tar.gz", hash = "sha256:26f3500d4b1c0217c3f2c80e2b3cba61265b44bc13b6be287e97393228a34c93", size = 21297, upload-time = "2026-12-16T12:57:35.441Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/cf/ea/2f3f80fc086d818aba963518cb9e349ed595b3c4751e9f787ed9567aece3/types_markdown-3.11.4.20261223.tar.gz", hash = "sha256:5c1e604a97baf903d0fb0978eb5c4a4c87a14fc933c422d7dbd2b72795a8653a", size = 21684, upload-time = "2026-12-23T07:59:02.151Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/0e/21/487bd6e710f6a93966822fdaa014d9fe475621c44bf0a70a6700e64b0031/types_markdown-3.11.4.20261216-py3-none-any.whl", hash = "sha256:8dfa28dfc84c7f97e9846fbb99e408ab4d89420b508d36d08eb8189954d445f2", size = 26522, upload-time = "2026-12-16T12:57:34.724Z" },
+    { url = "https://files.pythonhosted.org/packages/73/57/2441c583863016f3d818607396b52d57bbbaa58c055875ccbb25e400d9c3/types_markdown-3.11.4.20261223-py3-none-any.whl", hash = "sha256:40a0091fbe21e5c8b5348bafa840943dbbaa3d2277efd8b188f035b8f5134d43", size = 26684, upload-time = "2026-12-23T07:59:01.407Z" },
 ]
 
 [[package]]
