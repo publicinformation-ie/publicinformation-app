@@ -1,0 +1,38 @@
+#!/bin/bash
+# Deployed by Ansible (froide role). Downloads the published public-bodies.csv
+# and imports it. Run by froide-public-body-import.timer and by the Ansible tag
+# seed-public-bodies. Runs as the froide user. Extra arguments go to
+# seed_public_bodies and win over the ones below, e.g. --dry-run.
+set -euo pipefail
+
+app="{{ data_dir }}/froide/app"
+umask 077
+
+# The timer and a manual run must not import at the same time.
+exec 9> "{{ data_dir }}/froide/public-body-import.lock"
+if ! flock -w 600 9; then
+  echo "Another public-body import is still running." >&2
+  exit 1
+fi
+
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+
+curl --fail --silent --show-error --location --proto '=https' \
+  --max-time 120 --retry 3 --output "$tmp/public-bodies.csv" \
+  https://data.publicinformation.ie/latest/public-bodies/public-bodies.csv
+
+# manage.py needs the services' settings (database, Redis, mail).
+cd "$app"
+set -a
+. ./.env
+set +a
+
+# Checks the whole file before it writes, and imports in one transaction.
+.venv/bin/python manage.py seed_public_bodies "$tmp/public-bodies.csv" --alert \
+{% for slug in public_body_import_keep_emails %}
+  --keep-email={{ slug }} \
+{% endfor %}
+  --max-body-drop={{ public_body_import_max_body_drop }} \
+  --max-email-drop={{ public_body_import_max_email_drop }} \
+  "$@"

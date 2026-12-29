@@ -1,0 +1,14 @@
+[Unit]
+Description=Import public bodies from data.publicinformation.ie
+Wants=network-online.target
+After=network-online.target docker.service
+RequiresMountsFor={{ data_dir }}
+OnFailure=froide-public-body-import-failed.service
+
+[Service]
+Type=oneshot
+User=froide
+Group=froide
+ExecStart=/usr/local/bin/froide-import-public-bodies
+TimeoutStartSec=30min
+PrivateTmp=true

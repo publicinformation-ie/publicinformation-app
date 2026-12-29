@@ -1,15 +1,22 @@
-import csv
 import json
+from argparse import ArgumentTypeError
 
 from django.conf import settings
+from django.core.mail import mail_managers
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
-from django.db.models import Q
 from django.utils import timezone
 
 from froide.helper.search.utils import trigger_search_index_update_qs
 from froide.helper.text_utils import slugify
 from froide.publicbody.csv_import import CSVImporter
+from froide.publicbody.import_plan import (
+    EXTRA_DATA_FIELDS,
+    TYPE_TO_CLASSIFICATION,
+    ImportPlan,
+    read_rows,
+    select_email,
+)
 from froide.publicbody.models import (
     Category,
     Classification,
@@ -29,33 +36,6 @@ DEFAULT_SOURCE = (
     / "public-bodies.csv"
 )
 
-TYPE_TO_CLASSIFICATION = {
-    "department": ("Government Department", "government-department"),
-    "local_authority": ("Local Authority", "local-authority"),
-    "public_body": ("Public Body", "public-body"),
-}
-
-# CSO/crawl-status fields kept for future disclosure-log linking and data
-# provenance, but not modelled as first-class PublicBody fields yet.
-EXTRA_DATA_FIELDS = [
-    "foi_scope",
-    "parent_id",
-    "parent_name",
-    "government_department",
-    "sector",
-    "legal_status",
-    "nace_code",
-    "nace_section",
-    "nace_division",
-    "nace_group",
-    "nace_class",
-    "nace_class_name",
-    "cro",
-    "data_vintage",
-    "aegis",
-    "legal_entity_type",
-]
-
 
 def ensure_classifications():
     for name, slug in TYPE_TO_CLASSIFICATION.values():
@@ -74,12 +54,6 @@ def get_or_create_category(name, cache):
         category = Category.add_root(name=name, slug=slugify(name), is_topic=True)
     cache[name] = category
     return category
-
-
-def select_email(row):
-    if row["foi_email_verified"] == "true" and row["foi_email_email"]:
-        return row["foi_email_email"]
-    return row["contact_email"]
 
 
 def build_extra_data(row):
@@ -197,70 +171,25 @@ def add_national_law(pb):
         pb.laws.add(law)
 
 
-def references_to(pb):
-    """
-    Names of every relation that still points at pb (requests, messages,
-    child bodies, change proposals, ...). Rows of pb's own M2M through
-    tables (laws, categories via taggit, regions, ...) don't count: they
-    belong to pb.
-    """
-    own_through = {
-        getattr(f, "through", None) or f.remote_field.through
-        for f in PublicBody._meta.many_to_many
-    }
-    found = []
-    for rel in PublicBody._meta.related_objects:
-        model = rel.related_model
-        if model in own_through:
-            continue
-        if model._base_manager.filter(**{rel.field.name: pb}).exists():
-            found.append(f"{model._meta.label}.{rel.field.name}")
-    return found
-
-
-@transaction.atomic
-def adopt_hand_made_bodies(rows):
+def adopt_hand_made_bodies(plan):
     """
     A body created by hand or by another seed (e.g. the OIC mediator from
     seed_ireland_law) has no source_reference, so import_row would create a
     second body with the same slug. Adopt the existing body instead by
-    giving it the CSV row's id, deleting any duplicate an earlier seed run
-    already created. Refuses (and changes nothing) if that duplicate has
-    requests or messages attached.
+    giving it the CSV row's id.
     """
-    for row in rows:
-        if row["foi_subject"] != "true":
-            continue
-        hand_made = PublicBody.non_filtered_objects.filter(
-            Q(source_reference="") | Q(source_reference__isnull=True),
-            slug=row["slug"],
-        )
-        if not hand_made.exists():
-            continue
-        if hand_made.count() > 1:
-            raise CommandError(
-                f"Several bodies without a source_reference have slug "
-                f"{row['slug']!r}; merge them by hand first."
-            )
-        body = hand_made.get()
-        duplicates = PublicBody.non_filtered_objects.filter(
-            source_reference=row["id"]
-        ).exclude(pk=body.pk)
-        for dup in duplicates:
-            # FoiLaw.mediator is SET_NULL: deleting a duplicate that is a
-            # law's mediator would silently leave the law without one.
-            FoiLaw.objects.filter(mediator=dup).update(mediator=body)
-            refs = references_to(dup)
-            if refs:
-                raise CommandError(
-                    f"Body {dup.pk} ({row['slug']!r}) duplicates hand-made body "
-                    f"{body.pk} but is still referenced by {', '.join(refs)}; "
-                    f"merge them by hand."
-                )
-            dup.delete()
-        PublicBody.non_filtered_objects.filter(pk=body.pk).update(
-            source_reference=row["id"]
-        )
+    for pk, row in plan.adopted.items():
+        PublicBody.non_filtered_objects.filter(pk=pk).update(source_reference=row["id"])
+
+
+def percentage(value):
+    try:
+        number = float(value)
+    except ValueError:
+        number = -1
+    if not 0 <= number <= 100:
+        raise ArgumentTypeError(f"{value!r} is not a percentage from 0 to 100")
+    return number
 
 
 def transform_row(row, la_slug_to_county, gov_dept_id_to_county):
@@ -303,13 +232,82 @@ class Command(BaseCommand):
             ),
         )
 
+        parser.add_argument(
+            "--dry-run",
+            action="store_true",
+            help="Run the checks and report what would change, writing nothing.",
+        )
+        parser.add_argument(
+            "--max-body-drop",
+            type=percentage,
+            default=5,
+            metavar="PERCENT",
+            help=(
+                "Stop if more than this share of the app's CSV bodies are no "
+                "longer FOI bodies in the CSV (default: %(default)s)."
+            ),
+        )
+        parser.add_argument(
+            "--max-email-drop",
+            type=percentage,
+            default=5,
+            metavar="PERCENT",
+            help=(
+                "Stop if more than this share of the app's emails would be "
+                "cleared (default: %(default)s)."
+            ),
+        )
+        parser.add_argument(
+            "--alert",
+            action="store_true",
+            help="Email MANAGERS when the import changes or clears an email.",
+        )
+
     def handle(self, *args, **options):
+        if options["alert"] and not settings.MANAGERS:
+            raise CommandError("--alert needs a recipient, but MANAGERS is empty.")
+
+        rows = read_rows(options["csv_path"])
+
+        if options["dry_run"]:
+            self.make_plan(rows, options)
+            self.stdout.write("Dry run: nothing was written.")
+            return
+
+        with transaction.atomic():
+            # First after the commit, so the log is right about what was saved
+            # even if queueing the search updates then fails.
+            transaction.on_commit(lambda: self.stdout.write("Import saved."))
+            plan = self.make_plan(rows, options)
+            summary = self.import_rows(rows, plan, options["keep_email"])
+            # Last step before the commit: if the alert cannot be sent, the
+            # import rolls back, so no address changes without notice.
+            if options["alert"]:
+                self.send_alert(plan)
+        self.stdout.write(summary)
+
+    def make_plan(self, rows, options):
+        plan = ImportPlan(rows, options["keep_email"])
+        self.stdout.write(plan.report())
+        plan.check(options["max_body_drop"], options["max_email_drop"])
+        return plan
+
+    def send_alert(self, plan):
+        if not (plan.changed or plan.cleared):
+            return
+        mail_managers(
+            f"Public body emails: {len(plan.changed)} changed, "
+            f"{len(plan.cleared)} cleared",
+            "The public-body import changed where FOI requests are sent.\n\n"
+            f"{plan.email_report()}\n\n"
+            "The CSV is authoritative: correct a wrong address in the "
+            "publicinformation-data repo.\n\n"
+            f"Full report:\n\n{plan.report()}\n",
+        )
+
+    def import_rows(self, rows, plan, keep_email):
         ensure_classifications()
-
-        with open(options["csv_path"], newline="", encoding="utf-8") as f:
-            rows = list(csv.DictReader(f))
-
-        adopt_hand_made_bodies(rows)
+        adopt_hand_made_bodies(plan)
 
         la_slug_to_county, gov_dept_id_to_county, county_names = (
             build_county_jurisdiction_data(rows)
@@ -343,7 +341,7 @@ class Command(BaseCommand):
             ).exists()
 
             transformed = transform_row(row, la_slug_to_county, gov_dept_id_to_county)
-            if row["slug"] in options["keep_email"]:
+            if row["slug"] in keep_email:
                 del transformed["email"]
             jurisdiction_slug = transformed["jurisdiction__slug"]
             pb = importer.import_row(transformed)
@@ -374,13 +372,16 @@ class Command(BaseCommand):
                 ).update(parent_id=parent_id)
 
         # Row-level .update() calls in import_row() bypass save signals, so
-        # compensate the same way CSVImporter.import_from_file() does.
-        updated_pbs = PublicBody.objects.filter(
+        # compensate the same way CSVImporter.import_from_file() does. Each
+        # update is queued with transaction.on_commit(), so nothing is indexed
+        # if the import rolls back. non_filtered_objects: a body whose email
+        # was just cleared stays in the directory and needs re-indexing too.
+        updated_pbs = PublicBody.non_filtered_objects.filter(
             updated_at=importer.import_time
         ).exclude(created_at=importer.import_time)
         trigger_search_index_update_qs(updated_pbs)
 
-        self.stdout.write(
+        return (
             f"Seeded {created + updated} public bodies "
             f"({skipped} skipped as not FOI-subject or unrecognized type, "
             f"{created} created, "

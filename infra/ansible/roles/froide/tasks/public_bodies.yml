@@ -1,0 +1,80 @@
+# The import of public bodies from publicinformation-data (IF-09 in
+# docs/INTEGRATION.md): one script, run by a daily timer or by hand with
+# `--tags seed-public-bodies`.
+
+- name: Deploy the public-body import script
+  ansible.builtin.template:
+    src: import-public-bodies.sh.j2
+    dest: /usr/local/bin/froide-import-public-bodies
+    owner: root
+    group: root
+    mode: "0755"
+  tags: [seed-public-bodies]
+
+- name: Deploy the import's failure mail script
+  ansible.builtin.template:
+    src: public-body-import-failed.sh.j2
+    dest: /usr/local/sbin/froide-public-body-import-failed
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Deploy the public-body import units
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/froide-{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - public-body-import.service
+    - public-body-import-failed.service
+    - public-body-import.timer
+  register: public_body_import_units
+
+- name: Turn the public-body import timer on or off
+  ansible.builtin.systemd:
+    name: froide-public-body-import.timer
+    daemon_reload: true
+    enabled: "{{ public_body_import_timer_enabled | bool }}"
+    state: "{{ 'started' if public_body_import_timer_enabled | bool else 'stopped' }}"
+
+- name: Apply a changed import time
+  ansible.builtin.systemd:
+    name: froide-public-body-import.timer
+    state: restarted
+  when:
+    - public_body_import_timer_enabled | bool
+    - public_body_import_units is changed
+
+# --- By hand only: --tags seed-public-bodies ---
+
+- name: Ensure Ireland jurisdiction/law/OIC exist (idempotent)
+  ansible.builtin.command: /usr/local/bin/uv run python manage.py seed_ireland_law
+  args:
+    chdir: "{{ data_dir }}/froide/app"
+  become_user: froide
+  environment:
+    DJANGO_SETTINGS_MODULE: froide.settings
+    DJANGO_CONFIGURATION: Production
+    DATABASE_URL: "postgis://froide:{{ vault_postgres_password }}@127.0.0.1:5432/froide"
+    DJANGO_SECRET_KEY: "{{ vault_django_secret_key }}"
+  when: not (seed_dry_run | default(false) | bool)
+  tags: [never, seed-public-bodies]
+
+# -e seed_dry_run=true reports without writing. -e 'seed_args="..."' passes
+# more options, e.g. a higher limit for one run.
+- name: Import public bodies
+  ansible.builtin.command: >-
+    /usr/local/bin/froide-import-public-bodies
+    {{ '--dry-run' if seed_dry_run | default(false) | bool else '' }}
+    {{ seed_args | default('') }}
+  become_user: froide
+  register: seed_public_bodies_result
+  changed_when: not (seed_dry_run | default(false) | bool)
+  tags: [never, seed-public-bodies]
+
+- name: Show the import report
+  ansible.builtin.debug:
+    msg: "{{ seed_public_bodies_result.stdout_lines }}"
+  tags: [never, seed-public-bodies]

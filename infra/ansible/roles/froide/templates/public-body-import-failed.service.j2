@@ -1,0 +1,6 @@
+[Unit]
+Description=Email the maintainer that the public-body import failed
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/froide-public-body-import-failed

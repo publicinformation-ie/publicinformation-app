@@ -1,0 +1,23 @@
+#!/bin/bash
+# Deployed by Ansible (froide role). Started by systemd (OnFailure=) when
+# froide-public-body-import.service fails for any reason, a timeout included.
+# Uses msmtp, not Django, so a broken app cannot hide the failure.
+set -euo pipefail
+
+journalctl --sync || true
+{
+  cat <<'HEADERS'
+To: {{ maintainer_email }}
+From: noreply@in.publicinformation.ie
+Subject: Public-body import FAILED
+Content-Type: text/plain; charset=utf-8
+
+The scheduled public-body import failed. If the log of this run says "Import
+saved.", the import was saved and a later step failed; if not, nothing changed.
+See "Public-body import" in docs/PRODUCTION_DEPLOY.md.
+
+Last lines of the log:
+
+HEADERS
+  journalctl -u froide-public-body-import.service -n 80 --no-pager -o cat
+} | msmtp -t
