@@ -46,10 +46,8 @@ news_timer_enabled: true    # `news import` ran in trial mode on 25 December
 # maintainer has approved a dry run on production; see "Public-body import" in
 # docs/PRODUCTION_DEPLOY.md.
 public_body_import_timer_enabled: false
-# Emails that differ from the CSV and wait for the maintainer's decision. Remove
-# a slug to let the CSV decide.
-public_body_import_keep_emails:
-  - health-service-executive
+# Slugs whose email the import must not touch, whatever the CSV says.
+public_body_import_keep_emails: []
 
 # fail2ban (H9): IPs that must never be banned (loopback and the prod host are
 # added automatically from facts). Mail gateway = SSH break-glass path.
