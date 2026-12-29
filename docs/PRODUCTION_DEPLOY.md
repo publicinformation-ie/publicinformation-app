@@ -120,19 +120,16 @@ the import command changed.
 
 | Variable | Meaning |
 |---|---|
-| `public_body_import_timer_enabled` | Turns the daily run on. Off by default |
+| `public_body_import_timer_enabled` | Turns the daily run on. `true` in production, off by default |
 | `public_body_import_time` | Time of the daily run, Europe/Dublin |
 | `public_body_import_max_body_drop`, `public_body_import_max_email_drop` | Limits, in percent of what the app has now |
+| `public_body_import_max_email_changes` | How many existing emails may change in one run. Filling in a missing one does not count |
 | `public_body_import_keep_emails` | Slugs whose email the import leaves alone. Each is listed in the report if it differs from the CSV |
 
-**Turning the timer on** (not done yet):
-
-1. Merge, then run the full playbook with the timer still off.
-2. Run the dry run above, and have the maintainer approve the output.
-3. Decide on the slugs in `public_body_import_keep_emails` and remove those the
-   CSV may overwrite.
-4. Set `public_body_import_timer_enabled: true` and run the full playbook. The
-   first run is at the next 06:30, not at once.
+To stop the daily run, set `public_body_import_timer_enabled: false` and run the
+full playbook, or at once on the server:
+`systemctl disable --now froide-public-body-import.timer` (the next full
+playbook run follows the variable again).
 
 **Emails to the maintainer:**
 
@@ -141,7 +138,7 @@ the import command changed.
   saved; if it cannot be sent, nothing is saved.
 - *"Public-body import FAILED"*: the mail has the log. The usual cause is one
   of the checks. If the CSV is wrong, fix the data repo; the next run picks it
-  up. If a large drop is right, import once with a higher limit.
+  up. If a large change is right, import once with a higher limit.
 
 ```bash
 ssh root@<server-ip> "systemctl list-timers froide-public-body-import.timer"

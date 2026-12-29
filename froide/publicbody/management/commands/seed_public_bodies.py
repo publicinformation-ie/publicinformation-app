@@ -258,6 +258,17 @@ class Command(BaseCommand):
             ),
         )
         parser.add_argument(
+            "--max-email-changes",
+            type=int,
+            default=10,
+            metavar="NUMBER",
+            help=(
+                "Stop if more than this many existing emails would change to "
+                "another address (default: %(default)s). Filling in a missing "
+                "email does not count."
+            ),
+        )
+        parser.add_argument(
             "--alert",
             action="store_true",
             help="Email MANAGERS when the import changes or clears an email.",
@@ -289,7 +300,11 @@ class Command(BaseCommand):
     def make_plan(self, rows, options):
         plan = ImportPlan(rows, options["keep_email"])
         self.stdout.write(plan.report())
-        plan.check(options["max_body_drop"], options["max_email_drop"])
+        plan.check(
+            options["max_body_drop"],
+            options["max_email_drop"],
+            options["max_email_changes"],
+        )
         return plan
 
     def send_alert(self, plan):

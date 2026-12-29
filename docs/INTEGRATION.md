@@ -428,8 +428,8 @@ upload page `/documents/upload/` (`froide/document/views.py:136-140`), or the ad
 | Direction | FOI app pulls from publicinformation-data |
 | Protocol | HTTPS download of CSV, then management commands |
 | Source | `https://data.publicinformation.ie/latest/public-bodies/public-bodies.csv` (local default `../publicinformation-data/public/latest/public-bodies/public-bodies.csv`) |
-| Trigger | Daily systemd timer `froide-public-body-import.timer` (06:30 Europe/Dublin; off until `public_body_import_timer_enabled` is `true`), or by hand with the Ansible tag `seed-public-bodies`. Both run `/usr/local/bin/froide-import-public-bodies`, which downloads the CSV and runs `seed_public_bodies` (`infra/ansible/roles/froide/tasks/public_bodies.yml`) |
-| Status | **Available** by hand; the daily timer waits for the maintainer's go-ahead |
+| Trigger | Daily systemd timer `froide-public-body-import.timer` (06:30 Europe/Dublin), or by hand with the Ansible tag `seed-public-bodies`. Both run `/usr/local/bin/froide-import-public-bodies`, which downloads the CSV and runs `seed_public_bodies` (`infra/ansible/roles/froide/tasks/public_bodies.yml`) |
+| Status | **Available** (daily since 29 December 2026) |
 
 **What the data repo must keep stable** (`froide/publicbody/management/commands/seed_public_bodies.py`,
 `froide/publicbody/import_plan.py`):
@@ -463,7 +463,10 @@ upload page `/documents/upload/` (`froide/document/views.py:136-140`), or the ad
   (`EMAIL_ENDINGS` in `import_plan.py`). This catches page text stuck to an address, not a valid
   address of the wrong organisation. Emails on the keep list are not checked;
 - more than 5% of the app's CSV bodies are no longer FOI bodies in the CSV (`--max-body-drop`);
-- more than 5% of the app's emails would be cleared (`--max-email-drop`).
+- more than 5% of the app's emails would be cleared (`--max-email-drop`);
+- more than 10 existing emails would change to another address (`--max-email-changes`). Filling in
+  a missing email does not count. **Tell the maintainer before publishing a larger correction**: it
+  needs one import by hand with a higher limit.
 
 The import is one database transaction, so a failure part-way changes nothing. The maintainer gets
 an email when a run fails, and when it changes or clears an address.

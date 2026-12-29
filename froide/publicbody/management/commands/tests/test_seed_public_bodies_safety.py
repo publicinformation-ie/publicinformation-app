@@ -250,6 +250,44 @@ def test_imports_when_the_drop_equals_the_limit(seed):
     assert emails()["body-1"] == ""
 
 
+def change_emails(rows, count):
+    for i, row in enumerate(rows[:count]):
+        row["contact_email"] = f"new-{i}@example.com"
+    return rows
+
+
+def test_stops_when_too_many_existing_emails_change(seed):
+    seed(body_rows(12))
+
+    with pytest.raises(CommandError, match="11 existing emails would change"):
+        seed(change_emails(body_rows(12), 11))
+
+    assert emails()["body-0"] == "foi@body-0.example.com"
+
+
+def test_imports_when_email_changes_equal_the_limit(seed):
+    seed(body_rows(12))
+
+    seed(change_emails(body_rows(12), 10))
+
+    assert emails()["body-9"] == "new-9@example.com"
+
+
+def test_limit_on_email_changes_can_be_set(seed):
+    seed(body_rows(3))
+
+    with pytest.raises(CommandError, match="--max-email-changes"):
+        seed(change_emails(body_rows(3), 2), "--max-email-changes=1")
+
+
+def test_filling_in_missing_emails_does_not_count_as_a_change(seed):
+    seed([body_row(f"body-{i}", contact_email="") for i in range(12)])
+
+    seed(body_rows(12))
+
+    assert emails()["body-11"] == "foi@body-11.example.com"
+
+
 @pytest.mark.parametrize("value", ["-1", "101", "nan", "ten"])
 def test_rejects_a_limit_that_is_not_a_percentage(seed, value):
     with pytest.raises(CommandError, match="is not a percentage"):

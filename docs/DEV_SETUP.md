@@ -141,8 +141,8 @@ python manage.py seed_public_bodies <path/to/public-bodies.csv> \
 ```
 
 Add `--dry-run` to see what would change. If your database is far behind the
-CSV, the import may stop at a limit; raise it with `--max-body-drop` or
-`--max-email-drop`.
+CSV, the import may stop at a limit; raise it with `--max-body-drop`,
+`--max-email-drop` or `--max-email-changes`.
 
 The CSV is authoritative: emails it no longer lists are cleared. In dev,
 always pass `--keep-email office-of-the-information-commissioner`. Without it,

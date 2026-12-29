@@ -215,9 +215,9 @@ class ImportPlan:
         else:
             self.cleared.append((slug, body.email, new))
 
-    def check(self, max_body_drop, max_email_drop):
-        """Refuse an import that writes a broken email, or that loses too much
-        of what the app has.
+    def check(self, max_body_drop, max_email_drop, max_email_changes):
+        """Refuse an import that writes a broken email, changes too many
+        existing ones, or loses too much of what the app has.
 
         Counts losses, not the net difference, so new bodies or addresses
         cannot hide missing ones.
@@ -227,6 +227,12 @@ class ImportPlan:
             listed = "; ".join(f"{slug}: {e!r}" for slug, e in self.broken_emails)
             problems.append(
                 f"{len(self.broken_emails)} broken email(s) in the CSV: {listed}."
+            )
+        replaced = sum(bool(old) for _, old, _ in self.changed)
+        if replaced > max_email_changes:
+            problems.append(
+                f"{replaced} existing emails would change; the limit is "
+                f"{max_email_changes} (--max-email-changes)."
             )
         for lost, total, limit, what, option in (
             (

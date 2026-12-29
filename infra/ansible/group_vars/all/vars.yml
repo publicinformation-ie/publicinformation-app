@@ -42,10 +42,9 @@ news_image: "ghcr.io/publicinformation-ie/publicinformation-news-job@sha256:0dc9
 news_mode: trial            # live after the switch
 news_timer_enabled: true    # `news import` ran in trial mode on 25 December
 
-# Daily public-body import (roles/froide). The timer stays off until the
-# maintainer has approved a dry run on production; see "Public-body import" in
+# Daily public-body import (roles/froide); see "Public-body import" in
 # docs/PRODUCTION_DEPLOY.md.
-public_body_import_timer_enabled: false
+public_body_import_timer_enabled: true
 # Slugs whose email the import must not touch, whatever the CSV says.
 public_body_import_keep_emails: []
 
